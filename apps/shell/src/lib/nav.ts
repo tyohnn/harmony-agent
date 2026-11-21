@@ -1,3 +1,4 @@
+import { deployedAgents } from "./managedAgent";
 import { paths } from "./paths";
 
 /**
@@ -6,8 +7,8 @@ import { paths } from "./paths";
  * (`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
- * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
- * ⚠ 깃허브 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다. 스킬 · 커넥터 · 조직 앱은 「앱」 겹(`/apps/…`)이다(2026-11-16).
+ * ⚠ 프로젝트(`/projects/<번호>`)는 맨 위 겹이다. 팀은 2026-11-20 에 걷었다.
+ * ⚠ 깃허브 · 기본 앱은 「사용자 지정」 겹(`/customize/…`)이다. 스킬 · 커넥터 · 조직 앱은 「앱」 겹(`/apps/…`)이다(2026-11-16).
  * ⚠ 에이전트 · 사용자 지정 · 앱은 아이콘 줄만 켜고 2차 사이드바가 없다(`drillsDown`). 에이전트는 API 로 호출하는 서비스가 아니라
  *    개요 · 세션 · 메모리 · 환경을 따로 볼 이유가 없어 겹을 걷었다(2026-11-11). 앱의 위 탭은 걷었고(2026-11-17),
  *    기본 앱은 사용자 지정의 탭이며 개발자 콘솔은 「앱」 제목 옆 `···` 의 「제출」이 간다.
@@ -45,16 +46,16 @@ export const layerOf = (pathname: string): Layer =>
 
 export interface ChannelRef
 {
-    readonly kind: "team" | "project";
+    readonly kind: "project";
     readonly id: string;
 }
 
 /** 채널 화면의 주소에서 채널을 꺼낸다. 채널 화면이 아니면 `undefined` 다 */
 export const channelOf = (pathname: string): ChannelRef | undefined =>
 {
-    const match = /^\/(teams|projects)\/([^/]+)$/.exec(pathname);
+    const match = /^\/projects\/([^/]+)$/.exec(pathname);
 
-    return match === null ? undefined : { kind: match[1] === "teams" ? "team" : "project", id: decodeURIComponent(match[2]) };
+    return match === null ? undefined : { kind: "project", id: decodeURIComponent(match[1]) };
 };
 
 /** 메뉴 가운데 지금 주소의 것. 여럿이 맞으면 주소가 가장 긴 것이다(`/agents/new` 는 「에이전트」가 아니라 「만들기」) */
@@ -72,15 +73,9 @@ interface Named
 /** 채널의 공개 여부(12b). 비공개 채널은 구성원만 보고 🔒 로 선다. 칸이 없으면 공개다 */
 export type Visibility = "public" | "private";
 
-export interface TeamLite extends Named
-{
-    readonly visibility?: Visibility;
-}
-
 export interface ProjectLite extends Named
 {
     readonly pinned: boolean;
-    readonly teamIds: ReadonlyArray<string>;
     readonly visibility?: Visibility;
 }
 
@@ -114,7 +109,7 @@ export interface ProjectCard extends Named
     readonly pinned: boolean;
     /** 비공개 프로젝트다(12b). 구성원만 본다 */
     readonly closed: boolean;
-    /** 이름 아래 한 줄. 참여한 팀의 이름이고, 팀이 없으면 공개 범위다 */
+    /** 이름 아래 한 줄. 비공개 프로젝트만 「비공개」이고 공개 프로젝트는 비운다(빈 줄은 그리지 않는다, 참여한 팀은 2026-11-20 에 걷었다) */
     readonly subtitle: string;
     /** 그 프로젝트의 세션 가운데 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 모든 것의 수 */
     readonly waiting: number;
@@ -135,19 +130,16 @@ const RUNNING = new Set(["running", "starting"]);
  * 고정한 것이 먼저, 그다음 그 프로젝트 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다.
  *
  * ⚠ 수는 그 프로젝트의 세션(`projectId`)만 센다. DM 과 프로젝트 없는 세션은 어느 카드에도 들지 않는다.
- * ⚠ 이름을 찾지 못한 팀(삭제한 팀)은 부제에서 뺀다. 받은 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b).
+ * ⚠ 부제는 공개 범위다(참여한 팀은 2026-11-20 에 걷었다). 받은 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b).
  */
 export const projectCards = (input: {
-    readonly teams: ReadonlyArray<TeamLite>;
     readonly projects: ReadonlyArray<ProjectLite>;
     readonly sessions: ReadonlyArray<SessionLite>;
 }): ReadonlyArray<ProjectCard> =>
 {
-    const teamName = new Map(input.teams.map((team) => [team.id, team.name]));
     const cards = input.projects.map((project) =>
     {
         const own = input.sessions.filter((session) => session.projectId === project.id);
-        const teams = project.teamIds.flatMap((id) => teamName.get(id) ?? []).sort((left, right) => left.localeCompare(right, "ko"));
         const closed = project.visibility === "private";
         const latest = own.reduce((max, session) => (session.updatedAt !== undefined && session.updatedAt > max ? session.updatedAt : max), "");
 
@@ -157,7 +149,7 @@ export const projectCards = (input: {
                 name: project.name,
                 pinned: project.pinned,
                 closed,
-                subtitle: teams.length > 0 ? teams.join(" · ") : (closed ? "비공개" : "공개"),
+                subtitle: closed ? "비공개" : "",
                 waiting: own.filter((session) => session.status === "waiting").length,
                 running: own.filter((session) => session.status !== undefined && RUNNING.has(session.status)).length,
                 sessions: own.length,
@@ -173,21 +165,53 @@ export const projectCards = (input: {
 };
 
 /**
- * 「홈」(`/sessions`)이 갈 주소(2026-11-17). 세션이 가장 최근에 움직인 프로젝트로 가고, 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트,
- * 프로젝트가 없으면 프로젝트 목록이다. DM 과 첫 메시지 화면은 걷었다(세션은 프로젝트 안에서만 연다).
+ * 「홈」(`/sessions`)이 갈 주소(2026-11-17, 2026-11-20 에 다시 정했다). 마지막에 연 프로젝트(`lastProject.ts` 의 쿠키)로 가고, 없으면 그 사람의 기본 프로젝트,
+ * 그것도 없으면 프로젝트 목록이다. DM 과 첫 메시지 화면은 걷었다(세션은 프로젝트 안에서만 연다).
  *
- * ⚠ 프로젝트는 서버가 호출한 사람이 볼 수 있는 것만 준다. 목록에 없는 프로젝트의 세션으로는 가지 않는다.
+ * ⚠ 프로젝트는 서버가 호출한 사람이 볼 수 있는 것만 준다. 목록에 없는 프로젝트로는 가지 않는다(다른 조직 · 빠진 비공개 프로젝트의 번호가 쿠키에 남은 때).
+ * ⚠ 소유자는 남의 기본 프로젝트도 보므로 기본 프로젝트는 만든 사람(`me`)으로 고른다.
  */
-export const homeLanding = (input: { readonly sessions: ReadonlyArray<SessionLite>; readonly projects: ReadonlyArray<{ readonly id: string }> }): string =>
+export const homeLanding = (input: {
+    readonly lastProjectId?: string;
+    readonly me?: string;
+    readonly projects: ReadonlyArray<{ readonly id: string; readonly isDefault?: boolean; readonly createdBy?: string }>;
+}): string =>
 {
-    const known = new Set(input.projects.map((project) => project.id));
-    const latest = input.sessions
-        .filter((session) => session.projectId !== undefined && known.has(session.projectId))
-        .reduce<SessionLite | undefined>((best, session) => (best === undefined || (session.updatedAt ?? "") > (best.updatedAt ?? "") ? session : best), undefined);
-    const project = latest?.projectId ?? input.projects[0]?.id;
+    const last = input.lastProjectId === undefined ? undefined : input.projects.find((project) => project.id === input.lastProjectId);
+    const project = last ?? input.projects.find((project) => project.isDefault === true && input.me !== undefined && project.createdBy === input.me);
 
-    return project === undefined ? paths.projects() : paths.project(project);
+    return project === undefined ? paths.projects() : paths.project(project.id);
 };
+
+/** 드라이브 겹의 공간 묶음 하나. 줄은 그 공간의 이름과 주소다 */
+export interface DriveSection
+{
+    readonly kind: "project" | "agent";
+    readonly label: string;
+    readonly spaces: ReadonlyArray<{ readonly id: string; readonly label: string; readonly href: string }>;
+}
+
+/**
+ * 드라이브 겹의 공간 묶음(2026-11-20). 드라이브의 공간은 프로젝트와 에이전트 둘이다: 프로젝트마다의 「프로젝트 공간」과 고용한 에이전트마다의 「에이전트 공간」.
+ * 공용 공간은 겹의 메뉴(`navigation.drive`)에 서고, 팀 공간은 팀과 함께 걷었다. 하모니에게는 에이전트 공간이 없어 빠진다(`deployedAgents`, 2026-11-19).
+ *
+ * ⚠ 빈 묶음도 돌려준다. 그릴지는 화면이 정한다.
+ */
+export const driveSections = (input: {
+    readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+    readonly deployments: ReadonlyArray<{ readonly id: string; readonly name: string; readonly harmony?: boolean }>;
+}): ReadonlyArray<DriveSection> => [
+    {
+        kind: "project",
+        label: "프로젝트 공간",
+        spaces: input.projects.map((project) => ({ id: project.id, label: project.name, href: paths.driveSpace({ kind: "project", projectId: project.id }) })),
+    },
+    {
+        kind: "agent",
+        label: "에이전트 공간",
+        spaces: deployedAgents(input.deployments).map((deployment) => ({ id: deployment.id, label: deployment.name, href: paths.driveSpace({ kind: "agent", instanceId: deployment.id }) })),
+    },
+];
 
 /** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */
 export const waitingCount = (sessions: ReadonlyArray<{ readonly status?: string }>): number => sessions.filter((session) => session.status === "waiting").length;

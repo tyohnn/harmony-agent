@@ -95,7 +95,7 @@ export const channelOfRecord = async (store: Store, tenantId: string, record: Pi
 };
 
 /**
- * 공간 번호 → 그 공간의 토픽. 포트에는 번호로 공간을 찾는 읽기가 없어, 처음 묻는 번호이면 팀 · 프로젝트의 공간을 한 번 훑어 채운다.
+ * 공간 번호 → 그 공간의 토픽. 포트에는 번호로 공간을 찾는 읽기가 없어, 처음 묻는 번호이면 프로젝트의 공간을 한 번 훑어 채운다.
  * 공간의 범위는 바뀌지 않으므로 찾지 못한 번호(에이전트 · 조직 공간)도 빈 토픽으로 적어 둔다. 지켜보는 흐름은 채널의 「파일 및 링크」뿐이다.
  */
 const spaceTopicsOf = (store: Store) =>
@@ -111,8 +111,8 @@ const spaceTopicsOf = (store: Store) =>
             return cached;
         }
 
-        const [teams, projects] = await Promise.all([store.listTeams(tenantId), store.listProjects(tenantId)]);
-        const scopes = [...teams.map((team) => ({ kind: "team", teamId: team.id }) as const), ...projects.map((project) => ({ kind: "project", projectId: project.id }) as const)];
+        const projects = await store.listProjects(tenantId);
+        const scopes = projects.map((project) => ({ kind: "project", projectId: project.id }) as const);
         const spaces = await Promise.all(scopes.map(async (scope) => store.getSpace(tenantId, scope)));
 
         for (const space of spaces)

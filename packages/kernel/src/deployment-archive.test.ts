@@ -5,10 +5,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { localConfig, type KernelConfig } from "./config";
-import { setProjectCoordinator } from "./projects";
 import { forgetSessions } from "./registry";
-import { addTeamMember, setTeamLead } from "./teams";
-import { hireInLedger, ledTeamInLedger, projectInLedger } from "./testing/fixtures";
+import { hireInLedger, ledProjectInLedger } from "./testing/fixtures";
 import { setDeploymentStatus } from "./wake";
 
 /**
@@ -48,30 +46,30 @@ afterAll(() =>
 
 describe("코디네이터인 고용한 에이전트의 보관", () =>
 {
-    it("팀 코디네이터인 고용한 에이전트는 보관하지 않고 맡은 팀을 이름과 함께 돌려준다. 그 팀으로 연 프로젝트는 하모니가 맡으므로(2026-11-17) 맡은 채널에 들지 않는다", async () =>
+    it("프로젝트의 코디네이터인 고용한 에이전트는 보관하지 않고 맡은 프로젝트를 이름과 함께 돌려준다", async () =>
     {
-        const project = await projectInLedger("가을 캠페인", config);
-        const lead = (await config.store.listTeams(config.tenantId)).find((team) => team.id === project.originTeamId)?.leadInstanceId ?? "";
+        const lead = await hireInLedger(config, "가을 코디네이터");
+        const projectId = await ledProjectInLedger(config, "가을 캠페인", { coordinator: lead });
 
         expect(await setDeploymentStatus(lead, "archive", config)).toEqual({
             kind: "coordinating",
-            channels: [{ scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" }],
+            channels: [{ scope: { kind: "project", projectId }, name: "가을 캠페인" }],
             hidden: 0,
         });
         expect((await config.store.getAgentInstance(config.tenantId, lead))?.status).toBe("active");
     });
 
-    it("팀 코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>
+    it("코디네이터를 다른 에이전트로 바꾸면 보관할 수 있고, 일시 중지는 코디네이터여도 막지 않는다", async () =>
     {
-        const { teamId, leadId } = await ledTeamInLedger(config, "마케팅");
+        const lead = await hireInLedger(config, "마케팅 코디네이터");
+        const projectId = await ledProjectInLedger(config, "마케팅", { coordinator: lead });
         const next = await hireInLedger(config, "다음 코디네이터");
 
-        expect(await setDeploymentStatus(leadId, "pause", config)).toMatchObject({ status: "paused" });
-        expect(await setDeploymentStatus(leadId, "archive", config)).toMatchObject({ kind: "coordinating" });
+        expect(await setDeploymentStatus(lead, "pause", config)).toMatchObject({ status: "paused" });
+        expect(await setDeploymentStatus(lead, "archive", config)).toMatchObject({ kind: "coordinating" });
 
-        await addTeamMember(teamId, { type: "instance", instanceId: next }, config);
-        await setTeamLead(teamId, next, config);
+        await config.store.setProjectCoordinator(config.tenantId, projectId, { type: "instance", instanceId: next });
 
-        expect(await setDeploymentStatus(leadId, "archive", config)).toMatchObject({ status: "archived" });
+        expect(await setDeploymentStatus(lead, "archive", config)).toMatchObject({ status: "archived" });
     });
 });

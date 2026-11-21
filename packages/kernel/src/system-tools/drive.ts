@@ -22,10 +22,10 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ **공유받은 파일은 공간의 목록에 `shared`(주인 공간 · 그 이름 · 권한)를 달고 선다.** 그 파일을 읽고 고칠 때는 주인 공간의 번호(`shared.space`)를
  *    준다. 파일의 주소는 늘 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
  */
-const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+|agent:[^\s:]+|dm:[^\s:]+:[^\s:]+)$/;
+const SPACE = /^(org|project:[^\s:]+|agent:[^\s:]+|dm:[^\s:]+:[^\s:]+)$/;
 
 const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
-    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>`, 에이전트는 `agent:<고용한 에이전트 번호>`, DM 은 `dm:<고용한 에이전트 번호>:<사람 번호>` 다. drive_list 를 공간 없이 호출해 알아낸다",
+    description: "공간 번호. 공용은 `org`, 프로젝트는 `project:<프로젝트 번호>`, 에이전트는 `agent:<고용한 에이전트 번호>`, DM 은 `dm:<고용한 에이전트 번호>:<사람 번호>` 다. drive_list 를 공간 없이 호출해 알아낸다",
 });
 
 const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });
@@ -37,8 +37,6 @@ export const spaceId = (scope: SpaceScope): string =>
     {
         case "org":
             return "org";
-        case "team":
-            return `team:${scope.teamId}`;
         case "project":
             return `project:${scope.projectId}`;
         case "agent":
@@ -55,8 +53,6 @@ export const scopeOf = (id: string): SpaceScope =>
 
     switch (kind)
     {
-        case "team":
-            return { kind: "team", teamId: ref };
         case "project":
             return { kind: "project", projectId: ref };
         case "agent":

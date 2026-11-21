@@ -2,15 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, teamSlug } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
 
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { listSpaces, writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
 import { inviteToProject } from "../projects";
 import { runDeployment } from "../wake";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { projectInLedger, startedOf } from "../testing/fixtures";
+import { ledProjectInLedger, projectInLedger, startedOf } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 턴 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
@@ -23,7 +22,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
  * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 비공개 채널이나 DM 에서 실행되는 턴이 공개 채널에 스레드를 열거나
  * 말을 전하거나 요약을 고치는 것, 공용 공간 · 공개 채널의 공간에 쓰는 것을 시스템 도구가 해요체로 거절한다.
  *
- * 고용한 에이전트 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고, 고용한 에이전트 조사는 두 팀의 팀원이다.
+ * 고용한 에이전트 팀장은 마케팅(공개) · 기밀(비공개) 프로젝트의 코디네이터이고, 고용한 에이전트 조사는 두 프로젝트에 더한 에이전트다.
  */
 let temp: TempRoot;
 let me: KernelConfig;
@@ -59,8 +58,8 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
     return { sessionId: id, instanceId };
 };
 
-const message = async (teamId: string, text: string): Promise<string> =>
-    (await me.store.addChannelMessage(me.tenantId, { id: randomUUID(), channel: { kind: "team", teamId }, author: { type: "user", userId: LOCAL_USER.id }, text, at: "2026-11-05T05:00:00.000Z" }))?.id ?? "";
+const message = async (projectId: string, text: string): Promise<string> =>
+    (await me.store.addChannelMessage(me.tenantId, { id: randomUUID(), channel: { kind: "project", projectId }, author: { type: "user", userId: LOCAL_USER.id }, text, at: "2026-11-05T05:00:00.000Z" }))?.id ?? "";
 
 const wider = (message: string): ToolOutcome => ({ ok: false, message });
 
@@ -70,15 +69,8 @@ beforeAll(async () =>
     me = temp.config;
     cast.lead = (await hire((await createAgent(blankConfig("팀장"), me)).id, { name: "팀장" }, me))?.id ?? "";
     cast.research = (await hire((await createAgent(blankConfig("조사"), me)).id, { name: "조사" }, me))?.id ?? "";
-    cast.marketing = (await createTeam("마케팅", me))?.id ?? "";
-    cast.secret = (await createTeam("기밀", me, new Date(), { visibility: "private" }))?.id ?? "";
-
-    for (const team of [cast.marketing, cast.secret])
-    {
-        await addTeamMember(team, { type: "instance", instanceId: cast.lead }, me);
-        await addTeamMember(team, { type: "instance", instanceId: cast.research }, me);
-        await setTeamLead(team, cast.lead, me);
-    }
+    cast.marketing = await ledProjectInLedger(me, "마케팅", { coordinator: cast.lead, invitees: [cast.research] });
+    cast.secret = await ledProjectInLedger(me, "기밀", { coordinator: cast.lead, invitees: [cast.research], visibility: "private" });
 
     roots.marketing = await message(cast.marketing, "가을 캠페인 일정");
     roots.secret = await message(cast.secret, "인수 대상은 가나 커피");
@@ -92,39 +84,40 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await call("thread.open", { channel: `team:${cast.marketing}`, member: "조사", title: "가나 커피 조사", brief: "인수 대상을 조사해 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
-        expect(await me.store.listChannelMessages(me.tenantId, { kind: "team", teamId: cast.marketing })).toHaveLength(1);
+        expect(await call("thread.open", { channel: `project:${cast.marketing}`, member: "조사", title: "가나 커피 조사", brief: "인수 대상을 조사해 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
+        expect(await me.store.listChannelMessages(me.tenantId, { kind: "project", projectId: cast.marketing })).toHaveLength(1);
     });
 
     it("비공개 채널에서 실행되는 팀장의 턴은 공개 채널의 스레드에 말을 전하지(thread.send) 못한다", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await call("thread.send", { channel: `team:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
+        expect(await call("thread.send", { channel: `project:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
-    it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못한다(읽기 전용). 팀 채널에는 메모리 자리가 없다(2026-11-17)", async () =>
+    it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못한다(읽기 전용). 팀 메모리 자리는 없다(2026-11-17)", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
-        expect(await call("memory.create", { path: `/memories/team/${teamSlug("기밀", cast.secret)}/MEMORY.md`, file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: NO_PLACE });
+        expect(await call("memory.create", { path: "/memories/team/기밀/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: NO_PLACE });
     });
 
     it("비공개 채널의 턴은 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
     {
         const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "인수.md", content: "가나 커피" }, secret)).toEqual(wider(WIDER_SPACE));
-        expect(await call("drive.write", { space: `team:${cast.secret}`, path: "인수.md", content: "가나 커피" }, secret)).toMatchObject({ ok: true, data: { version: 1 } });
-        expect((await listSpaces({ type: "session_actor", sessionId: secret.sessionId }, me))?.map((space) => [space.name, space.writable])).toEqual([["공용", false], ["마케팅", false], ["기밀", true]]);
+        expect(await call("drive.write", { space: `project:${cast.marketing}`, path: "인수.md", content: "가나 커피" }, secret)).toEqual(wider(WIDER_SPACE));
+        expect(await call("drive.write", { space: `project:${cast.secret}`, path: "인수.md", content: "가나 커피" }, secret)).toMatchObject({ ok: true, data: { version: 1 } });
+        // ⚠ 두 프로젝트는 같은 때에 서서 목록의 차례가 정해지지 않는다. 이름으로 줄 세워 견준다
+        expect((await listSpaces({ type: "session_actor", sessionId: secret.sessionId }, me))?.map((space) => [space.name, space.writable]).sort()).toEqual([["공용", false], ["기밀", true], ["마케팅", false]]);
     });
 
     it("그 세션에서 호출된 앱도 같은 문을 지나 공개 채널의 공간에 쓰지 못한다", async () =>
     {
         const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "앱.md", content: "가나 커피" }, { type: "app_actor", appId: "sample-todo", sessionId: secret.sessionId }, me)).toEqual({ kind: "denied", wider: true });
+        expect(await writeDriveFile({ kind: "project", projectId: cast.marketing }, { path: "앱.md", content: "가나 커피" }, { type: "app_actor", appId: "sample-todo", sessionId: secret.sessionId }, me)).toEqual({ kind: "denied", wider: true });
     });
 });
 
@@ -134,8 +127,8 @@ describe("DM 의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
     {
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
 
-        expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "메모.md", content: "가나 커피" }, dm)).toEqual(wider(WIDER_SPACE));
-        expect(await call("drive.write", { space: `team:${cast.secret}`, path: "메모.md", content: "가나 커피" }, dm)).toEqual(wider(WIDER_SPACE));
+        expect(await call("drive.write", { space: `project:${cast.marketing}`, path: "메모.md", content: "가나 커피" }, dm)).toEqual(wider(WIDER_SPACE));
+        expect(await call("drive.write", { space: `project:${cast.secret}`, path: "메모.md", content: "가나 커피" }, dm)).toEqual(wider(WIDER_SPACE));
     });
 });
 
@@ -145,7 +138,7 @@ describe("공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
     {
         const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
 
-        expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
+        expect(await call("drive.write", { space: `project:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
     });
 });
 

@@ -106,8 +106,9 @@ const threadHere = async (client: pg.PoolClient, tenantId: string, projectId: st
         return true;
     }
 
-    const [row] = isUuid(threadId) ? await query<{ team_id: string | null; project_id: string | null }>(client, "select team_id, project_id from os.channel_message where tenant_id = $1 and id = $2", [tenantId, threadId]) : [];
-    const message = row === undefined ? undefined : { channel: row.project_id === null ? { kind: "team", teamId: row.team_id ?? "" } as const : { kind: "project", projectId: row.project_id } as const };
+    // ⚠ 걷은 팀 채널의 메시지(project_id 가 빈 줄)는 프로젝트 채널이 아니므로 없는 것으로 본다
+    const [row] = isUuid(threadId) ? await query<{ project_id: string | null }>(client, "select project_id from os.channel_message where tenant_id = $1 and id = $2", [tenantId, threadId]) : [];
+    const message = row === undefined || row.project_id === null ? undefined : { channel: { kind: "project", projectId: row.project_id } as const };
 
     return threadFits(projectId, message);
 };

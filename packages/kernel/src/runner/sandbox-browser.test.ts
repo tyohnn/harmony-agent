@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
 import { sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
-import { INSTALL_LOCK, NPM_REGISTRY } from "./sandbox-install";
+import { APT_SOURCES, INSTALL_LOCK, NPM_REGISTRY } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-port";
-import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, APT_SOURCES, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
+import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 실행된 것은 결정 노트

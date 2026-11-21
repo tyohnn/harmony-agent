@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 
 import type { RecordingHeader } from "@os-playground/session";
 
-import { coordinatorIn } from "./contract-fixtures";
+import { coordinatorIn, projectIn } from "./contract-fixtures";
 import type { Store } from "./store";
-import type { Actor } from "./team";
+import type { Actor } from "./roster";
 
 /**
  * DB 계약 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
@@ -24,8 +24,8 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
         const store = await ready();
         const me = await person(store, a);
         const lead = await coordinatorIn(store, a, "팀장");
-        const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(0) });
-        const channel = { kind: "team", teamId: team.id } as const;
+        const team = await projectIn(store, a, "마케팅");
+        const channel = { kind: "project", projectId: team.id } as const;
         const second = await store.addPlanItem(a, { id: id(), channel, title: "카피 쓰기", status: "pending", ordinal: 2, updatedBy: lead, createdAt: at(1) });
         const first = await store.addPlanItem(a, { id: id(), channel, title: "자료 모으기", status: "in_progress", activeForm: "자료를 모으는 중", ownerId: lead.instanceId, ordinal: 1, updatedBy: lead, createdAt: at(2) });
 
@@ -55,10 +55,10 @@ export const agendaContract = (ready: () => Promise<Store>, a: string, b: string
         const me = await person(store, a);
         const stranger = await person(store, b);
         const outsider = await coordinatorIn(store, b, "남의 배포");
-        const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(0) });
-        const channel = { kind: "team", teamId: team.id } as const;
+        const team = await projectIn(store, a, "마케팅");
+        const channel = { kind: "project", projectId: team.id } as const;
 
-        expect(await store.addPlanItem(a, { id: id(), channel: { kind: "team", teamId: id() }, title: "없는 팀", status: "pending", ordinal: 1, updatedBy: me, createdAt: at(1) })).toBeUndefined();
+        expect(await store.addPlanItem(a, { id: id(), channel: { kind: "project", projectId: id() }, title: "없는 팀", status: "pending", ordinal: 1, updatedBy: me, createdAt: at(1) })).toBeUndefined();
         expect(await store.addPlanItem(b, { id: id(), channel, title: "남의 팀", status: "pending", ordinal: 1, updatedBy: stranger, createdAt: at(1) })).toBeUndefined();
         expect(await store.addPlanItem(a, { id: id(), channel, title: "조직 밖의 이", status: "pending", ordinal: 1, updatedBy: stranger, createdAt: at(1) })).toBeUndefined();
         expect(await store.addPlanItem(a, { id: id(), channel, title: "남의 배포", status: "pending", ownerId: outsider.instanceId, ordinal: 1, updatedBy: me, createdAt: at(1) })).toBeUndefined();

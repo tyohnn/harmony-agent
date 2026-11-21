@@ -27,19 +27,18 @@ import type { ProjectTriggerStore } from "./store-project-triggers";
 import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
-import type { TeamStore } from "./store-teams";
 import type { TaskStore } from "./store-tasks";
 import type { TenantLogStore } from "./store-tenant-log";
 import type { TranscriptStore } from "./store-transcripts";
 
 export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
-export type { ProjectMessage, Project, NewProject } from "./store-projects";
+export type { ProjectMessage, Project, NewDefaultProject, NewProject } from "./store-projects";
 export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
 export type { AgentInstance, NewAgentInstance, AgentInstancePatch } from "./store-deployments";
 
 /**
- * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 에이전트 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
+ * Store 포트. 커널이 세션 · 이벤트 · 프로젝트 · 에이전트 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 드라이브 · 앱의 동의와 한 일 ·
  * 받은편지함 · 환경과 고용한 에이전트의 컴퓨터를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 실행되는 개발),
@@ -52,7 +51,6 @@ export interface Store extends
     SessionRecordStore,
     ProjectStore,
     ProjectTriggerStore,
-    TeamStore,
     DriveStore,
     DefinitionStore,
     EnvironmentStore,

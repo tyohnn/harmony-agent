@@ -26,9 +26,8 @@ import type { ProjectTrigger } from "./project-trigger";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { AgentInstance, Project, SessionRecord, Tenant } from "./store";
-import type { Actor, Invitee, Member, Team } from "./team";
+import type { Actor, Invitee, Member } from "./roster";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
-import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 import type { StoredSkillAdd } from "./memory-skill-listings";
 import type { StoredSkillCall } from "./memory-skill-usage";
 import type { SkillListing } from "./store-skill-listings";
@@ -42,10 +41,10 @@ import type { StoredSharePolicy, StoredWidgetShare } from "./memory-widget-share
  * ⚠ 파일 DB 는 이 DB 에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 이벤트만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
  * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 DB 가 빈 표로 채운다. 그래서 프로젝트의
- *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 다만 코디네이터 에이전트가 없는 옛 프로젝트 행은
+ *    초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`invitees`). 걷은 팀의 표(`teams` · `projectTeams`, 2026-11-20)는 옛 `ledger.json` 에 남아도 읽지 않는다. 다만 코디네이터 에이전트가 없는 옛 프로젝트 행은
  *    채워 넣지 않는다. 파일 DB 가 읽을 때 던진다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
-export type StoredProject = Omit<Project, "teamIds" | "invitees">;
+export type StoredProject = Omit<Project, "invitees">;
 
 /** DB 에 둔 기억과 버전. 12b 전에 적은 줄은 범위가 없고 조직 공개로 읽는다 */
 export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
@@ -70,9 +69,6 @@ export interface LedgerState
     memoryLog: Record<string, Array<StoredMemoryVersion>>;
     /** 테넌트마다 사람 번호로 */
     members: Record<string, Record<string, Member>>;
-    teams: Record<string, Team>;
-    /** 프로젝트마다 참여한 팀의 번호. 차례대로 선다 */
-    projectTeams: Record<string, Array<string>>;
     /** 프로젝트마다 따로 초대한 이 */
     invitees: Record<string, Array<Invitee>>;
     spaces: Record<string, DriveSpace>;
@@ -88,11 +84,6 @@ export interface LedgerState
     triggerSecrets: Record<string, { readonly tenantId: string; readonly secret: string }>;
     /** 트리거의 실행 한 줄. 잡은 차례대로 쌓는다 */
     triggerRuns: Array<{ readonly tenantId: string; readonly triggerId: string; readonly key: string; readonly at: string }>;
-    /** 팀 템플릿과 그 버전들(11단계) */
-    templates: Record<string, TemplateRecord>;
-    templateVersions: Record<string, Array<TemplateVersion>>;
-    /** 팀 번호마다 그 팀이 실행되는 템플릿 */
-    teamTemplates: Record<string, TeamTemplate>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -233,8 +224,6 @@ export const emptyLedger = (): LedgerState => ({
     memories: {},
     memoryLog: {},
     members: {},
-    teams: {},
-    projectTeams: {},
     invitees: {},
     spaces: {},
     driveFiles: {},
@@ -243,9 +232,6 @@ export const emptyLedger = (): LedgerState => ({
     projectTriggers: {},
     triggerSecrets: {},
     triggerRuns: [],
-    templates: {},
-    templateVersions: {},
-    teamTemplates: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},

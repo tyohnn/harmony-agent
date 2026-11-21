@@ -4,18 +4,16 @@ import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { listSessions, readSessionFile, sessionFilePath, sessionFiles, sessionSummary } from "./catalog";
-import { channelStanding, joinChannel } from "./channel-access";
+import { channelStanding } from "./channel-access";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { listSpace, listSpaces } from "./drive";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
-import { getProject, listProjects, openProject, updateProject } from "./projects";
+import { getProject, inviteToProject, listProjects, openProject, removeFromProject, updateProject } from "./projects";
 import { flushSession, subscribe } from "./registry";
 import { sessionVisible, withSessionCredentials } from "./session-spec";
-import { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember } from "./teams";
-import { exportTeam } from "./templates";
-import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
+import { hireInLedger, ledProjectInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
 import { startInstanceSession, startSession } from "./turns";
@@ -64,12 +62,12 @@ beforeAll(async () =>
 
     cast.copy = (await hire(agent.id, { name: "카피" }, me))?.id ?? "";
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
-    cast.open = (await createTeam("마케팅", me))?.id ?? "";
-    cast.secret = (await createTeam("인수 준비", me, new Date(), { visibility: "private" }))?.id ?? "";
+    cast.open = (await projectInLedger("마케팅", me)).id;
+    cast.secret = (await projectInLedger("인수 준비", me, { visibility: "private" })).id;
 
-    for (const team of [cast.open, cast.secret])
+    for (const project of [cast.open, cast.secret])
     {
-        await addTeamMember(team, { type: "instance", instanceId: cast.copy }, me);
+        await inviteToProject(project, { type: "instance", instanceId: cast.copy }, me);
     }
 
     cast.dm = (await startSession({ text: "나만 보는 일" }, me)).id;
@@ -84,27 +82,26 @@ describe("비공개 채널(12b)", () =>
 {
     it("비공개 채널은 구성원이 아닌 사람의 목록에서 빠지고 상세는 404 다. 그 채널의 드라이브 공간도 같다", async () =>
     {
-        const scope = { kind: "team", teamId: cast.secret } as const;
+        const scope = { kind: "project", projectId: cast.secret } as const;
 
-        expect((await listTeams(colleague)).map((team) => team.id)).not.toContain(cast.secret);
-        expect(await getTeam(cast.secret, colleague)).toBeUndefined();
+        expect((await listProjects(colleague)).map((project) => project.id)).not.toContain(cast.secret);
+        expect(await getProject(cast.secret, colleague)).toBeUndefined();
         expect(await channelFeed(scope, colleague)).toBeUndefined();
         expect(await channelStanding(scope, colleague)).toBeUndefined();
         expect((await listSpaces({ type: "user_actor", userId: COLLEAGUE_USER.id }, colleague))?.map((space) => space.scope)).not.toContainEqual(scope);
         expect(await listSpace(scope, { type: "user_actor", userId: COLLEAGUE_USER.id }, colleague)).toBeUndefined();
     });
 
-    it("비공개 채널에는 들어오는 길이 없고, 말을 남기려 해도 없는 채널로 답한다", async () =>
+    it("비공개 채널에 말을 남기려 해도 없는 채널로 답한다", async () =>
     {
-        const scope = { kind: "team", teamId: cast.secret } as const;
+        const scope = { kind: "project", projectId: cast.secret } as const;
 
-        expect(await joinChannel(scope, colleague)).toEqual({ kind: "missing" });
         expect(await postToChannel(scope, { text: `@카피 ${TODAY}` }, colleague)).toEqual({ kind: "missing" });
     });
 
     it("비공개 채널의 스레드는 구성원이 아닌 사람에게 없는 세션이다", async () =>
     {
-        const posted = await postToChannel({ kind: "team", teamId: cast.secret }, { text: `@카피 ${TODAY}` }, me);
+        const posted = await postToChannel({ kind: "project", projectId: cast.secret }, { text: `@카피 ${TODAY}` }, me);
         const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
         await settle(session, me);
@@ -121,7 +118,7 @@ describe("받은편지함(12b)", () =>
 {
     it("비공개 채널의 세션이 올린 보고는 그 채널을 볼 수 없는 사람의 받은편지함에 서지 않는다", async () =>
     {
-        const posted = await postToInbox({ title: "인수 준비 진행 상황" }, { type: "session_actor", sessionId: cast.secretThread, instanceId: cast.copy, channel: { kind: "team", teamId: cast.secret } }, me);
+        const posted = await postToInbox({ title: "인수 준비 진행 상황" }, { type: "session_actor", sessionId: cast.secretThread, instanceId: cast.copy, channel: { kind: "project", projectId: cast.secret } }, me);
         const id = posted.ok ? posted.notification.id : "";
 
         expect((await listInbox(colleague)).map((notification) => notification.id)).not.toContain(id);
@@ -132,42 +129,37 @@ describe("받은편지함(12b)", () =>
 
 describe("공개 채널(12b)", () =>
 {
-    it("공개 채널은 구성원이 아니어도 보지만, 에이전트를 멘션하려면 들어와야 한다", async () =>
+    it("공개 채널은 구성원이 아니어도 보지만, 에이전트를 멘션하지 못한다. 공개 프로젝트를 보는 다른 조직원은 보기만 한다(2026-11-18)", async () =>
     {
-        const scope = { kind: "team", teamId: cast.open } as const;
+        const scope = { kind: "project", projectId: cast.open } as const;
 
         expect(await channelFeed(scope, colleague)).toMatchObject({ name: "마케팅" });
-        expect(await channelStanding(scope, colleague)).toEqual({ visibility: "public", member: false, canJoin: true });
-        expect(await postToChannel(scope, { text: `@카피 ${TODAY}` }, colleague)).toEqual({ kind: "not-member" });
+        expect(await channelStanding(scope, colleague)).toEqual({ visibility: "public", member: false });
+        expect(await postToChannel(scope, { text: `@카피 ${TODAY}` }, colleague)).toEqual({ kind: "view-only" });
     });
 
-    it("공개 채널에 한 번에 들어오면 팀원이 되어 에이전트를 멘션하고, 그 스레드는 채널을 볼 수 있는 사람이 모두 본다", async () =>
+    it("공개 채널의 스레드는 그 채널을 볼 수 있는 사람이 모두 본다", async () =>
     {
-        const scope = { kind: "team", teamId: cast.open } as const;
-        const joined = await joinChannel(scope, colleague);
-        const posted = await postToChannel(scope, { text: `@카피 ${TODAY}` }, colleague);
+        const posted = await postToChannel({ kind: "project", projectId: cast.open }, { text: `@카피 ${TODAY}` }, me);
         const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
-        await settle(session, colleague);
+        await settle(session, me);
 
-        expect(joined).toEqual({ kind: "joined", standing: { visibility: "public", member: true, canJoin: false } });
-        expect((await getTeam(cast.open, me))?.members).toContainEqual(expect.objectContaining({ type: "user", userId: COLLEAGUE_USER.id }));
-        expect(await sessionSummary(session, me)).toBeDefined();
-        expect(await joinChannel(scope, colleague)).toMatchObject({ kind: "joined" });
+        expect(await sessionSummary(session, colleague)).toBeDefined();
     });
 
-    it("구성원이 아닌 사람은 공개 채널의 스레드에 답하지 못한다", async () =>
+    it("구성원이 아닌 사람은 공개 채널의 스레드에 답하지 못한다(view-only, 2026-11-18)", async () =>
     {
         const outsider = kernelFor(me.tenantId, { kind: "person", userId: "00000000-0000-4000-8000-0000000001a1", role: "member", name: "새 사람" }, temp.config);
 
         await me.store.ensureMember(me.tenantId, { userId: "00000000-0000-4000-8000-0000000001a1", role: "member", name: "새 사람" });
 
-        const posted = await postToChannel({ kind: "team", teamId: cast.open }, { text: `@카피 ${TODAY}` }, me);
+        const posted = await postToChannel({ kind: "project", projectId: cast.open }, { text: `@카피 ${TODAY}` }, me);
         const root = posted.kind === "posted" ? posted.id : "";
 
         await settle(posted.kind === "posted" ? posted.sessionId ?? "" : "", me);
 
-        expect(await replyInThread(root, { text: "끼어들기" }, outsider)).toEqual({ kind: "not-member" });
+        expect(await replyInThread(root, { text: "끼어들기" }, outsider)).toEqual({ kind: "view-only" });
     });
 });
 
@@ -202,14 +194,11 @@ describe("DM 과 최근 세션(12b)", () =>
 
 describe("채널을 만든 사람(12b)", () =>
 {
-    it("사람이 팀이나 프로젝트를 열면 그 사람이 첫 구성원이라 바로 에이전트를 멘션할 수 있다", async () =>
+    it("사람이 프로젝트를 열면 그 사람이 첫 구성원이라 바로 에이전트를 멘션할 수 있다", async () =>
     {
-        const team = await createTeam("동료의 팀", colleague, new Date(), { visibility: "private" });
         const loose = await projectInLedger("동료의 프로젝트", colleague, { visibility: "private" });
-        const bare = await ledTeamInLedger(me, "사람 없는 팀");
-        const opened = await openProject({ name: "팀과 연 프로젝트", teamIds: [], originTeamId: bare.teamId, visibility: "private" }, me);
+        const opened = await openProject({ name: "내가 연 프로젝트", visibility: "private" }, me);
 
-        expect(team?.members).toEqual([expect.objectContaining({ type: "user", userId: COLLEAGUE_USER.id })]);
         expect(await channelStanding({ kind: "project", projectId: loose.id }, colleague)).toMatchObject({ visibility: "private", member: true });
         expect(opened.kind === "opened" ? opened.project.invitees.map((invitee) => invitee.type === "user" ? invitee.userId : "") : []).toEqual([LOCAL_USER.id]);
     });
@@ -249,12 +238,10 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect(await readSessionFile(theirs, ".memory/카피/org/MEMORY.md", colleague)).toEqual({ ok: false, reason: "outside" });
     });
 
-    it("비공개 팀을 볼 수 없는 사람은 그 팀을 템플릿으로 뽑지도, 팀원을 빼지도 못한다", async () =>
+    it("비공개 프로젝트를 볼 수 없는 사람은 그 프로젝트의 에이전트를 빼지 못한다", async () =>
     {
-        expect(await exportTeam(cast.secret, colleague)).toBeUndefined();
-        expect(await exportTeam(cast.secret, me)).toBeDefined();
-        expect(await removeTeamMember(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toEqual({ kind: "missing" });
-        expect((await getTeam(cast.secret, me))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: cast.copy }));
+        expect(await removeFromProject(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toBeUndefined();
+        expect((await getProject(cast.secret, me))?.invitees).toContainEqual(expect.objectContaining({ type: "instance", instanceId: cast.copy }));
     });
 
     it("비공개 프로젝트를 볼 수 없는 사람은 그 프로젝트를 고치지 못하고 답으로 내용을 받지 못한다", async () =>
@@ -274,10 +261,12 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
     });
 
-    it("볼 수 없는 비공개 팀의 코디네이터인 고용한 에이전트를 보관하려 하면, 거절은 그 팀의 이름 · 번호 없이 수로만 알린다", async () =>
+    it("볼 수 없는 비공개 프로젝트의 코디네이터인 고용한 에이전트를 보관하려 하면 view-only 로 거절하고, 그 프로젝트의 이름 · 번호를 싣지 않는다", async () =>
     {
-        const hidden = await ledTeamInLedger(me, "숨은 팀", "private");
+        const lead = await hireInLedger(me, "숨은 코디네이터");
 
-        expect(await setDeploymentStatus(hidden.leadId, "archive", colleague)).toEqual({ kind: "coordinating", channels: [], hidden: 1 });
+        await ledProjectInLedger(me, "숨은 프로젝트", { coordinator: lead, visibility: "private" });
+
+        expect(await setDeploymentStatus(lead, "archive", colleague)).toBe("view-only");
     });
 });

@@ -5,7 +5,6 @@ import type { SpaceScope } from "@os-playground/agents";
 import { GET as driveGet } from "@/app/api/drive/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
 import { GET as projectsGet } from "@/app/api/projects/route";
-import { GET as teamsGet } from "@/app/api/teams/route";
 import { DriveEntry } from "@/lib/driveApi";
 import { listingOf, type DriveListing } from "@/lib/driveListing";
 import { paths } from "@/lib/paths";
@@ -19,9 +18,9 @@ import { readRoute } from "../../_lib/route";
  *
  * ⚠ 에이전트 공간은 조직의 사람 누구나 읽고 쓰는 것은 조직 소유자뿐이다. 하모니에게는 에이전트 공간이 없어(2026-11-19) 그 주소는 없는 공간과 같다.
  *    들어온 사람을 읽지 못하거나 하모니의 주소면 공간을 세우지 않는다(`space` 가 없다). 다이렉트 메시지 공간의 화면은 DM 과 함께 걷었다(2026-11-17).
- * ⚠ 이름은 팀 · 프로젝트 · 고용한 에이전트 목록에서 선택한다. 찾지 못하면 「드라이브」다.
+ * ⚠ 이름은 프로젝트 · 고용한 에이전트 목록에서 선택한다. 찾지 못하면 「드라이브」다. 팀 공간의 화면은 팀과 함께 걷었다(2026-11-20).
  */
-export type DriveKind = "org" | "team" | "project" | "agent";
+export type DriveKind = "org" | "project" | "agent";
 
 export interface DriveView
 {
@@ -39,11 +38,9 @@ type Name = { readonly name: string; readonly harmony: boolean };
 
 const nameOf = async (kind: Exclude<DriveKind, "org">, id: string): Promise<Name> =>
 {
-    const rows = kind === "team"
-        ? await readRoute(Named, teamsGet, paths.teamsApi(), { params: {} })
-        : kind === "project"
-            ? await readRoute(Named, projectsGet, paths.projectsApi(), { params: {} })
-            : await readRoute(Named, instancesGet, paths.instancesApi(), { params: {} });
+    const rows = kind === "project"
+        ? await readRoute(Named, projectsGet, paths.projectsApi(), { params: {} })
+        : await readRoute(Named, instancesGet, paths.instancesApi(), { params: {} });
     const row = rows.ok ? rows.value.find((each) => each.id === id) : undefined;
 
     return { name: row?.name ?? "드라이브", harmony: row?.harmony === true };
@@ -64,10 +61,9 @@ export const loadDrive = async (kind: DriveKind, id: string): Promise<DriveView>
 
             return { name: "공용", space, listing: await listingFor(space) };
         }
-        case "team":
         case "project":
         {
-            const space: SpaceScope = kind === "team" ? { kind, teamId: id } : { kind, projectId: id };
+            const space: SpaceScope = { kind, projectId: id };
             const [{ name }, listing] = await Promise.all([nameOf(kind, id), listingFor(space)]);
 
             return { name, space, listing };

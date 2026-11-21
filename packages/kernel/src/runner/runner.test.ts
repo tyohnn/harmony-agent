@@ -80,9 +80,8 @@ describe("턴 명세", () =>
 
 describe("자리", () =>
 {
-    it("고용한 에이전트의 세션은 고용한 에이전트 × 자리(팀 채널 · 프로젝트 채널 · DM 을 연 사람)이고, 고용한 에이전트 없이 연 세션은 그 세션이다", () =>
+    it("고용한 에이전트의 세션은 고용한 에이전트 × 자리(프로젝트 채널 · DM 을 연 사람)이고, 고용한 에이전트 없이 연 세션은 그 세션이다", () =>
     {
-        expect(seatKey("s1", "i1", { channel: { kind: "team", teamId: "t1" } })).toBe("i1/team:t1");
         expect(seatKey("s2", "i1", { channel: { kind: "project", projectId: "p1" }, openedBy: "u1" })).toBe("i1/project:p1");
         expect(seatKey("s3", "i1", { openedBy: "u1" })).toBe("i1/dm:u1");
         expect(seatKey("s4", undefined, { openedBy: "u1" })).toBe("session/s4");

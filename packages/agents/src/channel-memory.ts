@@ -19,7 +19,7 @@ export const CHANNEL_DIR = ".channel";
 
 export const SETTINGS_PATH = `${CHANNEL_DIR}/설정.json`;
 
-/** 걷은 채널 요약의 상한(어림 토큰). 팀 · 프로젝트의 MEMORY.md 와 브리핑의 메모리 몫이 이어받는다 */
+/** 걷은 채널 요약의 상한(어림 토큰). 프로젝트의 MEMORY.md 와 브리핑의 메모리 몫이 이어받는다 */
 export const SUMMARY_TOKEN_LIMIT = 2_000;
 
 const ALNUM = /[A-Za-z0-9]/;
@@ -81,9 +81,10 @@ export const clipTokens = (text: string, limit: number): string =>
 };
 
 /** 채널을 모델과 주고받는 글. 드라이브 도구의 공간 번호와 같은 꼴이라 채널의 공간을 그대로 가리킨다 */
-export const channelKey = (channel: ChannelScope): string => (channel.kind === "team" ? `team:${channel.teamId}` : `project:${channel.projectId}`);
+export const channelKey = (channel: ChannelScope): string => `project:${channel.projectId}`;
 
-const KEY = /^(team|project):([^\s:]+)$/;
+/** 걷은 팀 채널(`team:`)의 글은 채널로 읽지 않는다(2026-11-20) */
+const KEY = /^(project):([^\s:]+)$/;
 
 /** 채널의 글을 채널로 옮긴다. 꼴이 맞지 않으면 `undefined` 다 */
 export const channelOfKey = (key: string): ChannelScope | undefined =>
@@ -93,8 +94,6 @@ export const channelOfKey = (key: string): ChannelScope | undefined =>
 
     switch (kind)
     {
-        case "team":
-            return { kind: "team", teamId: id };
         case "project":
             return { kind: "project", projectId: id };
         default:

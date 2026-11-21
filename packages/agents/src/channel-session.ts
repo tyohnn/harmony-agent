@@ -9,9 +9,9 @@ import { clipTokens } from "./channel-memory";
  *
  * - **코디네이터에게 가는 말은 모두 이 세션으로 온다.** 사람이 채널에 남긴 말(`inbound`)과 스레드의 에이전트가 보낸 메시지(`coordinator.send`)이다.
  *   답은 그 말이 온 스레드에 코디네이터의 메시지로 서고, 어느 스레드인지는 모델이 아니라 그 턴을 연 말이 정한다(`replyThreadOf`).
- * - **스레드의 턴이 끝나면 알림(`channel.noted`)이 곧바로 이 세션에 닿는다.** Claude Code 의 agent teams 처럼 팀원이 끝나면 팀 코디네이터에게
- *   알림이 가고 그 알림에 팀원의 마지막 답이 실린다. 쉬고 있으면 그 알림으로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로
- *   넘긴다(`wakesNow`). 시간으로 모으지 않는다.
+ * - **스레드의 턴이 끝나면 알림(`channel.noted`)이 곧바로 이 세션에 닿는다.** 스레드의 에이전트가 끝나면 코디네이터에게 알림이 가고 그 알림에
+ *   그 에이전트의 마지막 답이 실린다(Claude Code 의 agent teams 에서 teammate 가 끝나면 lead 에게 알림이 가는 모양을 따랐다). 쉬고 있으면 그
+ *   알림으로 실행하고, 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로 넘긴다(`wakesNow`). 시간으로 모으지 않는다.
  * - 압축 뒤 첫 턴은 요약과 최근 일지 줄을 다시 받아 채널의 상태를 되찾는다(`compactedSince`).
  *
  * ⚠ 아직 어느 턴에도 실리지 않은 알림은 마지막 브리핑(`channel.briefed`) 뒤에 쌓인 것이다. 브리핑을 지은 턴이 그 앞의 알림을 모두 받는다.
@@ -19,12 +19,12 @@ import { clipTokens } from "./channel-memory";
 type Note = Extract<SessionEvent, { kind: "channel.noted" }>;
 
 /**
- * 그 채널에서 코디네이터를 멘션하는 이름. 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」을 「코디네이터」로,
- * 「팀장」을 「팀 코디네이터」로 바꿨다). 코드의 식별자(`lead*`)는 그대로다.
+ * 그 채널에서 코디네이터를 멘션하는 이름. 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」을 「코디네이터」로 바꿨고,
+ * 팀 채널의 「팀 코디네이터」는 2026-11-20 에 팀과 함께 걷었다).
  */
-export const channelRole = (kind: ChannelScope["kind"]): string => (kind === "team" ? "팀 코디네이터" : "코디네이터");
+export const channelRole = (_kind: ChannelScope["kind"]): string => "코디네이터";
 
-/** 채널 세션의 제목. 「마케팅 · 팀 코디네이터」다. 채널마다 하나라 날짜를 넣지 않는다 */
+/** 채널 세션의 제목. 「가을 캠페인 · 코디네이터」다. 채널마다 하나라 날짜를 넣지 않는다 */
 export const channelSessionName = (name: string, kind: ChannelScope["kind"]): string => `${name} · ${channelRole(kind)}`;
 
 /** 턴을 연 말에서 출처를 읽는 칸 */

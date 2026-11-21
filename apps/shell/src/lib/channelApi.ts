@@ -8,7 +8,7 @@ import { json, send, type Sent } from "./request";
  *
  * ⚠ 받는 이(호출한 에이전트 · 코디네이터)는 서버가 선택한다. 화면은 받은 스레드를 그리기만 한다.
  */
-export type ChannelKind = "team" | "project";
+export type ChannelKind = "project";
 
 const Status = Schema.Literals(["starting", "running", "waiting", "finished", "failed"]);
 
@@ -63,8 +63,6 @@ export const ChannelFeed = Schema.Struct({
     visibility: Schema.Literals(["public", "private"]),
     /** 들어온 사람이 이 채널의 구성원이다. 구성원만 에이전트를 멘션한다 */
     member: Schema.Boolean,
-    /** 공개 채널이고 아직 구성원이 아니라 한 번에 들어올 수 있다 */
-    canJoin: Schema.Boolean,
     /** 아직 서지 않았거나 코디네이터가 없으면 없다 */
     channelSession: Schema.optionalKey(ChannelSession),
     coordinator: Schema.optionalKey(Callable),
@@ -78,8 +76,6 @@ export type ChannelFeed = typeof ChannelFeed.Type;
 export const Posted = Schema.Struct({ id: Schema.String, sessionId: Schema.optionalKey(Schema.String) });
 
 export const Replied = Schema.Struct({ sessionId: Schema.String });
-
-export const Standing = Schema.Struct({ visibility: Schema.Literals(["public", "private"]), member: Schema.Boolean, canJoin: Schema.Boolean });
 
 export const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
 

@@ -1,6 +1,6 @@
 import { sameChannel, type ChannelScope } from "./channel";
 import { canRead, channelOfSpace, type SpaceScope } from "./drive";
-import { type Roster } from "./team";
+import { type Roster } from "./roster";
 import { channelVisibility, seesChannel, type Audience } from "./visibility";
 
 /**
@@ -40,15 +40,23 @@ export const audienceSeesChannel = (audience: Audience, channel: ChannelScope, r
             return seesChannel(roster, { type: "user", userId: audience.userId }, channel);
         case "org":
             return visibility === "public";
+        case "nobody":
+            return false;
     }
 };
 
 /**
- * 청중이 함께 볼 수 있는 드라이브 공간인가. 팀 · 프로젝트 공간은 그 채널을 따른다. 공용 · 에이전트 공간은 조직의 누구나 보고, DM 공간은
+ * 청중이 함께 볼 수 있는 드라이브 공간인가. 프로젝트 공간은 그 채널을 따른다. 공용 · 에이전트 공간은 조직의 누구나 보고, DM 공간은
  * 그 사람의 DM 에서만 본다.
  */
 export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {
+    // ⚠ 걷은 자리의 세션은 아무 공간도 보지 못한다(2026-11-20)
+    if (audience.kind === "nobody")
+    {
+        return false;
+    }
+
     if (space.kind === "dm")
     {
         return audience.kind === "person" && audience.userId === space.userId;

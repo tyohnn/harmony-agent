@@ -39,7 +39,7 @@ export interface SeatDrive
     readonly save: (changes: ReadonlyArray<DriveChange>) => Promise<{ readonly answer: DriveSaved; readonly event?: Extract<SessionEvent, { kind: "drive.synced" }>; readonly changes?: Extract<SessionEvent, { kind: "files.changed" }> }>;
 }
 
-const FOLDER_NAMES: Readonly<Record<SpaceScope["kind"], string>> = { org: "공용 공간", team: "팀 공간", project: "프로젝트 공간", agent: "내 공간(읽기만 한다)", dm: "이 DM 의 공간" };
+const FOLDER_NAMES: Readonly<Record<SpaceScope["kind"], string>> = { org: "공용 공간", project: "프로젝트 공간", agent: "내 공간(읽기만 한다)", dm: "이 DM 의 공간" };
 
 /** 시스템 프롬프트에 붙이는 안내. 맞춘 폴더와 올리는 규칙이다 */
 export const driveGuide = (root: string, slots: ReadonlyArray<SeatSlot>, agentName: string): string => [
@@ -61,9 +61,9 @@ const mirrorOf = async (slots: ReadonlyArray<SeatSlot>, agent: { readonly id: st
         rosterOf(config),
         Promise.all(slots.map(async (slot) => ({ slot, entries: (await listSpace(slot.scope, by, config)) ?? [] }))),
     ]);
-    const names = { teams: roster.teams, projects: roster.projects, instances: [agent] };
-    const shared = listings.flatMap(({ entries }) => entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ folder: sharedFolder(entry.shared.owner, roster.teams), name: labelOf(entry.shared.owner, entry.shared.name, true) }])));
-    const remote = mirrorFiles(slots, listings.map(({ slot, entries }) => ({ slot, entries: entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, ...(entry.shared === undefined ? {} : { shared: { owner: entry.shared.owner } }) })) })), roster.teams);
+    const names = { projects: roster.projects, instances: [agent] };
+    const shared = listings.flatMap(({ entries }) => entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ folder: sharedFolder(entry.shared.owner), name: labelOf(entry.shared.owner, entry.shared.name, true) }])));
+    const remote = mirrorFiles(slots, listings.map(({ slot, entries }) => ({ slot, entries: entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, ...(entry.shared === undefined ? {} : { shared: { owner: entry.shared.owner } }) })) })));
 
     return { remote, spaces: [...slots.map((slot) => ({ folder: slot.folder, name: labelOf(slot.scope, spaceName(names, slot.scope), false) })), ...new Map(shared.map((each) => [each.folder, each])).values()] };
 };

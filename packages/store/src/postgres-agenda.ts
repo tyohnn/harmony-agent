@@ -1,6 +1,6 @@
 import type { AgendaStore, PlanItem, SessionWake } from "@os-playground/agents";
 
-import { channelValues } from "./postgres-channels";
+import { channelProject, PROJECT_ONLY } from "./postgres-channels";
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
 /**
@@ -53,7 +53,7 @@ const isUuid = (value: string): boolean => UUID.test(value);
 const toPlanItem = (row: PlanRow): PlanItem => ({
     id: row.id,
     tenantId: row.tenant_id,
-    channel: row.team_id === null ? { kind: "project", projectId: row.project_id ?? "" } : { kind: "team", teamId: row.team_id },
+    channel: { kind: "project", projectId: row.project_id ?? "" },
     title: row.title,
     status: row.status,
     ...(row.active_form === null ? {} : { activeForm: row.active_form }),
@@ -88,9 +88,9 @@ const ORDER = "order by ordinal, created_at, id";
 export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
     addPlanItem: async (tenantId, item) =>
     {
-        const [teamId, projectId] = channelValues(item.channel);
+        const projectId = channelProject(item.channel);
         const [userId, instanceId] = actorValues(item.updatedBy);
-        const ids = [item.id, teamId ?? projectId ?? "", item.ownerId, userId ?? instanceId ?? ""];
+        const ids = [item.id, projectId, item.ownerId, userId ?? instanceId ?? ""];
 
         if (ids.some((value) => value !== undefined && !isUuid(value)))
         {
@@ -100,13 +100,12 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
         const [row] = await rows<PlanRow>(
             `insert into os.plan_item (id, tenant_id, team_id, project_id, title, status, active_form, owner_agent_instance_id, thread_id, ordinal, updated_by_user_id, updated_by_agent_instance_id, created_at, updated_at)
              select $2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13
-             where (($3::uuid is not null and exists (select 1 from os.team where tenant_id = $1 and id = $3))
-                    or ($4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)))
+             where $4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)
                and ${IN_TENANT("$11", "$12")}
                and ${OWNER_HERE("$8")}
              on conflict (id) do nothing
              returning *`,
-            [tenantId, item.id, teamId, projectId, item.title, item.status, item.activeForm ?? null, item.ownerId ?? null, item.threadId ?? null, item.ordinal, userId, instanceId, item.createdAt],
+            [tenantId, item.id, null, projectId, item.title, item.status, item.activeForm ?? null, item.ownerId ?? null, item.threadId ?? null, item.ordinal, userId, instanceId, item.createdAt],
         );
 
         return row === undefined ? undefined : toPlanItem(row);
@@ -165,27 +164,23 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
             return undefined;
         }
 
-        const [row] = await rows<PlanRow>("select * from os.plan_item where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [row] = await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and id = $2 and ${PROJECT_ONLY}`, [tenantId, id]);
 
         return row === undefined ? undefined : toPlanItem(row);
     },
     listPlanItems: async (tenantId, channel) =>
     {
-        const [teamId, projectId] = channelValues(channel);
+        const projectId = channelProject(channel);
 
-        if (!isUuid(teamId ?? projectId ?? ""))
+        if (!isUuid(projectId))
         {
             return [];
         }
 
-        const found = teamId === null
-            ? await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and project_id = $2 ${ORDER}`, [tenantId, projectId])
-            : await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and team_id = $2 ${ORDER}`, [tenantId, teamId]);
-
-        return found.map(toPlanItem);
+        return (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and project_id = $2 and ${PROJECT_ONLY} ${ORDER}`, [tenantId, projectId])).map(toPlanItem);
     },
     planItemsOfThread: async (tenantId, threadId) =>
-        isUuid(threadId) ? (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and thread_id = $2 ${ORDER}`, [tenantId, threadId])).map(toPlanItem) : [],
+        isUuid(threadId) ? (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and thread_id = $2 and ${PROJECT_ONLY} ${ORDER}`, [tenantId, threadId])).map(toPlanItem) : [],
 
     scheduleSessionWake: async (tenantId, wake) =>
     {

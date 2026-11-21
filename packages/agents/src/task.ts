@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
-import { Actor, sameActor } from "./team";
+import { Actor, sameActor } from "./roster";
 
 /**
  * 프로젝트 보드의 작업(2026-11-20, `docs/research/프로젝트-보드-계획.md` 「작업」). 프로젝트 하나가 보드 하나이고, 계획은 상태를 가진 작업들의 트리다.

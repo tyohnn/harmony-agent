@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import type { Store } from "./store";
 import type { NewTask } from "./store-tasks";
-import type { Actor, AgentActor } from "./team";
+import type { Actor, AgentActor } from "./roster";
 
 /**
  * DB 계약 가운데 프로젝트 보드의 작업(`os.task` · `os.task_need`, 2026-11-20). `storeContract` 가 같은 묶음 안에서 호출한다.

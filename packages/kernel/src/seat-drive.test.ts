@@ -7,24 +7,23 @@ import type { SpaceScope } from "@os-playground/agents";
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
-import { openProject } from "./projects";
+import { inviteToProject, openProject } from "./projects";
 import { spacePath } from "./drive-changes";
 import { driveAnswer, seatDrive, type SeatDrive } from "./seat-drive";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger } from "./testing/fixtures";
+import { hireInLedger, projectMadeBy } from "./testing/fixtures";
 
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3). 받을 것은 그 세션의 자격으로 읽은 목록이고, 올리기는 드라이브 쓰기의 판정 그대로다. 실물 모델은
  * 호출하지 않는다.
  *
- * 기획팀(공개)은 민지와 기획봇이고 기획봇이 팀 코디네이터다. 비공개 프로젝트 「캠페인」을 기획팀이 열고 디자인팀(비공개, 서준)이 함께 한다. 서준이 디자인팀
- * 공간의 시안 D 를 캠페인에 공유한다. 기획봇은 캠페인 채널의 스레드에서 일한다. 캠페인은 소유자가 만들어 그 공간의 파일은 소유자가 쓴다.
+ * 공개 프로젝트 「기획」은 민지가 만들었고 기획봇이 코디네이터다. 비공개 프로젝트 「디자인」은 서준이 만들었다. 비공개 프로젝트 「캠페인」은 소유자가 만들어
+ * 그 공간의 파일은 소유자가 쓰고, 기획봇을 더했으며 민지와 서준도 초대받았다. 서준이 디자인 공간의 시안 D 를 캠페인에 공유한다. 기획봇은 캠페인 채널의 스레드에서 일한다.
+ * 팀은 2026-11-20 에 걷어 공간은 프로젝트 · 에이전트 공간이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
 const people = { seojun: "00000000-0000-4000-8000-0000000000e1", minji: "00000000-0000-4000-8000-0000000000e2" };
 const ids = { planner: "", planning: "", design: "", campaign: "" };
-const slugs = { planning: "", design: "" };
 const places = { work: "/seat/work", drive: "/seat/drive", manifest: "/seat/drive-sync.json" };
 const decode = (data: string): string => Buffer.from(data, "base64").toString("utf8");
 const encode = (text: string): string => Buffer.from(text).toString("base64");
@@ -66,39 +65,39 @@ beforeAll(async () =>
     }
 
     ids.planner = await hireInLedger(config, "기획봇");
-    ids.planning = (await createTeam("기획", config, new Date()))?.id ?? "";
-    ids.design = (await createTeam("디자인", config, new Date(), { visibility: "private" }))?.id ?? "";
-    await addTeamMember(ids.design, { type: "user", userId: people.seojun }, config);
-    await addTeamMember(ids.planning, { type: "user", userId: people.minji }, config);
-    await addTeamMember(ids.planning, { type: "instance", instanceId: ids.planner }, config);
-    await setTeamLead(ids.planning, ids.planner, config);
-
-    const campaign = await openProject({ name: "캠페인", teamIds: [ids.planning, ids.design], originTeamId: ids.planning, visibility: "private" }, config);
+    // ⚠ 캠페인을 먼저 연다. `openProject` 는 하모니를 맞추며 옛 프로젝트의 코디네이터를 하모니로 옮긴다(`ensureHarmony`)
+    const campaign = await openProject({ name: "캠페인", visibility: "private" }, config);
+    const at = new Date().toISOString();
 
     ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
+    await inviteToProject(ids.campaign, { type: "instance", instanceId: ids.planner }, config);
+    for (const userId of [people.minji, people.seojun])
+    {
+        await config.store.inviteToProject(config.tenantId, ids.campaign, { type: "user", userId }, at);
+    }
 
-    const teams = await config.store.listTeams(config.tenantId);
-
-    slugs.planning = teams.find((team) => team.id === ids.planning)?.slug ?? "";
-    slugs.design = teams.find((team) => team.id === ids.design)?.slug ?? "";
+    ids.planning = await projectMadeBy(people.minji, { name: "기획", coordinator: ids.planner }, config);
+    ids.design = await projectMadeBy(people.seojun, { name: "디자인", coordinator: await hireInLedger(config, "그림"), visibility: "private" }, config);
+    await config.store.inviteToProject(config.tenantId, ids.planning, { type: "user", userId: people.minji }, at);
+    await config.store.inviteToProject(config.tenantId, ids.design, { type: "user", userId: people.seojun }, at);
 
     const project: SpaceScope = { kind: "project", projectId: ids.campaign };
-    const design: SpaceScope = { kind: "team", teamId: ids.design };
+    const design: SpaceScope = { kind: "project", projectId: ids.design };
     const minji = { type: "user_actor", userId: people.minji } as const;
     const seojun = { type: "user_actor", userId: people.seojun } as const;
 
     await writeDriveFile(project, { path: "메모.md", content: "첫 메모", baseVersion: 0 }, maker, config);
     await writeDriveFile(project, { path: "표.md", content: "첫 표", baseVersion: 0 }, maker, config);
-    await writeDriveFile({ kind: "team", teamId: ids.planning }, { path: "방식.md", content: "기획팀의 방식", baseVersion: 0 }, minji, config);
+    await writeDriveFile({ kind: "project", projectId: ids.planning }, { path: "방식.md", content: "기획의 방식", baseVersion: 0 }, minji, config);
     await writeDriveFile(design, { path: "시안/D.md", content: "첫 시안", baseVersion: 0 }, seojun, config);
-    await writeDriveFile(design, { path: "시안/비밀.md", content: "디자인팀만", baseVersion: 0 }, seojun, config);
+    await writeDriveFile(design, { path: "시안/비밀.md", content: "디자인에서만", baseVersion: 0 }, seojun, config);
     await shareDriveFile(design, "시안/D.md", project, "edit", seojun, config);
     await writeDriveFile({ kind: "agent", instanceId: ids.planner }, { path: "노트.md", content: "일솜씨", baseVersion: 0 }, { type: "user_actor", userId: LOCAL_USER.id }, config);
 });
 
 describe("턴 앞에 받기", () =>
 {
-    it("프로젝트 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일과 참여한 팀의 공간은 싣지 않는다(메모리의 자리와 같다)", async () =>
+    it("프로젝트 → 에이전트 공간과 공유받은 파일을 그 폴더에 싣고, 공유하지 않은 파일과 참여한 다른 프로젝트의 공간은 싣지 않는다(메모리의 자리와 같다)", async () =>
     {
         const pulled = await (await threadDrive()).pull([]);
         const files = Object.fromEntries(pulled.put.map((each) => [each.file, "data" in each.source ? decode(each.source.data) : each.source.url]));
@@ -106,7 +105,7 @@ describe("턴 앞에 받기", () =>
         expect(files).toEqual({
             "project/메모.md": "첫 메모",
             "project/표.md": "첫 표",
-            [`shared/team-${slugs.design}/시안/D.md`]: "첫 시안",
+            [`shared/project-${ids.design}/시안/D.md`]: "첫 시안",
             "agent/노트.md": "일솜씨",
         });
         expect(pulled.remove).toEqual([]);
@@ -146,7 +145,7 @@ describe("턴 끝에 올리기", () =>
 
         expect(saved.answer.results).toEqual([{ file: "project/메모.md", outcome: "written", version: 2 }, { file: "project/새/글.md", outcome: "written", version: 1 }]);
         expect(saved.event).toMatchObject({ kind: "drive.synced", uploaded: ["project/메모.md", "project/새/글.md"], copied: [], held: [] });
-        expect(saved.event?.spaces).toEqual(expect.arrayContaining([{ folder: "project", name: "캠페인 공간" }, { folder: "agent", name: "기획봇 공간" }, { folder: `shared/team-${slugs.design}`, name: "디자인 공간(공유)" }]));
+        expect(saved.event?.spaces).toEqual(expect.arrayContaining([{ folder: "project", name: "캠페인 공간" }, { folder: "agent", name: "기획봇 공간" }, { folder: `shared/project-${ids.design}`, name: "디자인 공간(공유)" }]));
         expect(read?.content).toBe("새 글");
         expect(read?.author).toMatchObject({ type: "session_actor" });
     });
@@ -171,18 +170,18 @@ describe("턴 끝에 올리기", () =>
     it("맞추지 않는 공간 · 쓸 수 없는 공간 · 새 파일을 둘 수 없는 폴더 · 상한을 넘는 파일은 업로드하지 않고 그 이유를 알린다", async () =>
     {
         const saved = await (await threadDrive()).save([
-            { file: `team/${slugs.planning}/방식.md`, baseVersion: 1, size: 3, data: encode("고침") },
+            { file: "team/기획/방식.md", baseVersion: 1, size: 3, data: encode("고침") },
             { file: "agent/노트.md", baseVersion: 1, size: 6, data: encode("고친 일솜씨") },
-            { file: `shared/team-${slugs.design}/시안/새.md`, baseVersion: 0, size: 1, data: encode("x") },
+            { file: `shared/project-${ids.design}/시안/새.md`, baseVersion: 0, size: 1, data: encode("x") },
             { file: "dm/x.md", baseVersion: 0, size: 1, data: encode("x") },
             { file: "project/큰.bin", baseVersion: 0, size: 5 * 1024 * 1024 },
         ]);
 
         expect(saved.answer.results.map((each) => each.outcome)).toEqual(["held", "held", "held", "held", "held"]);
         expect(saved.event?.held).toEqual([
-            { file: `team/${slugs.planning}/방식.md`, reason: "outside" },
+            { file: "team/기획/방식.md", reason: "outside" },
             { file: "agent/노트.md", reason: "readonly" },
-            { file: `shared/team-${slugs.design}/시안/새.md`, reason: "outside" },
+            { file: `shared/project-${ids.design}/시안/새.md`, reason: "outside" },
             { file: "dm/x.md", reason: "outside" },
             { file: "project/큰.bin", reason: "invalid" },
         ]);
@@ -258,7 +257,7 @@ describe("턴 끝의 변경 사항", () =>
         const saved = await (await threadDrive()).save([{ file: "project/변경/이름.md", baseVersion: 0, size: 1, data: encode("x") }]);
 
         expect(saved.changes?.files.map((file) => file.path)).toEqual(["캠페인 공간/변경/이름.md"]);
-        expect(spacePath(`shared/team-${slugs.design}/시안/D.md`, saved.event?.spaces ?? [])).toBe("디자인 공간(공유)/시안/D.md");
+        expect(spacePath(`shared/project-${ids.design}/시안/D.md`, saved.event?.spaces ?? [])).toBe("디자인 공간(공유)/시안/D.md");
     });
 
     it("그사이 원본이 바뀌어 사본으로 올린 파일은 사본의 이름으로 새 파일처럼 실린다", async () =>

@@ -2,7 +2,7 @@ import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import type { TaskStore } from "./store-tasks";
 import { applyTask, soundTask, TASK_LIMITS, threadFits, type Task } from "./task";
 import { needsFit, tidyNeeds } from "./task-plan";
-import { sameActor } from "./team";
+import { sameActor } from "./roster";
 
 /**
  * 메모리 DB 의 프로젝트 보드 작업(2026-11-20). Postgres 의 `os.task` · `os.task_need` 와 같은 규칙이다(`store-tasks.ts`).

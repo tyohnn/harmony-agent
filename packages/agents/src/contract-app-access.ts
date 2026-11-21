@@ -187,7 +187,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
     {
         const store = await ready();
         const deploymentId = await hireOne(store, A, "팀장");
-        const source = { type: "session_actor", sessionId: id(), instanceId: deploymentId, channel: { kind: "team", teamId: id() }, threadId: id() } as const;
+        const source = { type: "session_actor", sessionId: id(), instanceId: deploymentId, channel: { kind: "project", projectId: id() }, threadId: id() } as const;
         const posted = await store.addNotification(A, { id: id(), title: "카피를 정했어요", source, createdAt: at(1) });
 
         expect(posted.source).toEqual(source);
@@ -198,7 +198,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
     {
         const store = await ready();
         const [minji, seojun] = [id(), id()];
-        const source = { type: "channel_mention", channel: { kind: "team", teamId: id() }, messageId: id(), by: { userId: minji, name: "민지" } } as const;
+        const source = { type: "channel_mention", channel: { kind: "project", projectId: id() }, messageId: id(), by: { userId: minji, name: "민지" } } as const;
         const everyone = await store.addNotification(A, { id: id(), title: "보고", source: { type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, createdAt: at(1) });
         const mention = await store.addNotification(A, { id: id(), title: "민지 님이 #마케팅에서 호출했어요", source, recipient: seojun, createdAt: at(2) });
 
@@ -225,7 +225,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
     {
         const store = await ready();
         const reader = id();
-        const mention = await store.addNotification(A, { id: id(), title: "호출했어요", source: { type: "channel_mention", channel: { kind: "team", teamId: id() }, messageId: id(), by: { userId: id(), name: "민지" } }, recipient: reader, createdAt: at(1) });
+        const mention = await store.addNotification(A, { id: id(), title: "호출했어요", source: { type: "channel_mention", channel: { kind: "project", projectId: id() }, messageId: id(), by: { userId: id(), name: "민지" } }, recipient: reader, createdAt: at(1) });
 
         expect(await store.listNotifications(B, { reader })).toEqual([]);
         expect(await store.markNotificationRead(B, mention.id, at(2), reader)).toBeUndefined();

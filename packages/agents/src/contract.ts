@@ -32,25 +32,25 @@ import { driveContract } from "./contract-drive";
 import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
+import { defaultProjectContract } from "./contract-default-projects";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
-import { everyoneTeamContract } from "./contract-everyone";
 import { projectTriggerContract } from "./contract-project-triggers";
-import { teamContract } from "./contract-teams";
+import { projectContract } from "./contract-projects";
 import { taskContract } from "./contract-task";
 import { tenantLogContract } from "./contract-tenant-log";
-import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
-export { coordinatorIn } from "./contract-fixtures";
+export { coordinatorIn, projectIn } from "./contract-fixtures";
 
 /**
  * DB 의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 DB 의 규칙이다.**
  *
  * ⚠ 구현마다 빈 DB 를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts` · `contract-project-triggers.ts` · `contract-task.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 호출한다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 `contract-<묶음>.ts` 로 나누고, 이 함수가 그 묶음을 같은 이름 아래에서 호출한다. 묶음의 목록은 위의 import 다.
+ *    묶음이 함께 쓰는 값은 `contract-fixtures.ts` 에 두고, 바이트 저장소의 계약(`contract-bytes.ts`)은 DB 가 아니라 따로 지난다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -297,14 +297,13 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.writeMemory(B, mine.id, { id: id(), path: "a.md", content: "덮어쓰기", actor: { type: "user_actor", userId: "u" }, now: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
         });
 
-        teamContract(ready, A, B);
+        projectContract(ready, A, B);
+        defaultProjectContract(ready, A, B);
         projectTriggerContract(ready, A, B);
-        everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
-        templateContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
         appCredentialContract(ready, A, B);

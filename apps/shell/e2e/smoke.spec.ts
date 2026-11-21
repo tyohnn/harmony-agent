@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { composer, expectCurrentOrg, openProjectPage, openProjectWithTeam } from "./helpers";
+import { composer, expectCurrentOrg, openProjectPage, openProject } from "./helpers";
 
 /**
  * 스모크. 창이 뜨고 배치(아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 프로젝트 카드, 2026-11-17)와 실물 앱과 같은 입력칸이
@@ -22,9 +22,9 @@ test.describe("창", () =>
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "찾기", exact: true })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱", "사용자 지정"]);
-        // 사이드바에는 프로젝트 카드만 선다. 다이렉트 메시지 · 팀 묶음은 걷었다(2026-11-17)
+        // 사이드바에는 프로젝트 카드만 선다. 다이렉트 메시지 · 팀 묶음은 걷었다(2026-11-17). 「템플릿으로 새 프로젝트」는 팀 템플릿과 함께 걷었다(2026-11-20)
         await expect(page.getByRole("list", { name: "프로젝트", exact: true })).toBeAttached();
-        await expect(page.getByRole("link", { name: "템플릿으로 새 프로젝트" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "템플릿으로 새 프로젝트" })).toHaveCount(0);
 
         for (const label of ["팀", "다이렉트 메시지"])
         {
@@ -87,7 +87,7 @@ test.describe("창", () =>
         const before = await trigger.boundingBox();
 
         // 새 프로젝트가 사이드바에 카드로 서면 셸이 서버를 다시 그린 것이다(2026-11-17, 사이드바에는 프로젝트만 선다)
-        await openProjectWithTeam(page.request, { name });
+        await openProject(page.request, { name });
         await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveCount(0);
         expect(await trigger.boundingBox()).toEqual(before);

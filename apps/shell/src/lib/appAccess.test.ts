@@ -27,7 +27,7 @@ describe("앱에게 더 준 것의 말", () =>
     {
         const agent = { type: "session_actor", sessionId: "s", instanceId: "d1" } as const;
 
-        expect(noticeLink({ ...agent, channel: { kind: "team", teamId: "t1" } as const, threadId: "m1" })).toEqual({ href: "/teams/t1?thread=m1", label: "스레드 보기" });
+        expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p1" } as const, threadId: "m1" })).toEqual({ href: "/projects/p1?thread=m1", label: "스레드 보기" });
         expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p 1" } as const })).toEqual({ href: "/projects/p%201", label: "채널 보기" });
         expect(noticeLink(agent)).toBeUndefined();
         expect(noticeLink({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" })).toBeUndefined();
@@ -35,15 +35,15 @@ describe("앱에게 더 준 것의 말", () =>
 
     it("채널의 멘션 알림은 제목이 호출한 사람을 말하므로 줄 아래의 보낸 이를 비우고, 그 메시지의 스레드 칸으로 잇는다", () =>
     {
-        const mention = { type: "channel_mention", channel: { kind: "team", teamId: "t1" }, messageId: "m1", by: { userId: "u1", name: "민지" } } as const;
+        const mention = { type: "channel_mention", channel: { kind: "project", projectId: "p1" }, messageId: "m1", by: { userId: "u1", name: "민지" } } as const;
 
         expect(noticeFrom(mention, {})).toBeUndefined();
-        expect(noticeLink(mention)).toEqual({ href: "/teams/t1?thread=m1", label: "스레드 보기" });
+        expect(noticeLink(mention)).toEqual({ href: "/projects/p1?thread=m1", label: "스레드 보기" });
     });
 
-    it("메모리 정리기의 충돌 알림은 「메모리 정리」가 보내고, 팀 · 프로젝트 공간이면 그 채널로 잇는다. 에이전트 공간이면 링크가 없다", () =>
+    it("메모리 정리기의 충돌 알림은 「메모리 정리」가 보내고, 프로젝트 공간이면 그 채널로 잇는다. 에이전트 공간이면 링크가 없다", () =>
     {
-        expect(noticeFrom({ type: "memory_compiler", space: { kind: "team", teamId: "t1" }, path: "memory/배포.md" }, {})).toBe("메모리 정리");
+        expect(noticeFrom({ type: "memory_compiler", space: { kind: "project", projectId: "p1" }, path: "memory/배포.md" }, {})).toBe("메모리 정리");
         expect(noticeLink({ type: "memory_compiler", space: { kind: "project", projectId: "p1" }, path: "memory/배포.md" })).toEqual({ href: "/projects/p1", label: "채널 보기" });
         expect(noticeLink({ type: "memory_compiler", space: { kind: "agent", instanceId: "d1" }, path: "memory/배포.md" })).toBeUndefined();
     });

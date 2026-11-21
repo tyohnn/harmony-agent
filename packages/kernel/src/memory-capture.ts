@@ -73,7 +73,8 @@ const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind | undefined =>
             return closed ? "thread_closed" : "thread_turn";
         case "person":
         case "org":
-            // ⚠ 사람 없이 연 실행(2026-11-08)과 채널 밖에서 사람이 연 세션(2026-11-18)은 쌓지 않는다. 정리기는 프로젝트 메모리에만 쓰므로 쓸 자리가 없다
+        case "nobody":
+            // ⚠ 사람 없이 연 실행(2026-11-08)과 채널 밖에서 사람이 연 세션(2026-11-18), 걷은 자리의 세션(2026-11-20)은 쌓지 않는다. 정리기는 프로젝트 메모리에만 쓰므로 쓸 자리가 없다
             return undefined;
     }
 };

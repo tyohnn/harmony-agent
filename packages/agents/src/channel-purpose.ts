@@ -1,11 +1,11 @@
 import type { ChannelScope } from "./channel";
 import { canWrite } from "./drive";
 import type { Principal } from "./identity";
-import type { Roster } from "./team";
+import type { Roster } from "./roster";
 import { channelVisibility } from "./visibility";
 
 /**
- * 채널의 목적(2026-11-06, 사람의 결정). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 짧은 글 하나로 적는다. 채널의 캔버스(`캔버스.md`)를 걷고
+ * 채널의 목적(2026-11-06, 사람의 결정). 프로젝트 채널은 프로젝트에 짧은 글 하나로 적는다(팀 채널은 2026-11-20 에 걷었다). 채널의 캔버스(`캔버스.md`)를 걷고
  * 그 자리를 이 칸이 맡는다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것: 캔버스를 걷고 목적 칸을 둔다」).
  *
  * ⚠ **목적은 짧다(200자).** 브리핑이 늘 싣는 글이라 상한을 두고, 길게 적을 것은 채널 공간의 파일에 둔다.

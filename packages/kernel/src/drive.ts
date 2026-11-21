@@ -111,7 +111,7 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 
     return readableSpaces(roster, actor)
         .filter(({ scope }) => reads(roster, caller, scope))
-        .map(({ scope, writable }) => ({ scope, name: spaceName({ teams: roster.teams, projects: roster.rows }, scope), writable: writable && covers(roster, caller, scope) }));
+        .map(({ scope, writable }) => ({ scope, name: spaceName({ projects: roster.rows }, scope), writable: writable && covers(roster, caller, scope) }));
 };
 
 /** 공유받은 파일의 표시. 주인 공간과 그 이름, 공유받은 권한이다. 그 파일의 주소는 (주인 공간, 경로)다 */
@@ -156,7 +156,7 @@ export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: Kern
 
     const roster = await fullRoster(config);
     const live = new Set(liveShares(roster, shared.map((each) => each.share)).map((share) => share.id));
-    const names = { teams: roster.teams, projects: roster.rows };
+    const names = { projects: roster.rows };
 
     return [
         ...own,

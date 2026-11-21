@@ -23,7 +23,7 @@ const notes = [
 ];
 
 const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput => ({
-    channel: { key: "team:t1", name: "마케팅", kind: "team", purpose: "가을 캠페인", members: ["팀장", "카피", "리서처"], coordinator: "팀장" },
+    channel: { key: "project:p1", name: "마케팅", kind: "project", purpose: "가을 캠페인", members: ["팀장", "카피", "리서처"], coordinator: "팀장" },
     agent: "팀장",
     memory: memoryOf("## 진행 중\n- 카피 초안"),
     notes: [],
@@ -91,7 +91,7 @@ describe("받은 말과 답이 설 곳", () =>
         })).text;
 
         expect(text).toContain("- 보낸 이: 카피(스레드 「가을 카피 초안」, thread=m1, mcp__os__coordinator_send)");
-        expect(text).toContain("- 이어 맡기기: mcp__os__thread_send 에 channel=team:t1, thread=m1, member=카피 를 준다");
+        expect(text).toContain("- 이어 맡기기: mcp__os__thread_send 에 channel=project:p1, thread=m1, member=카피 를 준다");
         expect(text).toContain("사람의 메시지 뒤 에이전트끼리 1번째로 전한 말이다");
         expect(text).toContain("- 답: 이 턴의 마지막 답이 스레드 「가을 카피 초안」(thread=m1)에 너의 메시지로 선다.");
     });

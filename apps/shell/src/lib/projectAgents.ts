@@ -1,5 +1,5 @@
 import type { InstanceChoice } from "./agentsApi";
-import type { Staffing } from "./teamsApi";
+import type { Staffing } from "./projectApi";
 
 /**
  * 프로젝트 화면 오른쪽 「에이전트」 탭의 줄(2026-11-17). 코디네이터는 늘 하모니이고 맨 위 한 줄이다. 그 아래는 이 프로젝트에 더한 에이전트이고,

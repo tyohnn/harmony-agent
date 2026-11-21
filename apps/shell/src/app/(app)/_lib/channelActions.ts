@@ -3,21 +3,17 @@
 import { Option, Schema } from "effect";
 import { refresh } from "next/cache";
 
-import type { Actor } from "@os-playground/agents";
 import type { TurnOptions } from "@os-playground/session";
 
-import { POST as joinPost } from "@/app/api/channels/[kind]/[id]/join/route";
-import { DELETE as planDelete, PATCH as planPatch, POST as planPost } from "@/app/api/channels/[kind]/[id]/plan/route";
 import { PUT as purposePut } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
-import { POST as membersPost } from "@/app/api/teams/[id]/members/route";
 import { POST as donePost } from "@/app/api/threads/[id]/done/route";
 import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
-import { ChannelPlan, Completed, Posted, Replied, Standing, type ChannelKind, type PlanItem } from "@/lib/channelApi";
+import { Completed, Posted, Replied, type ChannelKind } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import { ChannelPurpose } from "@/lib/teamsApi";
+import { ChannelPurpose } from "@/lib/projectApi";
 
 import { readRoute } from "./route";
 
@@ -38,8 +34,8 @@ const done = <A>(sent: Sent<A>): Sent<A> =>
 
 const Ok = Schema.Unknown;
 
-/** 브라우저가 보낸 채널의 갈래. 타입이 아니라 값으로 거른다. 모르는 갈래는 창구와 같은 404 다 */
-const Kind = Schema.Literals(["team", "project"]);
+/** 브라우저가 보낸 채널의 갈래. 타입이 아니라 값으로 거른다. 모르는 갈래(걷은 팀 `team` 도, 2026-11-20)는 창구와 같은 404 다 */
+const Kind = Schema.Literals(["project"]);
 
 const MISSING: Sent<never> = { ok: false, status: 404, error: "채널이 없어요." };
 
@@ -67,48 +63,10 @@ export async function completeThreadAction(messageId: string): Promise<Sent<type
     return done(await readRoute(Completed, donePost, paths.threadDoneApi(messageId), { method: "POST", params: { id: messageId }, body: {} }));
 }
 
-/** 공개 채널에 들어온다 */
-export async function joinChannelAction(kind: ChannelKind, id: string): Promise<Sent<typeof Standing.Type>>
-{
-    const channel = kindOf(kind);
-
-    return channel === undefined ? MISSING : done(await readRoute(Standing, joinPost, paths.channelJoinApi(channel, id), { method: "POST", params: { kind: channel, id }, body: {} }));
-}
-
-/** 팀원을 더한다. 입력칸의 「…에 추가할까요?」(고용한 에이전트)와 팀 정보 창의 「팀원 추가」(나 · 고용한 에이전트)가 호출한다 */
-export async function addTeamMemberAction(teamId: string, member: Actor): Promise<Sent<unknown>>
-{
-    return done(await readRoute(Ok, membersPost, paths.teamMembersApi(teamId), { method: "POST", params: { id: teamId }, body: { member } }));
-}
-
 /** 프로젝트를 고정하거나 푼다(머리의 ☆) */
 export async function pinProjectAction(projectId: string, pinned: boolean): Promise<Sent<unknown>>
 {
     return done(await readRoute(Ok, projectPatch, paths.projectApi(projectId), { method: "PATCH", params: { id: projectId }, body: { pinned } }));
-}
-
-/** 「계획」 탭에 작업을 더한다. 답은 고친 뒤의 계획이다 */
-export async function addPlanItemAction(kind: ChannelKind, id: string, title: string): Promise<Sent<ChannelPlan>>
-{
-    const channel = kindOf(kind);
-
-    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planPost, paths.channelPlanApi(channel, id), { method: "POST", params: { kind: channel, id }, body: { title } }));
-}
-
-/** 「계획」 탭의 작업 하나를 고친다(제목 · 상태) */
-export async function updatePlanItemAction(kind: ChannelKind, id: string, change: { readonly id: string; readonly title?: string; readonly status?: PlanItem["status"] }): Promise<Sent<ChannelPlan>>
-{
-    const channel = kindOf(kind);
-
-    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planPatch, paths.channelPlanApi(channel, id), { method: "PATCH", params: { kind: channel, id }, body: change }));
-}
-
-/** 「계획」 탭의 작업 하나를 삭제한다 */
-export async function removePlanItemAction(kind: ChannelKind, id: string, itemId: string): Promise<Sent<ChannelPlan>>
-{
-    const channel = kindOf(kind);
-
-    return channel === undefined ? MISSING : done(await readRoute(ChannelPlan, planDelete, paths.channelPlanApi(channel, id), { method: "DELETE", params: { kind: channel, id }, body: { id: itemId } }));
 }
 
 /**

@@ -1,7 +1,7 @@
 import { audienceCoversSpace } from "./audience-write";
 import { canRead, type SpaceScope } from "./drive";
 import { isMemoryPath, MEMORY_INDEX, MEMORY_PROFILE, MEMORY_ROOT, type MemoryPlace } from "./memory-folder";
-import { inOrg, type Roster } from "./team";
+import { inOrg, type Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**

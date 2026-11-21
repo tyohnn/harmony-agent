@@ -2,9 +2,7 @@ import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { localConfig } from "../config";
-import { openProject } from "../projects";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { hireInLedger, sessionInLedger } from "../testing/fixtures";
+import { hireInLedger, ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import type { ToolCalled } from "../replay";
 import { defineTool, sdkToolName, type SystemTool } from "./registry";
 import { replayedTools, systemTurn } from "./turn";
@@ -12,22 +10,16 @@ import { replayedTools, systemTurn } from "./turn";
 /**
  * 실물 턴 하나에 붙일 시스템 도구. 고용한 에이전트가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
- * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
+ * 가을 캠페인: 팀장 에이전트(코디네이터) · 카피 에이전트.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const cast = { lead: "", copy: "" };
 
 beforeAll(async () =>
 {
-    const team = await createTeam("마케팅", config);
-    const teamId = team?.id ?? "";
-
     cast.lead = await hireInLedger(config, "마케팅 팀장");
     cast.copy = await hireInLedger(config, "카피");
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.lead }, config);
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.copy }, config);
-    await setTeamLead(teamId, cast.lead, config);
-    await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, config);
+    await ledProjectInLedger(config, "가을 캠페인", { coordinator: cast.lead, invitees: [cast.copy] });
 });
 
 describe("실물 턴의 시스템 도구", () =>
@@ -98,7 +90,7 @@ describe("실물 턴의 시스템 도구", () =>
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구(스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 고용한 에이전트의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다. 스레드 열기는 채널 세션에만 붙는다(2026-11-11)", async () =>
+    it("코디네이터만 쓰는 도구(스레드에 전하기)는 프로젝트의 코디네이터인 고용한 에이전트의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다. 스레드 열기는 채널 세션에만 붙는다(2026-11-11)", async () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);

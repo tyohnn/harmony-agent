@@ -1,5 +1,5 @@
 import type { Task, TaskPatch, TaskStatus } from "./task";
-import type { Actor } from "./team";
+import type { Actor } from "./roster";
 
 /**
  * Store 포트 가운데 프로젝트 보드의 작업(2026-11-20, `docs/research/프로젝트-보드-계획.md`). `Store` 가 이 포트를 함께 든다.
