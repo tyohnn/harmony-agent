@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn, makerIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
@@ -91,7 +91,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(Object.keys(await store.getSession(A, woken.id) ?? {})).not.toContain("openedBy");
     });
 
-    it("두 조직의 팀 · 프로젝트 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 앱의 동의와 금고 · 받은편지함은 섞이지 않는다. 목록에서 빠지고 번호로 찾아도 없다", async () =>
+    it("두 조직의 프로젝트 · 채널 · 고용한 에이전트 · 세션 · 드라이브 공간 · 앱의 동의와 금고 · 받은편지함은 섞이지 않는다. 목록에서 빠지고 번호로 찾아도 없다", async () =>
     {
         const store = await ready();
         const header = { kind: "header", version: 1, prompt: "가의 일", model: "m", recordedAt: at(0), sdkVersion: "0" } as const;
@@ -99,32 +99,31 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
 
         await store.ensureMember(A, { userId: author, role: "owner", name: "가의 사람" });
 
-        const team = await store.createTeam(A, { id: id(), name: "가 팀", createdAt: at(0) });
+        const team = await projectIn(store, A, "가 채널");
         const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "가 프로젝트", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, A) });
-        const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "team", teamId: team.id }, author: { type: "user", userId: author }, text: "가의 말", at: at(1) });
+        const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "project", projectId: team.id }, author: { type: "user", userId: author }, text: "가의 말", at: at(1) });
         const agent = await store.createAgent(A, { id: id(), config: blankConfig("가 비서"), now: at(0) });
         const memory = await store.createMemoryStore(A, { id: id(), name: "가 비서", createdAt: at(0) });
         const deployment = await store.hire(A, { id: id(), agentId: agent.id, name: "가 비서", home: "/homes/a", memoryStoreId: memory.id, hiredAt: at(0) });
         const session = await store.createSession({ id: id(), tenantId: A, header, createdAt: at(0) });
-        const space = await store.ensureSpace(A, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(0) });
+        const space = await store.ensureSpace(A, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(0) });
         const notice = await store.addNotification(A, { id: id(), title: "가의 알림", source: { type: "session_actor", sessionId: session.id, instanceId: deployment?.id ?? "" }, createdAt: at(2) });
 
         await store.saveAppGrant(A, { userId: author, appId: "sample-todo", permissions: ["notify"], now: at(3) });
         await store.saveAppCredential(A, { appId: "sample-todo", holder: `person:${author}`, status: "pending", pending: "v1.x.y.z", now: at(3) });
 
-        expect((await store.listTeams(B)).map((row) => row.id)).not.toContain(team.id);
-        expect(await store.getTeam(B, team.id)).toBeUndefined();
+        expect((await store.listProjects(B)).map((row) => row.id)).not.toContain(team.id);
         expect((await store.listProjects(B)).map((row) => row.id)).not.toContain(project?.id);
         expect(await store.getProject(B, project?.id ?? "")).toBeUndefined();
         expect(message).toBeDefined();
-        expect(await store.listChannelMessages(B, { kind: "team", teamId: team.id })).toEqual([]);
+        expect(await store.listChannelMessages(B, { kind: "project", projectId: team.id })).toEqual([]);
         expect(await store.getChannelMessage(B, message?.id ?? "")).toBeUndefined();
         expect((await store.listAgentInstances(B)).map((row) => row.id)).not.toContain(deployment?.id);
         expect(await store.getAgentInstance(B, deployment?.id ?? "")).toBeUndefined();
         expect(await store.getAgent(B, agent.id)).toBeUndefined();
         expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(session.id);
         expect(await store.getSession(B, session.id)).toBeUndefined();
-        expect(await store.getSpace(B, { kind: "team", teamId: team.id })).toBeUndefined();
+        expect(await store.getSpace(B, { kind: "project", projectId: team.id })).toBeUndefined();
         expect(await store.listDriveFiles(B, space?.id ?? "")).toEqual([]);
         expect((await store.listNotifications(B)).map((row) => row.id)).not.toContain(notice.id);
         expect(await store.getAppGrant(B, author, "sample-todo")).toBeUndefined();

@@ -1,5 +1,5 @@
 import { frontmatterOf } from "./memory-folder";
-import { isOrgOwner, type Actor, type Roster } from "./team";
+import { isOrgOwner, type Actor, type Roster } from "./roster";
 import type { SkillReview } from "./skill-review";
 
 /**

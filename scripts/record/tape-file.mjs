@@ -112,7 +112,7 @@ export const staleTapes = (recordingsDir, hashOf) =>
 export const sessionsSignature = (sessions) => sessions.map((session) => `${session.id}:${session.status}:${session.said}:${session.updatedAt}`).sort().join("|");
 
 /**
- * 팀 채널을 뜰 때 다음 단계로 넘어가도 되는가(2026-11-10). 조직의 세션 가운데 실행되는 턴(`running`)나 승인을 기다리는 턴(`waiting`)이 없고,
+ * 프로젝트 채널을 뜰 때 다음 단계로 넘어가도 되는가(2026-11-10). 조직의 세션 가운데 실행되는 턴(`running`)나 승인을 기다리는 턴(`waiting`)이 없고,
  * 세션들의 모양이 `quietMs` 동안 그대로여야 한다. 스레드가 끝나면 코디네이터의 채널 세션이 뒤늦게 깨어나기 때문이다
  */
 export const settled = ({ sessions, quietSince, now, quietMs }) =>

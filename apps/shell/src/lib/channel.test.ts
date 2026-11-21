@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFormat, applyMention, coordinatorRole, dayLabel, doneLabel, inlineOf, mentionQuery, mentionSuggestions, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
+import { applyFormat, applyMention, dayLabel, doneLabel, inlineOf, mentionQuery, mentionSuggestions, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
 
 /** 이 창의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
 const noon = (year: number, month: number, day: number): string => new Date(year, month - 1, day, 12).toISOString();
@@ -19,11 +19,6 @@ describe("날짜 알약", () =>
     it("해가 다르면 해를 앞에 붙인다", () =>
     {
         expect(dayLabel(noon(2025, 12, 31), NOW)).toBe("2025년 12월 31일 수요일");
-    });
-
-    it("코디네이터는 채널의 역할 이름으로 호출한다. 팀 채널은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」이고 채널 세션으로 가는 단추도 그 이름이다", () =>
-    {
-        expect([coordinatorRole("team"), coordinatorRole("project")]).toEqual(["팀 코디네이터", "코디네이터"]);
     });
 
     it("끝난 스레드의 한 줄은 「완료 · 끝낸 이 · 결과」이고, 사람이 완료하기를 눌러 결과가 없으면 끝낸 이까지다. 끝낸 이가 사람이면 「{이름} 님」이다(10c-5)", () =>

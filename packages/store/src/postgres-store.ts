@@ -36,8 +36,7 @@ import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresProjectTriggers } from "./postgres-project-triggers";
-import { postgresTeams } from "./postgres-teams";
-import { postgresTemplates } from "./postgres-templates";
+import { postgresMembers } from "./postgres-members";
 
 /**
  * Postgres DB(Supabase). 표는 `supabase/migrations/` 의 `os` 스키마다.
@@ -45,7 +44,7 @@ import { postgresTemplates } from "./postgres-templates";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(에이전트 정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-org-skills.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-members.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-org-skills.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -157,7 +156,6 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
     const db = database(pool);
     const { rows, transaction } = db;
-    const { ensureEveryone, ...teams } = postgresTeams(db);
 
     const agentOf = async (tenantId: string, id: string): Promise<Agent | undefined> =>
     {
@@ -169,10 +167,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
     return {
         kind: "postgres",
         close: () => pool.end(),
-        ensureTenant: async (tenant, now) =>
+        ensureTenant: async (tenant) =>
         {
+            // ⚠ 「전체」 팀은 세우지 않는다(2026-11-20, 팀을 걷었다). 사람의 기본 프로젝트는 커널이 세운다
             await rows("insert into os.tenant (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name", [tenant.id, tenant.name]);
-            await ensureEveryone(tenant.id, now);
         },
 
         createSession: async (session) =>
@@ -241,10 +239,9 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         ...postgresProjects(db),
         ...postgresProjectTriggers(db),
-        ...teams,
+        ...postgresMembers(db),
         ...postgresDrive(db),
         ...postgresDriveShares(db),
-        ...postgresTemplates(db),
         ...postgresChannels(db),
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>

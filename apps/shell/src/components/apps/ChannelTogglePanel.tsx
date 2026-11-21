@@ -45,7 +45,7 @@ function Groups({ groups, onFlip }: { readonly groups: ReadonlyArray<AppGroup>; 
 }
 
 export function ChannelTogglePanel({ kind, id, view }: {
-    readonly kind: "team" | "project";
+    readonly kind: "project";
     readonly id: string;
     /** 서버가 읽은 켜짐. 읽지 못했으면 `undefined` 다 */
     readonly view: ChannelToggles | undefined;

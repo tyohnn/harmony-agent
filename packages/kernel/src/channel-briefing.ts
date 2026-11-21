@@ -17,8 +17,8 @@ import { spaceId } from "./system-tools/drive";
  *   누가 전했는지와 사슬을 더한다(10c-4).
  * - **코디네이터의 채널 세션(10c-5)**: 첫 턴과 압축 뒤 첫 턴은 채널(목적 포함) · 메모리를 싣고, 턴마다 받은 말(사람이 채널에
  *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
- * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 걷은 자리다. 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 →
- *   에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의 자격으로 읽어 싣는다(`memory-context.ts`).
+ * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 걷은 자리다. 프로젝트 → 에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의
+ *   자격으로 읽어 싣는다(`memory-context.ts`). 팀 자리는 2026-11-17 에, 팀은 2026-11-20 에 걷었다.
  *
  * ⚠ **채널의 상태를 싣는 턴(스레드의 첫 턴 · 채널 세션의 첫 턴과 압축 뒤 첫 턴)에는 이 채널 공간에 공유받은 파일도 싣는다.** 드라이브 API 의
  *    목록을 그 세션의 자격으로 호출해 받으므로, 그 대화의 청중이 읽지 못하는 파일은 싣지 않는다(공유 판정 그대로, 2026-11-06). 몫과 넘칠 때 먼저 빼는
@@ -41,7 +41,6 @@ const briefingChannel = (info: ChannelInfo, purpose?: string): BriefingChannel =
     key: info.key,
     name: info.name,
     kind: info.scope.kind,
-    ...(info.slug === undefined ? {} : { slug: info.slug }),
     ...(purpose === undefined ? {} : { purpose }),
     members: info.roster.map((member) => member.name),
     ...(info.coordinator === undefined ? {} : { coordinator: info.coordinator.name }),

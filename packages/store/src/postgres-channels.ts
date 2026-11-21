@@ -23,14 +23,20 @@ interface MessageRow
 const toMessage = (row: MessageRow): ChannelMessage => ({
     id: row.id,
     tenantId: row.tenant_id,
-    channel: row.team_id === null ? { kind: "project", projectId: row.project_id ?? "" } : { kind: "team", teamId: row.team_id },
+    channel: { kind: "project", projectId: row.project_id ?? "" },
     author: toActor({ user_id: row.author_user_id, agent_instance_id: row.author_agent_instance_id }),
     text: row.text,
     at: iso(row.at),
 });
 
-/** 질의에 넘길 채널의 두 칸. `[team_id, project_id]` 턴이다 */
-export const channelValues = (channel: ChannelScope): readonly [string | null, string | null] => (channel.kind === "team" ? [channel.teamId, null] : [null, channel.projectId]);
+/**
+ * 질의에 넘길 채널의 프로젝트 번호. 팀 채널(`team_id`)은 2026-11-20 에 걷어 적지도 읽지도 않는다. 읽는 질의는 `team_id is null`(`PROJECT_ONLY`)로
+ * 걷은 팀 채널의 옛 줄을 거른다. 칸과 표는 다음 마이그레이션이 지운다.
+ */
+export const channelProject = (channel: ChannelScope): string => channel.projectId;
+
+/** 걷은 팀 채널의 옛 줄을 거르는 조건 */
+export const PROJECT_ONLY = "team_id is null";
 
 const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_agent_instance_id, text, at";
 
@@ -59,35 +65,32 @@ const CLOSURE_COLUMNS = "message_id, tenant_id, at, by_user_id, by_agent_instanc
 export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     addChannelMessage: async (tenantId, message) =>
     {
-        const [teamId, projectId] = channelValues(message.channel);
+        const projectId = channelProject(message.channel);
         const [userId, instanceId] = actorValues(message.author);
         const [row] = await rows<MessageRow>(
-            `insert into os.channel_message (id, tenant_id, team_id, project_id, author_user_id, author_agent_instance_id, text, at)
-             select $2, $1, $3, $4, $5, $6, $7, $8
-             where (($3::uuid is not null and exists (select 1 from os.team where tenant_id = $1 and id = $3))
-                    or ($4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)))
-               and ${IN_TENANT("$5", "$6")}
+            `insert into os.channel_message (id, tenant_id, project_id, author_user_id, author_agent_instance_id, text, at)
+             select $2, $1, $3, $4, $5, $6, $7
+             where exists (select 1 from os.project where tenant_id = $1 and id = $3::uuid)
+               and ${IN_TENANT("$4", "$5")}
              returning ${COLUMNS}`,
-            [tenantId, message.id, teamId, projectId, userId, instanceId, message.text, message.at],
+            [tenantId, message.id, projectId, userId, instanceId, message.text, message.at],
         );
 
         return row === undefined ? undefined : toMessage(row);
     },
     getChannelMessage: async (tenantId, id) =>
     {
-        const [row] = await rows<MessageRow>(`select ${COLUMNS} from os.channel_message where tenant_id = $1 and id = $2`, [tenantId, id]);
+        const [row] = await rows<MessageRow>(`select ${COLUMNS} from os.channel_message where tenant_id = $1 and id = $2 and ${PROJECT_ONLY}`, [tenantId, id]);
 
         return row === undefined ? undefined : toMessage(row);
     },
     listChannelMessages: async (tenantId, channel) =>
     {
-        const [teamId, projectId] = channelValues(channel);
-
         return (await rows<MessageRow>(
             `select ${COLUMNS} from os.channel_message
-             where tenant_id = $1 and (($2::uuid is not null and team_id = $2) or ($3::uuid is not null and project_id = $3))
+             where tenant_id = $1 and project_id = $2::uuid and ${PROJECT_ONLY}
              order by seq`,
-            [tenantId, teamId, projectId],
+            [tenantId, channelProject(channel)],
         )).map(toMessage);
     },
     closeThread: async (tenantId, closure) =>
@@ -96,7 +99,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         const [row] = await rows<ClosureRow>(
             `insert into os.thread_closure (message_id, tenant_id, at, by_user_id, by_agent_instance_id, result)
              select $2, $1, $3, $4, $5, $6
-             where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2)
+             where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2 and ${PROJECT_ONLY})
                and ${IN_TENANT("$4", "$5")}
              on conflict (message_id, tenant_id) do update
                 set at = excluded.at, by_user_id = excluded.by_user_id, by_agent_instance_id = excluded.by_agent_instance_id, result = excluded.result

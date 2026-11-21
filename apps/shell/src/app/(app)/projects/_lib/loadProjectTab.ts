@@ -14,7 +14,7 @@ import { projectAgents } from "@/lib/projectAgents";
 import { projectApps, type ProjectAgentApps } from "@/lib/projectApps";
 import { serverTabFrom } from "@/lib/projectTabs";
 import type { Sent } from "@/lib/request";
-import { ChannelPurpose, ProjectRules, type Staffing } from "@/lib/teamsApi";
+import { ChannelPurpose, ProjectRules, type Staffing } from "@/lib/projectApi";
 import { ChannelToggles } from "@/lib/toggles";
 import { ProjectTriggers } from "@/lib/triggersApi";
 import type { Params } from "@/lib/urlState";

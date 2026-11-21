@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { hasSessionCookie, isSupabaseSessionCookie } from "@os-playground/kernel/auth/cookies";
 
+import { isPrefetch, LAST_PROJECT_COOKIE, LAST_PROJECT_MAX_AGE, projectOfPath } from "@/lib/lastProject";
 import { supabaseConfig, supabaseOn } from "@/lib/supabase";
 
 /**
@@ -15,6 +16,7 @@ import { supabaseConfig, supabaseOn } from "@/lib/supabase";
  * ⚠ **Supabase 의 세션 쿠키가 있으면 끝난 접근 토큰을 새로 고친다**(scaffold 의 `middleware.ts` 를 옮겼다). 새로 고친 쿠키는 요청과 응답에
  *    함께 적어 그 화면의 관문이 새 토큰을 읽는다. ⚠ 응답을 새로 만들지 않는다. 만들면 새로 고친 쿠키가 사라진다.
  *    누구인지는 여기서 정하지 않고 관문이 JWKS 로 확인한다. 창구(`/api/**`)는 지나지 않으므로, 오래 열어 둔 화면은 다음 화면 이동에서 새로 고친다.
+ * ⚠ **프로젝트 화면으로 오는 이동이면 마지막에 연 프로젝트의 쿠키를 적는다**(2026-11-20, `lib/lastProject.ts`). 「홈」이 그 프로젝트로 간다. 미리 읽기는 적지 않는다.
  * ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)로 온 요청은 건드리지 않는다. 그 출처의 주소는 rewrites 가 샌드박스 프록시로 실행한다.
  */
 const SANDBOX_TEMPLATE = (process.env.WIDGET_SANDBOX_ORIGIN ?? "") === "" ? "http://{label}.sandbox.localhost:{port}" : (process.env.WIDGET_SANDBOX_ORIGIN ?? "");
@@ -59,7 +61,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse>
 
     if (hasSessionCookie(request.cookies.getAll().map((cookie) => cookie.name)))
     {
-        return refreshed(request);
+        const response = await refreshed(request);
+        const project = projectOfPath(request.nextUrl.pathname);
+
+        if (project !== undefined && !isPrefetch((name) => request.headers.get(name)))
+        {
+            response.cookies.set(LAST_PROJECT_COOKIE, project, { httpOnly: true, sameSite: "lax", path: "/", maxAge: LAST_PROJECT_MAX_AGE });
+        }
+
+        return response;
     }
 
     const login = new URL("/login", request.url);

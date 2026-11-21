@@ -42,9 +42,8 @@ describe("그날 일지의 한 줄(10c-4)", () =>
         expect(digestLine(line({ title: "[급함] 카피", files: [] }), "Asia/Seoul")).toBe("- 14:32 [(급함) 카피](/teams/t1?thread=m1) · 카피");
     });
 
-    it("스레드로 가는 링크는 팀 채널과 프로젝트 채널의 주소에 그 스레드의 뿌리 메시지를 붙인다", () =>
+    it("스레드로 가는 링크는 프로젝트 채널의 주소에 그 스레드의 뿌리 메시지를 붙인다", () =>
     {
-        expect(threadHref({ kind: "team", teamId: "t1" }, "m1")).toBe("/teams/t1?thread=m1");
         expect(threadHref({ kind: "project", projectId: "p 1" }, "m/2")).toBe("/projects/p%201?thread=m%2F2");
     });
 });

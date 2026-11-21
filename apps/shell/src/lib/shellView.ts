@@ -17,7 +17,6 @@ export interface ShellBodies
 {
     readonly sessions: ShellBody;
     readonly projects: ShellBody;
-    readonly teams: ShellBody;
     readonly instances: ShellBody;
     /** 받은편지함(받은편지함 화면이 그린다). 배지는 `unread` 로 센다 */
     readonly inbox: ShellBody;
@@ -56,7 +55,7 @@ const parsed = (body: ShellBody): unknown =>
 
 export const shellViewOf = (bodies: ShellBodies): ShellView =>
 {
-    const lists = navListsOf({ sessions: parsed(bodies.sessions), projects: parsed(bodies.projects), teams: parsed(bodies.teams), deployments: parsed(bodies.instances) });
+    const lists = navListsOf({ sessions: parsed(bodies.sessions), projects: parsed(bodies.projects), deployments: parsed(bodies.instances) });
     const unread = parsed(bodies.unread);
 
     return { lists, waiting: waitingCount(lists.sessions), unread: Array.isArray(unread) ? unread.length : 0 };
@@ -69,4 +68,4 @@ export interface ShellSnapshot extends ShellView
 }
 
 /** 읽지 못했을 때의 빈 셸. 지문이 비어 있어 신호 창구가 붙으면 곧 다시 그리게 한다 */
-export const EMPTY_SHELL: ShellSnapshot = { lists: { sessions: [], projects: [], teams: [], deployments: [] }, waiting: 0, unread: 0, digest: "" };
+export const EMPTY_SHELL: ShellSnapshot = { lists: { sessions: [], projects: [], deployments: [] }, waiting: 0, unread: 0, digest: "" };

@@ -52,8 +52,8 @@ const ENTRY_COLUMNS = "f.version, coalesce(f.size, octet_length(f.content))::int
 
 const JOINED = `os.drive_share s
     join os.drive_file f on f.tenant_id = s.tenant_id and f.space_id = s.space_id and f.file_id = s.file_id
-    join os.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id
-    join os.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id`;
+    join os.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id and o.kind <> 'team'
+    join os.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id and t.kind <> 'team'`;
 
 const toShare = (row: ShareRow): FileShare => ({
     id: row.id,

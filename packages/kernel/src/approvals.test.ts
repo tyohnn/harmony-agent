@@ -1,27 +1,28 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, type Principal } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { joinChannel } from "./channel-access";
 import { channelInfo } from "./channel-context";
 import { sendToChannel } from "./channel-session";
-import { postToChannel } from "./channels";
-import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
+import { kernelFor, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
-import { answer, subscribe } from "./registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { answer, answerQuestion, live, loadSession, subscribe } from "./registry";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
 
 /**
- * 공유 스레드의 승인(12b). 승인은 그 턴을 시작한 사람만 하고, 서버가 막는다. 다른 구성원에게는 기다리는 중으로만 보인다.
+ * 프로젝트의 승인(12b · 2026-11-18). 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 코디네이터의 턴도 프로젝트를 만든 사람이 승인하고,
+ * 보기만 하는 조직원은 승인하지 못한다. 사람이 남긴 말의 승인은 `project-control.test.ts` 가 잰다.
  *
- * 테이프 `recordings/project-approval` 로 진짜 턴을 실행한다(모델만 테이프가 답한다). 리서처를 멘션한 말은 그 스레드 세션이, 멘션 없이 남긴 말은
- * 팀장의 채널 세션이 README 를 고치며 Edit 의 승인을 묻는다. 테이프는 프로젝트 채널에서 떴지만 팀 채널에서도 같은 말로 짝지어진다.
+ * ⚠ 여러 사람이 한 채널에서 턴을 시작하던 팀 채널의 장면은 팀과 함께 걷었다(2026-11-20). 프로젝트는 만든 사람 하나가 다룬다. 남이 시작한 턴이
+ *    `not-starter` 인 장면은 지금 프로젝트 밖의 세션(맡은 프로젝트가 없는 고용한 에이전트를 「지금 실행」한 세션)에 남아 그 세션으로 잰다.
+ *
+ * 테이프 `recordings/project-approval` 로 진짜 턴을 실행한다(모델만 테이프가 답한다). 코디네이터의 채널 세션이 README 를 고치며 Edit 의 승인을 묻는다.
  */
-const MENTION = "@리서처 README.md 첫 줄 끝에 마침표를 하나 붙여 줘. 다른 파일은 건드리지 마";
-
 const DIRECT = "다른 팀원에게 맡기지 말고 네가 직접 README.md 맨 끝에 「끝」 한 줄을 더해 줘. 다른 파일은 건드리지 마";
 
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
@@ -29,7 +30,7 @@ const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: 
 let tape: TapeReplay;
 let me: KernelConfig;
 let colleague: KernelConfig;
-const cast = { team: "", led: "", relayed: "" };
+let relayed = "";
 
 /** 그 세션의 이벤트를 모으고, 기다리는 이벤트가 올 때까지 기다리는 손잡이 */
 const watch = async (sessionId: string, config: KernelConfig): Promise<{ readonly events: Array<SessionEvent>; readonly until: (kind: SessionEvent["kind"]) => Promise<void> }> =>
@@ -57,109 +58,71 @@ const requestOf = (events: ReadonlyArray<SessionEvent>): string =>
     return asked?.kind === "permission.asked" ? asked.requestId : "";
 };
 
-/** 아직 답하지 않은 승인의 질문을 그 사람이 모두 허용하며 턴이 끝날 때까지 기다린다 */
-const settle = async (session: string, run: Awaited<ReturnType<typeof watch>>, config: KernelConfig): Promise<void> =>
-{
-    for (let tries = 0; tries < 600 && !run.events.some((each) => each.kind === "session.finished"); tries += 1)
-    {
-        const waiting = run.events.find((each) => each.kind === "permission.asked" && !run.events.some((other) => other.kind === "permission.answered" && other.requestId === each.requestId));
-
-        if (waiting?.kind === "permission.asked")
-        {
-            await answer(session, waiting.requestId, "allow", config);
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-};
-
 beforeAll(async () =>
 {
     tape = await tapeReplay("kernel-approvals-");
     me = tape.config;
     colleague = kernelFor(me.tenantId, COLLEAGUE, me);
 
-    const agent = await createAgent(blankConfig("리서처"), me);
-    const deployment = (await hire(agent.id, { name: "리서처" }, me))?.id ?? "";
-
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
-    cast.team = (await createTeam("콘텐츠", me))?.id ?? "";
-    await addTeamMember(cast.team, { type: "instance", instanceId: deployment }, me);
-    await joinChannel({ kind: "team", teamId: cast.team }, colleague);
 
     const lead = (await hire((await createAgent(blankConfig("팀장"), me)).id, { name: "팀장" }, me))?.id ?? "";
 
-    cast.led = (await createTeam("마케팅", me))?.id ?? "";
-    await addTeamMember(cast.led, { type: "instance", instanceId: lead }, me);
-    await setTeamLead(cast.led, lead, me);
-    await joinChannel({ kind: "team", teamId: cast.led }, colleague);
-
-    cast.relayed = (await createTeam("영업", me))?.id ?? "";
-    await addTeamMember(cast.relayed, { type: "instance", instanceId: lead }, me);
-    await setTeamLead(cast.relayed, lead, me);
+    relayed = await ledProjectInLedger(me, "영업", { coordinator: lead });
 }, 60_000);
 
 afterAll(async () => tape.close());
 
-describe("공유 스레드의 승인(12b)", () =>
+describe("프로젝트의 승인", () =>
 {
-    it("턴을 시작하지 않은 사람의 승인은 거절하고, 시작한 사람의 승인은 받는다", async () =>
+    it("코디네이터의 채널 세션에서 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 턴은 프로젝트를 만든 사람이 승인하고, 보기만 하는 조직원은 승인하지 못한다", async () =>
     {
-        const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: MENTION }, me);
-        const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-        const run = await watch(session, colleague);
-
-        await run.until("permission.asked");
-
-        expect(run.events.find((each) => each.kind === "user.said")).toMatchObject({ by: { userId: LOCAL_USER.id } });
-        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("not-starter");
-        expect(run.events.some((each) => each.kind === "permission.answered")).toBe(false);
-        expect(await answer(session, requestOf(run.events), "allow", me)).toBe("answered");
-        expect(run.events.find((each) => each.kind === "permission.answered")).toEqual({ kind: "permission.answered", requestId: requestOf(run.events), decision: "allow" });
-
-        // 테이프의 리서처는 고친 뒤 스레드를 끝내는 도구(thread_done)의 승인도 묻는다. 그것도 시작한 사람이 넘긴다
-        await settle(session, run, me);
-
-        expect(run.events.find((each) => each.kind === "session.finished")).toMatchObject({ isError: false });
-    }, 60_000);
-
-    it("같은 스레드라도 다른 사람이 시작한 다음 턴의 승인은 그 사람만 한다", async () =>
-    {
-        const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: MENTION }, colleague);
-        const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-        const run = await watch(session, me);
-
-        await run.until("permission.asked");
-
-        expect(await answer(session, requestOf(run.events), "deny", me)).toBe("not-starter");
-        expect(await answer(session, requestOf(run.events), "deny", colleague)).toBe("answered");
-        await run.until("session.finished");
-    }, 60_000);
-
-    it("팀장의 채널 세션은 시스템이 연 세션이라도, 사람이 채널에 남긴 말로 시작한 턴의 승인은 그 말을 남긴 사람만 한다", async () =>
-    {
-        const posted = await postToChannel({ kind: "team", teamId: cast.led }, { text: DIRECT }, colleague);
-        const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-        const run = await watch(session, me);
-
-        await run.until("permission.asked");
-
-        expect(run.events.find((each) => each.kind === "user.said")).toMatchObject({ inbound: { person: { userId: COLLEAGUE_USER.id } } });
-        expect(await answer(session, requestOf(run.events), "allow", me)).toBe("not-starter");
-        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("answered");
-        await run.until("session.finished");
-    }, 60_000);
-
-    it("팀장의 채널 세션에서 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 턴은 그 세션을 볼 수 있는 사람이 승인한다", async () =>
-    {
-        const info = await channelInfo({ kind: "team", teamId: cast.relayed }, me);
+        const info = await channelInfo({ kind: "project", projectId: relayed }, me);
         const sent = info === undefined ? undefined : await sendToChannel(info, { text: DIRECT }, me);
         const session = sent === undefined || sent.kind === "missing" ? "" : sent.sessionId;
-        const run = await watch(session, colleague);
+        const run = await watch(session, me);
 
         await run.until("permission.asked");
 
-        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("answered");
+        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("view-only");
+        expect(await answer(session, requestOf(run.events), "allow", me)).toBe("answered");
         await run.until("session.finished");
     }, 60_000);
+});
+
+describe("프로젝트 밖의 세션의 승인", () =>
+{
+    it("맡은 프로젝트가 없는 고용한 에이전트의 세션(지금 실행)에서 승인과 객관식 질문은 그 턴을 시작한 사람만 답하고, 다른 조직원과 소유자의 답은 not-starter 다", async () =>
+    {
+        const at = "2026-11-20T00:00:00.000Z";
+        const agent = (await hire((await createAgent(blankConfig("정산 봇"), me)).id, { name: "정산 봇" }, me))?.id ?? "";
+        const header = { kind: "header", version: 1, prompt: "이번 달 정산을 돌려 줘", model: "m", recordedAt: at, sdkVersion: "0" } as const;
+        const id = (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header, instanceId: agent, createdAt: at })).id;
+        const events: ReadonlyArray<SessionEvent> = [
+            { kind: "user.said", text: "이번 달 정산을 돌려 줘", by: { userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name } },
+            { kind: "permission.asked", requestId: "r1", toolUseId: "t1", toolName: "Bash", input: { command: "ls" } },
+            { kind: "question.asked", requestId: "q1", toolUseId: "t2", questions: [{ question: "어느 달?", options: [{ label: "이번 달", description: "" }] }] },
+        ];
+
+        for (const [index, event] of events.entries())
+        {
+            await me.store.appendEvent(id, { kind: "event", at: index, event }, at);
+        }
+
+        await loadSession(id, { ...me, principal: { kind: "system", via: "channel" } });
+
+        const decided: Array<string> = [];
+
+        live().get(id)?.pending.set("r1", (decision) => decided.push(`승인 ${String(decision)}`));
+        live().get(id)?.questions.set("q1", () => decided.push("답"));
+
+        // 소유자(me)도 남이 시작한 턴에는 답하지 못한다
+        expect(await answer(id, "r1", "allow", me)).toBe("not-starter");
+        expect(await answerQuestion(id, "q1", { "어느 달?": "이번 달" }, me)).toBe("not-starter");
+        expect(decided).toEqual([]);
+
+        expect(await answer(id, "r1", "allow", colleague)).toBe("answered");
+        expect(await answerQuestion(id, "q1", { "어느 달?": "이번 달" }, colleague)).toBe("answered");
+        expect(decided).toEqual(["승인 allow", "답"]);
+    });
 });

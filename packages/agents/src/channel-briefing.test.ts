@@ -23,7 +23,7 @@ const memoryOf = (index: string): ReadonlyArray<PlacedMemory> => [
 ];
 
 const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
-    channel: { key: "team:t1", name: "마케팅", kind: "team", purpose: "20대 캠퍼에게\n가을 캠핑을 알린다", members: ["팀장", "카피", "조사"], coordinator: "팀장" },
+    channel: { key: "project:p1", name: "마케팅", kind: "project", purpose: "20대 캠퍼에게\n가을 캠핑을 알린다", members: ["팀장", "카피", "조사"], coordinator: "팀장" },
     agent: "카피",
     root,
     lines: research,
@@ -43,7 +43,7 @@ describe("첫 턴의 브리핑", () =>
 
         expect(briefing?.mode).toBe("first");
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
-        expect(text).toContain("팀 「마케팅」의 채널이다(team:t1)");
+        expect(text).toContain("프로젝트 「마케팅」의 채널이다(project:p1)");
         expect(text).toContain("코디네이터: 팀장");
         expect(text).not.toContain("캔버스");
         expect(text).toContain("- 시장 조사(조사)");

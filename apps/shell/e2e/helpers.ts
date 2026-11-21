@@ -140,7 +140,7 @@ export const send = async (page: Page, text: string, uploads: ReadonlyArray<Uplo
 export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<string> => send(page, text);
 
 /**
- * 테이프로 실행되는 팀 채널의 고용한 에이전트 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
+ * 테이프로 실행되는 프로젝트 채널의 고용한 에이전트 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
  */
 export const CHANNEL_AGENT = {
     model: { id: "claude-haiku-5-5" },
@@ -152,7 +152,7 @@ export const CHANNEL_AGENT = {
     hooks: [],
 };
 
-/** 테이프로 실행되는 팀 채널의 고용한 에이전트 하나. 이름은 시나리오의 이름 그대로다 */
+/** 테이프로 실행되는 프로젝트 채널의 고용한 에이전트 하나. 이름은 시나리오의 이름 그대로다 */
 export const deployChannelAgent = async (request: APIRequestContext, name: string): Promise<string> =>
 {
     const agent = await (await request.post("/api/agents", { data: { name, ...CHANNEL_AGENT } })).json() as { id: string };
@@ -254,47 +254,25 @@ export const deploy = async (request: APIRequestContext, name: string): Promise<
 };
 
 /**
- * 팀장 고용한 에이전트 하나를 둔 팀을 세운다. 프로젝트는 팀과 함께만 열고 그 팀의 팀장이 코디네이터를 맡으므로, 프로젝트가 필요한 테스트는 이 팀으로 연다
- * (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ * 프로젝트를 창구로 연다. 프로젝트는 팀 없이만 열리고 코디네이터는 늘 하모니다(2026-11-20). 연 사람은 구성원으로 초대된다.
+ * 일을 맡길 에이전트가 필요하면 `agents` 의 고용한 에이전트를 더한다(`POST /api/projects/[id]/invitees`).
  */
-export const ledTeam = async (request: APIRequestContext, name: string, visibility: "public" | "private" = "public"): Promise<{ readonly teamId: string; readonly lead: string; readonly leadId: string }> =>
+export const openProject = async (
+    request: APIRequestContext,
+    project: { readonly name: string; readonly visibility?: "public" | "private"; readonly purpose?: string },
+    agents: ReadonlyArray<string> = [],
+): Promise<{ readonly id: string }> =>
 {
-    const lead = `${name} 팀장`;
-    const leadId = await deploy(request, lead);
-    const team = await (await request.post("/api/teams", { data: { name, visibility } })).json() as { id: string };
-
-    expect((await request.post(`/api/teams/${team.id}/members`, { data: { member: { type: "instance", instanceId: leadId } } })).ok()).toBe(true);
-    expect((await request.put(`/api/teams/${team.id}/lead`, { data: { instanceId: leadId } })).ok()).toBe(true);
-
-    return { teamId: team.id, lead, leadId };
-};
-
-/** 팀장이 코디네이터인 팀과 함께 프로젝트를 연다. 연 사람은 구성원으로 초대된다 */
-export const openProjectWithTeam = async (request: APIRequestContext, project: { readonly name: string; readonly visibility?: "public" | "private"; readonly purpose?: string }): Promise<{ readonly id: string }> =>
-{
-    const { teamId } = await ledTeam(request, `${project.name} 팀`, project.visibility);
-    const opened = await request.post("/api/projects", { data: { ...project, originTeamId: teamId, teamIds: [] } });
+    const opened = await request.post("/api/projects", { data: project });
 
     expect(opened.status()).toBe(201);
 
-    return await opened.json() as { id: string };
-};
+    const made = await opened.json() as { id: string };
 
-/**
- * 팀 채널의 머리 이름(⌄)을 눌러 팀 정보 창을 열고 그 창을 돌려준다. `tab` 을 주면 그 탭(정보 · 멤버 · 설정)으로 간다.
- * 팀 설정은 페이지가 아니라 이 창의 「설정」 탭이다.
- */
-export const openTeamDetails = async (page: Page, teamId: string, tab?: "멤버" | "설정"): Promise<Locator> =>
-{
-    await page.goto(`/teams/${teamId}`);
-    await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
-
-    const dialog = page.getByRole("dialog");
-
-    if (tab !== undefined)
+    for (const instanceId of agents)
     {
-        await dialog.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+        expect((await request.post(`/api/projects/${made.id}/invitees`, { data: { invitee: { type: "instance", instanceId } } })).ok()).toBe(true);
     }
 
-    return dialog;
+    return made;
 };

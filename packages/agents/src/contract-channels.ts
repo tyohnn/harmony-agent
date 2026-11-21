@@ -2,10 +2,10 @@ import { expect, it } from "vitest";
 
 import type { RecordingHeader } from "@os-playground/session";
 
-import { coordinatorIn, makerIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
-import type { Actor } from "./team";
+import type { Actor } from "./roster";
 
 /**
  * DB 계약 가운데 채널의 메시지와 스레드 세션(10b). `storeContract` 가 같은 묶음 안에서 호출한다.
@@ -28,10 +28,10 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
     {
         const store = await ready();
         const me = await person(store, a);
-        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
-        const other = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(0) });
-        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
-        const channel = { kind: "team", teamId: team.id } as const;
+        const team = await projectIn(store, a, "콘텐츠");
+        const other = await projectIn(store, a, "디자인");
+        const project = await store.createProject(a, { createdBy: await makerIn(store, a), id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, a) });
+        const channel = { kind: "project", projectId: team.id } as const;
         const first = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "첫 메시지", at: at(1) });
 
         await store.addChannelMessage(a, { id: id(), channel, author: me, text: "둘째 말", at: at(2) });
@@ -40,35 +40,35 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         expect(first).toMatchObject({ tenantId: a, channel, author: me, text: "첫 메시지", at: at(1) });
         expect((await store.listChannelMessages(a, channel)).map((message) => message.text)).toEqual(["첫 메시지", "둘째 말"]);
         expect((await store.listChannelMessages(a, { kind: "project", projectId: project?.id ?? "" })).map((message) => message.text)).toEqual(["프로젝트에 한 말"]);
-        expect(await store.listChannelMessages(a, { kind: "team", teamId: other.id })).toEqual([]);
+        expect(await store.listChannelMessages(a, { kind: "project", projectId: other.id })).toEqual([]);
         expect(await store.getChannelMessage(a, first?.id ?? "")).toEqual(first);
         expect(await store.getChannelMessage(b, first?.id ?? "")).toBeUndefined();
         expect(await store.listChannelMessages(b, channel)).toEqual([]);
     });
 
-    it("없는 팀이나 프로젝트 · 다른 테넌트의 채널, 조직 밖의 쓴 이로는 메시지를 남기지 않는다", async () =>
+    it("없는 프로젝트 · 다른 테넌트의 채널, 조직 밖의 쓴 이로는 메시지를 남기지 않는다", async () =>
     {
         const store = await ready();
         const me = await person(store, a);
         const stranger = await person(store, b);
-        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
+        const team = await projectIn(store, a, "콘텐츠");
 
-        expect(await store.addChannelMessage(a, { id: id(), channel: { kind: "team", teamId: id() }, author: me, text: "없는 팀", at: at(1) })).toBeUndefined();
+        expect(await store.addChannelMessage(a, { id: id(), channel: { kind: "project", projectId: id() }, author: me, text: "없는 팀", at: at(1) })).toBeUndefined();
         expect(await store.addChannelMessage(a, { id: id(), channel: { kind: "project", projectId: id() }, author: me, text: "없는 프로젝트", at: at(1) })).toBeUndefined();
-        expect(await store.addChannelMessage(b, { id: id(), channel: { kind: "team", teamId: team.id }, author: stranger, text: "남의 팀", at: at(1) })).toBeUndefined();
-        expect(await store.addChannelMessage(a, { id: id(), channel: { kind: "team", teamId: team.id }, author: stranger, text: "조직 밖의 이", at: at(1) })).toBeUndefined();
-        expect(await store.listChannelMessages(a, { kind: "team", teamId: team.id })).toEqual([]);
+        expect(await store.addChannelMessage(b, { id: id(), channel: { kind: "project", projectId: team.id }, author: stranger, text: "남의 팀", at: at(1) })).toBeUndefined();
+        expect(await store.addChannelMessage(a, { id: id(), channel: { kind: "project", projectId: team.id }, author: stranger, text: "조직 밖의 이", at: at(1) })).toBeUndefined();
+        expect(await store.listChannelMessages(a, { kind: "project", projectId: team.id })).toEqual([]);
     });
 
     it("스레드 세션은 뿌리 메시지를 가리키고, 뿌리 메시지들로 세션을 좁힐 수 있다", async () =>
     {
         const store = await ready();
         const me = await person(store, a);
-        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
+        const team = await projectIn(store, a, "콘텐츠");
         const agent = await store.createAgent(a, { id: id(), config: blankConfig("리서처"), now: at(0) });
         const memory = await store.createMemoryStore(a, { id: id(), name: "리서처", createdAt: at(0) });
         const instanceId = (await store.hire(a, { id: id(), agentId: agent.id, name: "리서처", home: "/homes/r", memoryStoreId: memory.id, hiredAt: at(0) }))?.id;
-        const channel = { kind: "team", teamId: team.id } as const;
+        const channel = { kind: "project", projectId: team.id } as const;
         const root = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "조사해 줘", at: at(1) });
         const quiet = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "아무도 받지 않은 말", at: at(2) });
         const thread = await store.createSession({ id: id(), tenantId: a, header: header("조사해 줘"), createdAt: at(1), threadId: root?.id ?? "", ...(instanceId === undefined ? {} : { instanceId }) });
@@ -85,11 +85,11 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
     {
         const store = await ready();
         const me = await person(store, a);
-        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
+        const team = await projectIn(store, a, "콘텐츠");
         const agent = await store.createAgent(a, { id: id(), config: blankConfig("리서처"), now: at(0) });
         const memory = await store.createMemoryStore(a, { id: id(), name: "리서처", createdAt: at(0) });
         const instanceId = (await store.hire(a, { id: id(), agentId: agent.id, name: "리서처", home: "/homes/r", memoryStoreId: memory.id, hiredAt: at(0) }))?.id ?? "";
-        const channel = { kind: "team", teamId: team.id } as const;
+        const channel = { kind: "project", projectId: team.id } as const;
         const root = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "조사해 줘", at: at(1) });
         const open = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "아직 실행되는 일", at: at(2) });
         const messageId = root?.id ?? "";
@@ -111,8 +111,8 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         const store = await ready();
         const me = await person(store, a);
         const stranger = await person(store, b);
-        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
-        const root = await store.addChannelMessage(a, { id: id(), channel: { kind: "team", teamId: team.id }, author: me, text: "조사해 줘", at: at(1) });
+        const team = await projectIn(store, a, "콘텐츠");
+        const root = await store.addChannelMessage(a, { id: id(), channel: { kind: "project", projectId: team.id }, author: me, text: "조사해 줘", at: at(1) });
         const messageId = root?.id ?? "";
 
         expect(await store.closeThread(a, { messageId: id(), at: at(2), by: me, result: "" })).toBeUndefined();

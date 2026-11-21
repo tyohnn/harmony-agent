@@ -134,7 +134,7 @@ function MemberRow({ member, page, onRole, onRemove }: {
                             <AlertDialogContent>
                                 <AlertDialogHeader>
                                     <AlertDialogTitle>{personName(member.name)}을 조직에서 뺄까요?</AlertDialogTitle>
-                                    <AlertDialogDescription>다음 화면부터 이 조직에 들어올 수 없고, 팀과 채널에서도 빠져요.</AlertDialogDescription>
+                                    <AlertDialogDescription>다음 화면부터 이 조직에 들어올 수 없고, 채널에서도 빠져요.</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>닫기</AlertDialogCancel>

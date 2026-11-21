@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canConnectHolder } from "./credential-holder";
 import type { Principal } from "./identity";
-import type { Roster } from "./team";
+import type { Roster } from "./roster";
 
 /**
  * 앱의 자격 증명의 주인(2026-11-18). 연결은 사람마다만이다.
@@ -12,7 +12,6 @@ const ID = { owner: "u-owner", minji: "u-minji", outsider: "u-outsider" } as con
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }],
     instanceIds: ["카피"],
-    teams: [],
     projects: [],
 };
 

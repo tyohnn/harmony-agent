@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, memoryStore, sessionTopic, type TenantEvent } from "@os-playground/agents";
+import { projectIn } from "@os-playground/agents/contract";
 import type { SessionEvent } from "@os-playground/session";
 
 import { changeBus, loggingStore, memoryChangeBus } from "./changes";
@@ -28,7 +29,7 @@ const watched = (tenantId: string): { readonly bus: ReturnType<typeof memoryChan
     return { bus, seen };
 };
 
-const message = { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW } as const;
+const message = { id: "m1", channel: { kind: "project", projectId: "p1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW } as const;
 
 describe("조직의 로그를 남기는 DB", () =>
 {
@@ -42,7 +43,7 @@ describe("조직의 로그를 남기는 DB", () =>
 
         const read = await store.readTenantEvents(A, 0);
 
-        expect(read.events.map((event) => [event.seq, event.kind, event.topics])).toEqual([[1, "message.posted", ["channel:team:t1"]], [2, "message.posted", ["channel:team:t1"]]]);
+        expect(read.events.map((event) => [event.seq, event.kind, event.topics])).toEqual([[1, "message.posted", ["channel:project:p1"]], [2, "message.posted", ["channel:project:p1"]]]);
         expect(seen).toEqual([1, 2]);
     });
 
@@ -62,7 +63,7 @@ describe("조직의 로그를 남기는 DB", () =>
         const { bus, seen } = watched(B);
         const store = loggingStore(memoryStore(), bus.publish);
 
-        await store.listChannelMessages(A, { kind: "team", teamId: "t1" });
+        await store.listChannelMessages(A, { kind: "project", projectId: "p1" });
         await store.ensureTenant({ id: A, name: "가" }, NOW);
         await store.addChannelMessage(A, message);
 
@@ -77,17 +78,17 @@ describe("조직의 로그를 남기는 DB", () =>
 
         await store.ensureTenant({ id: A, name: "가" }, NOW);
         await store.ensureMember(A, { userId: "u1", role: "owner", name: "가" }, NOW);
-        await store.createTeam(A, { id: "00000000-0000-4000-8000-0000000000f1", name: "팀", createdAt: NOW });
 
-        const item = await store.addPlanItem(A, { id: "p1", channel: { kind: "team", teamId: "00000000-0000-4000-8000-0000000000f1" }, title: "할 일", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: "u1" }, createdAt: NOW });
+        const project = await projectIn(store, A, "캠페인");
+        const item = await store.addPlanItem(A, { id: "p1", channel: { kind: "project", projectId: project.id }, title: "할 일", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: "u1" }, createdAt: NOW });
 
         await store.removePlanItem(A, item?.id ?? "");
 
         const events = (await store.readTenantEvents(A, 0)).events;
 
         expect(item).toBeDefined();
-        expect(events.map((event) => event.kind)).toEqual(["team.changed", "plan.changed", "plan.changed"]);
-        expect(events.at(-1)?.topics).toEqual(["channel:team:00000000-0000-4000-8000-0000000000f1"]);
+        expect(events.map((event) => event.kind).slice(-2)).toEqual(["plan.changed", "plan.changed"]);
+        expect(events.at(-1)?.topics).toEqual([`channel:project:${project.id}`]);
     });
 });
 

@@ -6,7 +6,6 @@ import { Schema } from "effect";
  */
 export const RulePlace = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("dm"), agent: Schema.String }),
-    Schema.Struct({ kind: Schema.Literal("team"), agent: Schema.String, name: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("project"), agent: Schema.String, name: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("session"), name: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("hidden") }),

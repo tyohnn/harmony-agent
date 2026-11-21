@@ -107,7 +107,7 @@ test.describe("드라이브의 바이트", () =>
 
         expect(big.status()).toBe(413);
         expect((await request.get(raw("big.bin"))).status()).toBe(404);
-        expect((await request.get("/api/drive/raw?space=team:00000000-0000-4000-8000-00000000dead&path=a.png")).status()).toBe(404);
+        expect((await request.get("/api/drive/raw?space=project:00000000-0000-4000-8000-00000000dead&path=a.png")).status()).toBe(404);
     });
 
     test("PDF · DOCX · PPTX · XLSX 를 업로드하면 출처 없는 미리 보기 프레임 안에 내용이 서고, 지난 버전도 미리 보며 그리지 못하는 버전은 받기 안내로 넘어간다", async ({ page, request }) =>

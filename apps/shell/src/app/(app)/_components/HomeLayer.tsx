@@ -10,11 +10,11 @@ import { type ChannelRef, type ProjectCard } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
 /**
- * 맨 위 겹. 조직의 사이드바이고 프로젝트만 카드로 선다(2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다. 팀은 프로젝트를 찍어 내는 템플릿이 되고,
- * 하모니와의 DM 은 `/sessions` 로 그대로 열린다.
+ * 맨 위 겹. 조직의 사이드바이고 프로젝트만 카드로 선다(2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다. 팀과 템플릿은 2026-11-20 에 걷었고,
+ * 하모니와 이야기하는 자리는 사람마다의 기본 프로젝트다. 아이콘 줄의 「홈」(`/sessions`)은 마지막에 연 프로젝트(없으면 기본 프로젝트)로 간다.
  *
  * 머리는 「프로젝트 · 수」와 찾기(⌘K 와 같은 창) · 만들기이고, 그 아래 카드가 고정한 것 → 최근에 움직인 것 차례로 선다(`projectCards`).
- * 카드는 색 타일 · 이름 · 부제(참여한 팀 또는 공개 범위) · 그 프로젝트 세션의 「답 기다림」 · 「진행 중」 수다. 맨 아래 점선 단추가 템플릿 목록으로 간다.
+ * 카드는 색 타일 · 이름 · 부제(공개 범위) · 그 프로젝트 세션의 「답 기다림」 · 「진행 중」 수다.
  *
  * ⚠ 카드의 색은 시스템의 차트 색 다섯(`--chart-1` ~ `--chart-5`) 가운데 하나다. Tailwind 가 읽도록 클래스를 글자 그대로 둔다(`TONES`).
  * ⚠ 목록이 오기 전(`cards` 가 없을 때)에는 같은 크기의 카드 두 장이 막대로 서서 값이 와도 자리가 밀리지 않는다.
@@ -58,7 +58,7 @@ function Card({ card, active }: { readonly card: ProjectCard; readonly active: b
                     <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${TONES[card.tone] ?? TONES[0]}`}>{card.name.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-card-foreground">{card.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>
+                        {card.subtitle === "" ? null : <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>}
                     </span>
                     {card.pinned ? <Pin aria-label="고정됨" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
                     {!card.pinned && card.closed ? <Lock aria-label="비공개" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
@@ -110,13 +110,6 @@ export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
                     : cards.map((card) => <Card key={card.id} card={card} active={current?.kind === "project" && current.id === card.id} />)}
             </ul>
             {cards !== undefined && cards.length === 0 ? <p className="px-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</p> : null}
-
-            <Link
-                href={paths.templates()}
-                className="flex h-11 items-center justify-center gap-1.5 rounded-[var(--card-radius)] border border-dashed border-input text-[length:var(--ui-text-sm)] text-sidebar-foreground outline-offset-2 transition-colors hover:bg-card"
-            >
-                <Plus aria-hidden className="size-3.5" />템플릿으로 새 프로젝트
-            </Link>
         </div>
     );
 }

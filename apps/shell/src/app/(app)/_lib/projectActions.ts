@@ -13,7 +13,7 @@ import { POST as triggerSecretPost } from "@/app/api/projects/[id]/triggers/[tri
 import { POST as projectsPost } from "@/app/api/projects/route";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
-import { ProjectRules, type ProjectDraft } from "@/lib/teamsApi";
+import { ProjectRules, type ProjectDraft } from "@/lib/projectApi";
 import { SavedTrigger, TriggerSecret, type TriggerPatch } from "@/lib/triggersApi";
 
 import { readRoute } from "./route";

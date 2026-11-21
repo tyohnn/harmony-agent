@@ -65,7 +65,7 @@ export interface CoordinatedChannel
 export type StatusResult =
     | AgentInstance
     | "archived"
-    /** 팀 코디네이터거나 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
+    /** 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
     /**
      * ⚠ `channels` 는 호출하는 쪽이 볼 수 있는 채널만이고, 볼 수 없는 채널은 `hidden` 에 수로만 센다(보안 리뷰 2026-11-06). 보관을 막는 판정은 조직의
      *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
@@ -80,19 +80,19 @@ export type StatusResult =
 /** 그 고용한 에이전트가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
 const coordinating = async (id: string, config: KernelConfig): Promise<ReadonlyArray<CoordinatedChannel>> =>
 {
-    const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
-    const verdict = archiveVerdict(id, teams, projects);
+    const projects = await config.store.listProjects(config.tenantId);
+    const verdict = archiveVerdict(id, projects);
 
     return verdict.kind === "allowed" ? [] : verdict.channels.map((scope) => ({
         scope,
-        name: (scope.kind === "team" ? teams.find((team) => team.id === scope.teamId)?.name : projects.find((project) => project.id === scope.projectId)?.name) ?? "",
+        name: projects.find((project) => project.id === scope.projectId)?.name ?? "",
     }));
 };
 
 /**
  * 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 고용한 에이전트는 `undefined`, 보관한 고용한 에이전트는 바꾸지 않고 `archived` 다.
  *
- * ⚠ 팀 코디네이터나 프로젝트의 코디네이터인 고용한 에이전트는 보관하지 않고 맡은 채널을 돌려준다(`coordinating`, 2026-11-06). 맡은 이가 사라진 채널은
+ * ⚠ 프로젝트의 코디네이터인 고용한 에이전트는 보관하지 않고 맡은 채널을 돌려준다(`coordinating`, 2026-11-06). 맡은 이가 사라진 채널은
  *    멘션 없는 말과 스레드 끝을 받지 못하기 때문이다. 일시 중지는 스케줄러와 웹훅만 막으므로 막지 않는다.
  */
 export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig, now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>

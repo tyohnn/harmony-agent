@@ -3,12 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { joinChannel } from "./channel-access";
 import { kernelFor, localConfig, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { myPermissionRules, revokeMyPermissionRule } from "./my-permission-rules";
 import { changeMember } from "./organizations";
-import { createTeam } from "./teams";
+import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { setDeploymentStatus } from "./wake";
 
@@ -52,11 +51,10 @@ describe("항상 허용한 것: 보기", () =>
     it("사람의 규칙은 자리마다 묶여 읽히고, 남의 규칙은 읽히지 않는다", async () =>
     {
         const writer = await hired("작가");
-        const team = (await createTeam("콘텐츠", me))?.id ?? "";
+        const project = (await projectInLedger("콘텐츠", me)).id;
         const dm = `${writer}/dm:${COLLEAGUE_USER.id}`;
-        const channel = `${writer}/team:${team}`;
+        const channel = `${writer}/project:${project}`;
 
-        await joinChannel({ kind: "team", teamId: team }, colleague);
         await remember(colleague, dm, [NODE], 1);
         await remember(colleague, channel, [FETCH], 2);
         await remember(me, channel, [NODE], 3);
@@ -64,26 +62,29 @@ describe("항상 허용한 것: 보기", () =>
         const mine = await myPermissionRules(colleague);
 
         expect(mine.rules).toEqual([{ seat: dm, ...NODE, createdAt: at(1) }, { seat: channel, ...FETCH, createdAt: at(2) }]);
-        expect(mine.places).toEqual({ [dm]: { kind: "dm", agent: "작가" }, [channel]: { kind: "team", agent: "작가", name: "콘텐츠" } });
+        expect(mine.places).toEqual({ [dm]: { kind: "dm", agent: "작가" }, [channel]: { kind: "project", agent: "작가", name: "콘텐츠" } });
     });
 
-    it("볼 수 없게 된 자리의 규칙은 이름 없이 서고 거둘 수 있다", async () =>
+    it("볼 수 없게 된 자리의 규칙은 이름 없이 서고 거둘 수 있다. 걷은 팀 채널(2026-11-20)의 자리도 그렇다", async () =>
     {
         const scout = await hired("정찰");
         const archived = await hired("은퇴");
-        const secret = (await createTeam("비밀", me, new Date(), { visibility: "private" }))?.id ?? "";
-        const hiddenTeam = `${scout}/team:${secret}`;
+        const secret = (await projectInLedger("비밀", me, { visibility: "private" })).id;
+        const hiddenTeam = `${scout}/project:${secret}`;
         const gone = `${archived}/dm:${COLLEAGUE_USER.id}`;
+        const walked = `${scout}/team:${crypto.randomUUID()}`;
 
-        // 비공개 채널에서 빠졌거나 처음부터 구성원이 아닌 자리, 보관한 고용한 에이전트와의 DM
+        // 비공개 채널에서 빠졌거나 처음부터 구성원이 아닌 자리, 보관한 고용한 에이전트와의 DM, 걷은 팀 채널의 자리
         await remember(colleague, hiddenTeam, [NODE], 4);
         await remember(colleague, gone, [FETCH], 5);
+        await remember(colleague, walked, [FETCH], 6);
         expect(await setDeploymentStatus(archived, "archive", me)).toMatchObject({ status: "archived" });
 
         const mine = await myPermissionRules(colleague);
 
         expect(mine.places[hiddenTeam]).toEqual({ kind: "hidden" });
         expect(mine.places[gone]).toEqual({ kind: "hidden" });
+        expect(mine.places[walked]).toEqual({ kind: "hidden" });
         expect(JSON.stringify(mine)).not.toContain("비밀");
         expect(JSON.stringify(mine)).not.toContain("은퇴");
         expect(await revokeMyPermissionRule(colleague, { seat: hiddenTeam, ...NODE })).toBe("revoked");

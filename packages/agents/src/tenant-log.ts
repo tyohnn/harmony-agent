@@ -8,7 +8,7 @@ import type { Store } from "./store";
  * 화면이 지켜보는 쓰기와 세션의 이벤트가 끝나면 커널이 한 줄씩 덧붙이고, 신호 흐름과 스레드 끝 알림이 저장한 번호(커서) 뒤를 읽어 따라간다.
  *
  * ⚠ **이벤트에는 번호 · 때 · 종류 · 토픽만 싣는다.** 글 · 제목 · 사람 이름은 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 DB 를 다시 읽는다.
- * ⚠ **토픽은 주소 글이다**: `channel:team:<번호>` · `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `shell`.
+ * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `shell`.
  *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). `thread:` 는 스레드 끝 알림의 소비자가 끝난 스레드를 찾는 주소다.
  * ⚠ 이 파일은 순수 함수와 표만 둔다. 쓰기의 인자만으로 토픽을 다 짓지 못하는 쓰기(세션 · 스레드 · 공간 · 계획 · 댓글 스레드의 번호만 받는 쓰기)는
  *    가리키는 것(`LogRef`)만 내고, 커널(`packages/kernel/src/changes.ts` 의 `loggingStore`)이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다.
@@ -27,6 +27,7 @@ export const TENANT_EVENT_KINDS = [
     "drive.changed",
     "plan.changed",
     "membership.changed",
+    // ⚠ 팀을 걷어(2026-11-20) 더 남기지 않는다. 지난 이벤트를 읽으려고 이름은 둔다(더하기만 한다)
     "team.changed",
     "project.changed",
     "instance.changed",
@@ -64,7 +65,7 @@ export const THREAD_NOTES_CONSUMER = "thread-notes";
 
 export const SHELL_TOPIC = "shell";
 
-export const channelTopic = (scope: ChannelScope): string => (scope.kind === "team" ? `channel:team:${scope.teamId}` : `channel:project:${scope.projectId}`);
+export const channelTopic = (scope: ChannelScope): string => `channel:project:${scope.projectId}`;
 
 export const sessionTopic = (id: string): string => `session:${id}`;
 
@@ -78,13 +79,11 @@ export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread"): string | undefined =>
     topic.startsWith(`${prefix}:`) && topic.length > prefix.length + 1 ? topic.slice(prefix.length + 1) : undefined;
 
-/** 공간의 토픽. 팀 · 프로젝트 공간은 그 채널, 에이전트 공간은 그 고용한 에이전트다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
+/** 공간의 토픽. 프로젝트 공간은 그 채널, 에이전트 공간은 그 고용한 에이전트다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
 export const spaceTopics = (scope: SpaceScope): ReadonlyArray<string> =>
 {
     switch (scope.kind)
     {
-        case "team":
-            return [channelTopic({ kind: "team", teamId: scope.teamId })];
         case "project":
             return [channelTopic({ kind: "project", projectId: scope.projectId })];
         case "agent":
@@ -139,11 +138,6 @@ export interface WatchedWrite<K extends WatchedName>
 
 const unique = (topics: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(topics)];
 
-const teamWrite = (kind: TenantEventKind): WatchedWrite<"setTeamLead" | "setTeamPurpose" | "addTeamMember" | "removeTeamMember"> => ({
-    kind,
-    topics: ([, teamId]) => [channelTopic({ kind: "team", teamId }), SHELL_TOPIC],
-});
-
 const projectWrite = (kind: TenantEventKind): WatchedWrite<"updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator"> => ({
     kind,
     topics: ([, projectId]) => [channelTopic({ kind: "project", projectId }), SHELL_TOPIC],
@@ -188,12 +182,9 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     addPlanItem: { kind: "plan.changed", topics: ([, item]) => [channelTopic(item.channel)] },
     updatePlanItem: { kind: "plan.changed", topics: () => [], refs: ([, id]) => [{ planItem: id }] },
     removePlanItem: { kind: "plan.changed", topics: () => [], refs: ([, id]) => [{ planItem: id }] },
-    addTeamMember: teamWrite("membership.changed"),
-    removeTeamMember: teamWrite("membership.changed"),
-    setTeamLead: teamWrite("team.changed"),
-    setTeamPurpose: teamWrite("team.changed"),
-    createTeam: { kind: "team.changed", topics: ([, team]) => [channelTopic({ kind: "team", teamId: team.id }), SHELL_TOPIC] },
     createProject: { kind: "project.changed", topics: ([, project]) => [channelTopic({ kind: "project", projectId: project.id }), SHELL_TOPIC] },
+    // ⚠ 기본 프로젝트는 서고 나면 사이드바에 카드로 선다(2026-11-20). 이미 있어 돌려주기만 해도 남기지만 셸이 다시 그려도 같다
+    ensureDefaultProject: { kind: "project.changed", topics: ([, project], result) => [channelTopic({ kind: "project", projectId: result?.id ?? project.id }), SHELL_TOPIC] },
     updateProject: projectWrite("project.changed"),
     inviteToProject: projectWrite("membership.changed"),
     setProjectCoordinator: projectWrite("project.changed"),
@@ -212,7 +203,7 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
 export type WatchedName =
     | "addChannelMessage" | "addProjectMessage" | "reopenThread" | "createSession" | "updateSession" | "deleteSession"
     | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile" | "addPlanItem" | "updatePlanItem" | "removePlanItem"
-    | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose" | "createTeam" | "createProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
+    | "createProject" | "ensureDefaultProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
     | "hire" | "updateAgentInstance" | "addNotification" | "markNotificationRead"
     | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread";
 

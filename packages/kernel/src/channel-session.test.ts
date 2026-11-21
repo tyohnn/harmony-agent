@@ -18,14 +18,14 @@ import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment } fro
 import { createAgent, hire } from "./instances";
 import { answer, flushSession, live } from "./registry";
 import { turnChain } from "./system-tools/relay-chain";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 코디네이터의 채널 세션(10c-5). 채널마다 하나이고 날마다 끊지 않는다. 코디네이터에게 가는 말이 모두 이 세션으로 오고, 스레드가 끝났다는 알림은
  * 곧바로 닿는다. 재생으로 실행한다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피. 디자인팀: 디자이너(코디네이터 없음). 알림팀 · 바쁜팀: 알림을 받는 팀장.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피. 알림 · 바쁜 프로젝트: 알림을 받는 팀장. 프로젝트는 늘 코디네이터를 두므로(팀은 2026-11-20 에 걷었다) 코디네이터 없는 채널은 없다.
  */
 const REPLIES = [
     { prompt: "근거 자료가 필요해요", result: "알겠어요." },
@@ -46,8 +46,8 @@ const asking = [
 
 let temp: TempRoot;
 let config: KernelConfig;
-const cast = { lead: "", copy: "", designer: "" };
-const channels: { marketing?: ChannelInfo; design?: ChannelInfo } = {};
+const cast = { lead: "", copy: "" };
+const channels: { marketing?: ChannelInfo } = {};
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
@@ -63,28 +63,18 @@ const infoOf = (info: ChannelInfo | undefined): ChannelInfo =>
     return info;
 };
 
-const staffed = async (name: string, members: ReadonlyArray<string>, lead?: string): Promise<ChannelInfo | undefined> =>
+/** 코디네이터와 구성원을 둔 프로젝트 채널 */
+const staffed = async (name: string, members: ReadonlyArray<string>, lead: string): Promise<ChannelInfo | undefined> =>
 {
-    const id = (await createTeam(name, config))?.id ?? "";
-
-    for (const member of members)
-    {
-        await addTeamMember(id, { type: "instance", instanceId: member }, config);
-    }
-
-    if (lead !== undefined)
-    {
-        await setTeamLead(id, lead, config);
-    }
-
-    const scope: ChannelScope = { kind: "team", teamId: id };
+    const id = await ledProjectInLedger(config, name, { coordinator: lead, invitees: members.filter((member) => member !== lead) });
+    const scope: ChannelScope = { kind: "project", projectId: id };
 
     return channelInfo(scope, config);
 };
 
 const relay = (hops: number): Relay => ({ via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: "s-copy", threadId: "m1", origin: "s-copy#0", hops });
 
-const note = (title: string) => ({ at: "2026-11-05T05:00:00.000Z", threadId: "m3", title, agent: "카피", line: `- 14:00 [${title}](/teams/t?thread=m3) · 카피`, reply: "썼어요." });
+const note = (title: string) => ({ at: "2026-11-05T05:00:00.000Z", threadId: "m3", title, agent: "카피", line: `- 14:00 [${title}](/projects/t?thread=m3) · 카피`, reply: "썼어요." });
 
 const settled = async (sessionId: string, turns: number): Promise<void> =>
 {
@@ -98,16 +88,14 @@ beforeAll(async () =>
     writeFileSync(join(temp.root, "recordings", "20261105-000099.jsonl"), `${asking}\n`);
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
-    cast.designer = await deploy("디자이너");
     channels.marketing = await staffed("마케팅", [cast.lead, cast.copy], cast.lead);
-    channels.design = await staffed("디자인", [cast.designer]);
 });
 
 afterAll(() => temp.cleanup());
 
 describe("코디네이터의 채널 세션", () =>
 {
-    it("채널 세션이 없으면 코디네이터의 고용한 에이전트로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 고용한 에이전트의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
+    it("채널 세션이 없으면 코디네이터의 고용한 에이전트로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 고용한 에이전트의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
     {
         const info = infoOf(channels.marketing);
         const sent = await sendToChannel(info, { text: "근거 자료가 필요해요", relay: relay(1) }, config);
@@ -116,7 +104,7 @@ describe("코디네이터의 채널 세션", () =>
 
         expect(sent.kind).toBe("started");
         expect(config.principal.kind).toBe("person");
-        expect(record).toMatchObject({ instanceId: cast.lead, title: "마케팅 · 팀 코디네이터", header: { channel: { key: info.key } } });
+        expect(record).toMatchObject({ instanceId: cast.lead, title: "마케팅 · 코디네이터", header: { channel: { key: info.key } } });
         expect(record?.header.channel).not.toHaveProperty("day");
         expect(record?.threadId).toBeUndefined();
         expect(record?.openedBy).toBeUndefined();
@@ -212,16 +200,6 @@ describe("코디네이터의 채널 세션", () =>
         expect(moved?.environmentId).toBe(environmentId);
         expect(moved?.header.computer?.environmentId).toBe(environmentId);
     });
-
-    it("코디네이터가 없는 채널은 보내지 않고 세션을 열지 않는다", async () =>
-    {
-        const info = infoOf(channels.design);
-
-        expect(await sendToChannel(info, { text: "근거 자료가 필요해요" }, config)).toEqual({ kind: "missing" });
-        expect(await noteToChannel(info, note("로고"), config)).toEqual({ kind: "missing" });
-        expect(await channelSession(info, config)).toBeUndefined();
-        expect((await channelFeed(info.scope, config))?.channelSession).toBeUndefined();
-    });
 });
 
 describe("스레드가 끝났다는 알림", () =>
@@ -241,7 +219,7 @@ describe("스레드가 끝났다는 알림", () =>
 
         expect(events.map((event) => event.kind).slice(0, 2)).toEqual(["channel.noted", "user.said"]);
         expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, wake: true, options: { model: "opus-5.5" } });
-        expect(briefed?.kind === "channel.briefed" ? briefed.text : "").toContain("- 14:00 [가을 카피 초안](/teams/t?thread=m3) · 카피\n  - 마지막 답: 썼어요.");
+        expect(briefed?.kind === "channel.briefed" ? briefed.text : "").toContain("- 14:00 [가을 카피 초안](/projects/t?thread=m3) · 카피\n  - 마지막 답: 썼어요.");
     });
 
     it("채널 세션이 실행되고 있으면 실행하지 않고, 그 턴이 끝난 뒤 그동안 쌓인 알림 둘을 한 차례로 함께 넘긴다", async () =>

@@ -250,12 +250,19 @@ describe("시나리오", () =>
 {
     const scenario = { name: "readme-typo", description: "README 의 오타를 고친다", model: "haiku-5.5", setup: { kind: "dm" }, messages: [{ text: "README 의 오타를 고쳐 줘" }] };
 
-    const channel = { ...scenario, org: "fresh", setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } };
+    const channel = { ...scenario, org: "fresh", setup: { kind: "project-channel", project: "가을 캠페인", members: ["카피"] } };
 
-    it("팀 채널 시나리오는 새 조직의 팀에 팀 코디네이터와 팀원을 세우고 말은 채널 본문에 남긴다. 새 조직이 아니면 거절한다", () =>
+    it("프로젝트 채널 시나리오는 새 조직에 프로젝트를 열고 고용한 에이전트를 더하며 말은 그 채널 본문에 남긴다. 새 조직이 아니거나 프로젝트 이름이 비면 거절한다", () =>
     {
-        expect(decodeScenario(JSON.stringify(channel))).toMatchObject({ setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } });
+        expect(decodeScenario(JSON.stringify(channel))).toMatchObject({ setup: { kind: "project-channel", project: "가을 캠페인", members: ["카피"] } });
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...channel, setup: { ...channel.setup, project: "" } }))).toBeUndefined();
+    });
+
+    it("팀 채널 시나리오(team-channel)와 뜨기 전에 세울 팀(teams)은 받지 않는다 — 팀은 2026-11-20 에 걷었다", () =>
+    {
+        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", teams: [{ name: "마케팅", members: ["me", "agent"] }] }))).toBeUndefined();
     });
 
     it("새로 고용한 에이전트와의 DM 은 정의의 스킬을 「앱 번호:스킬 이름」으로 적을 수 있고, 그 꼴이 아니면 거절한다. 실행 주체가 추가하지 않은 앱을 정의가 가리키는 장면을 뜨려는 것이다", () =>
@@ -269,22 +276,14 @@ describe("시나리오", () =>
         expect(withSkills === undefined || without === undefined ? undefined : scenarioHash(withSkills) !== scenarioHash(without)).toBe(true);
     });
 
-    it("팀 채널 시나리오는 프로젝트를 둘 수 있고, 그러면 말은 그 팀으로 연 프로젝트 채널에 남긴다", () =>
-    {
-        const project = { ...channel, setup: { ...channel.setup, project: "가을 캠페인" } };
-
-        expect(decodeScenario(JSON.stringify(project))).toMatchObject({ setup: { kind: "team-channel", project: "가을 캠페인" } });
-        expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
-    });
-
-    it("팀 채널 시나리오에서 세션을 여는 메시지는 코디네이터의 채널 세션이 받는 첫 메시지과, 팀원을 멘션한 말에서 멘션을 뗀 글이다", () =>
+    it("프로젝트 채널 시나리오에서 세션을 여는 메시지는 코디네이터의 채널 세션이 받는 첫 메시지과, 구성원을 멘션한 말에서 멘션을 뗀 글이다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));
 
         expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["이번 주 할 일은?", "카피를 한 줄 써 줘"]);
     });
 
-    it("「완료하기」 단계는 앞서 남긴 말의 스레드를 사람이 끝내는 단계라 세션을 열지 않고, 없는 말을 가리키거나 팀 채널이 아니면 거절한다", () =>
+    it("「완료하기」 단계는 앞서 남긴 말의 스레드를 사람이 끝내는 단계라 세션을 열지 않고, 없는 말을 가리키거나 프로젝트 채널이 아니면 거절한다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 0 }] }));
 
@@ -292,15 +291,6 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 1 }] }))).toBeUndefined();
         expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ complete: 0 }] }))).toBeUndefined();
         expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "README 의 오타를 고쳐 줘" }, { complete: 0 }] }))).toBeUndefined();
-    });
-
-    it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 에이전트)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
-    {
-        const teams = [{ name: "마케팅", members: ["me", "agent"] }];
-
-        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", teams }))).toMatchObject({ org: "fresh", teams });
-        expect(decodeScenario(JSON.stringify({ ...scenario, teams }))).toBeUndefined();
-        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", teams: [{ name: "마케팅", members: ["someone"] }] }))).toBeUndefined();
     });
 
     it("시나리오 파일은 Effect Schema 로 읽고, 모르는 칸이나 빈 말 목록은 거절한다. 승인의 답은 허용 · 항상 허용 · 거부 셋이다", () =>

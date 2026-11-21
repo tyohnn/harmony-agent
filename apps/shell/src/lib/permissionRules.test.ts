@@ -35,9 +35,9 @@ describe("항상 허용한 것의 묶음과 줄", () =>
     it("규칙은 자리마다 묶이고, 묶음은 에이전트 이름과 자리의 이름으로 그 자리에서 처음 허락한 차례로 선다", () =>
     {
         const groups = ruleGroups(
-            [rule("a/team:t", "Bash", "npm test", 1), rule("a/dm:me", "Bash", "node src/index.js", 2), rule("a/team:t", "mcp__todo__add_card", undefined, 3), rule("session/s", "WebFetch", "domain:example.com", 4), rule("b/project:p", "Read", "//tmp/**", 5)],
+            [rule("a/project:c", "Bash", "npm test", 1), rule("a/dm:me", "Bash", "node src/index.js", 2), rule("a/project:c", "mcp__todo__add_card", undefined, 3), rule("session/s", "WebFetch", "domain:example.com", 4), rule("b/project:p", "Read", "//tmp/**", 5)],
             {
-                "a/team:t": { kind: "team", agent: "작가", name: "콘텐츠" },
+                "a/project:c": { kind: "project", agent: "작가", name: "콘텐츠" },
                 "a/dm:me": { kind: "dm", agent: "작가" },
                 "session/s": { kind: "session", name: "README 고치기" },
                 "b/project:p": { kind: "project", agent: "조사", name: "가을 캠페인" },
@@ -45,12 +45,12 @@ describe("항상 허용한 것의 묶음과 줄", () =>
         );
 
         expect(groups.map((group) => [group.title, group.place, group.rows.map((row) => row.label)])).toEqual([
-            ["작가", "콘텐츠 팀", ["npm test", "mcp__todo__add_card"]],
+            ["작가", "콘텐츠 프로젝트", ["npm test", "mcp__todo__add_card"]],
             ["작가", "다이렉트 메시지", ["node src/index.js"]],
             ["README 고치기", "대화", ["WebFetch domain:example.com"]],
             ["조사", "가을 캠페인 프로젝트", ["Read //tmp/**"]],
         ]);
-        expect(groups[0]?.rows[1]?.rule).toEqual(rule("a/team:t", "mcp__todo__add_card", undefined, 3));
+        expect(groups[0]?.rows[1]?.rule).toEqual(rule("a/project:c", "mcp__todo__add_card", undefined, 3));
     });
 
     it("지금 볼 수 없는 자리의 규칙은 이름 없이 한 묶음으로 맨 끝에 서고, 철회할 규칙은 그대로 든다", () =>

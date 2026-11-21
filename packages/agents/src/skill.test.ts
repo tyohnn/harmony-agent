@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canManageSkill, compareSkillFiles, currentVersionOf, decideRefusal, decideVerdict, filesOfVersion, SKILL_FOLDER_LIMIT, skillFolderIssue, skillIssue, skillIssueText, statusOfNew, validSkillName, validSkillPath } from "./skill";
-import type { Actor, Roster } from "./team";
+import type { Actor, Roster } from "./roster";
 
 /**
  * 독립 스킬(2026-11-06, 사람의 결정). 버전이 쌓이는 조직의 객체이고, 에이전트는 새 버전을 제안만 하고 사람이 승인한다.
@@ -12,7 +12,6 @@ const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 const roster: Roster = {
     members: [{ userId: "주인", role: "owner" }, { userId: "민지", role: "member" }, { userId: "서준", role: "member" }],
     instanceIds: ["카피"],
-    teams: [],
     projects: [],
 };
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { agentReadsChannel, agentReadsSpace, audienceSeesChannel } from "./audience";
-import type { Actor, Roster, Team } from "./team";
+import type { Actor, ChannelVisibility, Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
@@ -17,32 +17,30 @@ const ID = { owner: "u-owner", minji: "u-minji", seojun: "u-seojun" } as const;
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visibility"]): Team => ({
+/** 팀을 걷어(2026-11-20) 구성원이 있는 채널은 프로젝트다. 더한 이가 구성원이고, 사람이 있으면 첫 사람이 만든 사람이다 */
+const team = (id: string, members: ReadonlyArray<Actor>, visibility?: ChannelVisibility): Roster["projects"][number] => ({
     id,
-    tenantId: "t",
-    name: id,
-    slug: id,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
+    createdBy: members.flatMap((member) => (member.type === "user" ? [member.userId] : []))[0] ?? "nobody",
+    coordinator: { type: "instance", instanceId: "harmony" },
+    invitees: members.map((member) => ({ ...member, invitedAt: at })),
     ...(visibility === undefined ? {} : { visibility }),
 });
 
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
     instanceIds: ["카피", "그림"],
-    teams: [
+    projects: [
         team("marketing", [user(ID.minji), user(ID.seojun), agent("카피")]),
         team("secret", [user(ID.minji), agent("카피")], "private"),
         team("design", [agent("그림")]),
         team("vault", [agent("카피")], "private"),
     ],
-    projects: [],
 };
 
-const marketing = { kind: "team", teamId: "marketing" } as const;
-const secret = { kind: "team", teamId: "secret" } as const;
-const design = { kind: "team", teamId: "design" } as const;
-const vault = { kind: "team", teamId: "vault" } as const;
+const marketing = { kind: "project", projectId: "marketing" } as const;
+const secret = { kind: "project", projectId: "secret" } as const;
+const design = { kind: "project", projectId: "design" } as const;
+const vault = { kind: "project", projectId: "vault" } as const;
 
 const inSecret: Audience = { kind: "channel", channel: secret };
 const inMarketing: Audience = { kind: "channel", channel: marketing };
@@ -91,8 +89,8 @@ describe("청중이 함께 볼 수 있는 드라이브 공간(12b)", () =>
     it("공용 공간은 어느 청중에게나 열리고, 팀 · 프로젝트 공간은 그 채널을 따른다", () =>
     {
         expect(agentReadsSpace(roster, "카피", nobody, { kind: "org" })).toBe(true);
-        expect(agentReadsSpace(roster, "카피", inMarketing, { kind: "team", teamId: "secret" })).toBe(false);
-        expect(agentReadsSpace(roster, "카피", inSecret, { kind: "team", teamId: "secret" })).toBe(true);
-        expect(agentReadsSpace(roster, "카피", dmSeojun, { kind: "team", teamId: "marketing" })).toBe(true);
+        expect(agentReadsSpace(roster, "카피", inMarketing, { kind: "project", projectId: "secret" })).toBe(false);
+        expect(agentReadsSpace(roster, "카피", inSecret, { kind: "project", projectId: "secret" })).toBe(true);
+        expect(agentReadsSpace(roster, "카피", dmSeojun, { kind: "project", projectId: "marketing" })).toBe(true);
     });
 });

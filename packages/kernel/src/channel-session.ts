@@ -15,8 +15,8 @@ import { WAKE_TEXT } from "./wake-text";
  *
  * - 코디네이터에게 가는 말은 모두 이 세션에 온다(`sendToChannel`): 사람이 채널에서 코디네이터에게 남긴 말과 `coordinator.send` 로 온 말이다.
  *   한 번에 한 턴만 실행되고, 실행되는 동안 온 말은 대기열에 선다.
- * - 스레드의 턴이 끝나면 알림이 곧바로 이 세션에 닿는다(`noteToChannel`). Claude Code 의 agent teams 처럼 팀원이 끝나면 팀 코디네이터에게 알림이 가는
- *   모양이다. 쉬고 있으면 그 알림으로 곧바로 한 턴을 열고(`WAKE_TEXT`), 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로 넘긴다
+ * - 스레드의 턴이 끝나면 알림이 곧바로 이 세션에 닿는다(`noteToChannel`). 스레드의 에이전트가 끝나면 코디네이터에게 알림이 간다(Claude Code 의
+ *   agent teams 에서 teammate 가 끝나면 lead 에게 알림이 가는 모양). 쉬고 있으면 그 알림으로 곧바로 한 턴을 열고(`WAKE_TEXT`), 실행되고 있으면 그 턴이 끝난 뒤 쌓인 알림을 한 차례로 넘긴다
  *   (`wakeOnNotes`, `turns.ts` 가 턴 끝에 호출한다). 시간으로 모으지 않는다.
  * - 세션 기록의 머리(`header.channel`)에 채널을 적는다. 표를 고치지 않고 DB 셋이 머리를 그대로 돌려주므로 마이그레이션이 없다. 「최근 세션」과
  *   DM 은 이 표시로 채널 세션을 뺀다.
@@ -91,7 +91,7 @@ export type ChannelDelivery =
     /** 코디네이터가 없거나 그 고용한 에이전트가 사라졌다 */
     | { readonly kind: "missing" };
 
-/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 고용한 에이전트로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
+/** 채널 세션에 말을 보낸다. 있으면 잇고(실행되는 중이면 대기열), 없으면 코디네이터의 고용한 에이전트로 「프로젝트 이름 · 코디네이터」를 연다 */
 export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage, config: KernelConfig): Promise<ChannelDelivery> =>
 {
     const coordinator = info.coordinator;

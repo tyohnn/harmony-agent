@@ -5,7 +5,6 @@ import { MEMORY_INDEX } from "@os-playground/agents";
 import { GET as fileGet } from "@/app/api/drive/file/route";
 import { GET as projectGet } from "@/app/api/projects/[id]/route";
 import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
-import { GET as teamGet } from "@/app/api/teams/[id]/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
 import { ChannelFeed, ChannelPlan } from "@/lib/channelApi";
 import { channelSpace } from "@/lib/channel";
@@ -15,13 +14,13 @@ import { paths } from "@/lib/paths";
 import { listedOpened, type OpenedFile } from "@/lib/driveOpen";
 import { memoryShown } from "@/lib/memoryShown";
 import { readSent, type Sent } from "@/lib/request";
-import { Staffing, TeamDetail } from "@/lib/teamsApi";
+import { Staffing } from "@/lib/projectApi";
 
 import { loadOpenFile, type OpenFileView } from "./loadFile";
 import { callRoute, readRoute } from "./route";
 
 /**
- * 채널 화면(팀 · 프로젝트)이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 프로젝트 화면이 처음 그리는 채널의 값(팀 채널은 2026-11-20 에 걷었다). 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 본문과 파일은 「바뀌었다」 신호(`…/changes`)와 같은 길(`channelSnapshot`)로 읽고 그 지문을 함께 넘긴다. 화면은 이 지문으로 신호를 열어,
  *    그린 뒤에 바뀐 것만 알림으로 받는다.
@@ -80,8 +79,6 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
         digest: snapshot.digest,
     };
 };
-
-export const loadTeam = (id: string): Promise<Sent<TeamDetail>> => readRoute(TeamDetail, teamGet, paths.teamApi(id), { params: { id } });
 
 /** 프로젝트 채널의 머리(고정 · 연 때). 프로젝트 창구의 답에서 이 둘만 읽는다 */
 const ProjectHeader = Schema.Struct({ project: Schema.Struct({ pinned: Schema.optionalKey(Schema.Boolean), createdAt: Schema.String }) });

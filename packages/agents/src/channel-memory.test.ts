@@ -24,9 +24,10 @@ describe("어림 토큰", () =>
 
 describe("채널의 글과 경로", () =>
 {
-    it("채널은 드라이브의 공간 번호와 같은 꼴(team:<번호> · project:<번호>)로 주고받고, 꼴이 틀리면 채널이 아니다", () =>
+    it("채널은 드라이브의 공간 번호와 같은 꼴(project:<번호>)로 주고받고, 꼴이 틀리거나 걷은 팀 채널(team:<번호>)이면 채널이 아니다", () =>
     {
-        expect(channelKey({ kind: "team", teamId: "t1" })).toBe("team:t1");
+        expect(channelKey({ kind: "project", projectId: "p1" })).toBe("project:p1");
+        expect(channelOfKey("team:t1")).toBeUndefined();
         expect(channelOfKey("project:p1")).toEqual({ kind: "project", projectId: "p1" });
         expect(channelOfKey("org")).toBeUndefined();
         expect(channelOfKey("team:")).toBeUndefined();

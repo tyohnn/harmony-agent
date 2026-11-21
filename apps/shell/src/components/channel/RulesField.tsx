@@ -9,7 +9,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { saveProjectRulesAction } from "@/app/(app)/_lib/projectActions";
 import { ErrorText } from "@/components/screen/ErrorText";
-import type { ProjectRules } from "@/lib/teamsApi";
+import type { ProjectRules } from "@/lib/projectApi";
 
 /**
  * 프로젝트의 규칙(2026-11-18). 「이렇게 하라 / 하지 마라」는 약속을 한 줄에 하나씩 적고, 에이전트의 규칙과 함께 시스템 프롬프트의 「## 규칙」에 실린다.

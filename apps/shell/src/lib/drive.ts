@@ -3,7 +3,7 @@ import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents"
 /**
  * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 버전을 쓴 이와 버전의 동작을 사람이 읽는 말로 옮긴다.
  *
- * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>` · `agent:<고용한 에이전트 번호>` · `dm:<고용한 에이전트 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
+ * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `project:<번호>` · `agent:<고용한 에이전트 번호>` · `dm:<고용한 에이전트 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
  *    자리가 비기 때문이다.
  * ⚠ 쓴 이의 이름은 서버가 DB 에서 찾아 넘긴다. 이름을 찾지 못한 고용한 에이전트는 삭제한 고용한 에이전트로 친다. 버전은 덧붙이기만 해서 쓴 고용한 에이전트가
  *    사라진 뒤에도 남는다.
@@ -14,8 +14,6 @@ export const spaceParam = (scope: SpaceScope): string =>
     {
         case "org":
             return "org";
-        case "team":
-            return `team:${scope.teamId}`;
         case "project":
             return `project:${scope.projectId}`;
         case "agent":
@@ -40,13 +38,12 @@ export const parseSpace = (value: string | null): SpaceScope | undefined =>
         return { kind: "dm", instanceId: dm[1] ?? "", userId: dm[2] ?? "" };
     }
 
-    const match = /^(team|project|agent):(.+)$/.exec(value ?? "");
+    // ⚠ 팀 공간(`team:<번호>`)은 2026-11-20 에 걷어 공간으로 읽지 않는다
+    const match = /^(project|agent):(.+)$/.exec(value ?? "");
     const [, kind, ref = ""] = match ?? [];
 
     switch (kind)
     {
-        case "team":
-            return { kind: "team", teamId: ref };
         case "project":
             return { kind: "project", projectId: ref };
         case "agent":

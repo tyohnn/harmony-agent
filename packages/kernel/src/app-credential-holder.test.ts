@@ -16,7 +16,6 @@ import { kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config"
 import { createAgent, hire } from "./instances";
 import type { RunContext } from "./run";
 import { withSessionCredentials } from "./session-spec";
-import { createTeam } from "./teams";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 import { sealLogin } from "./testing/sealed-login";
 
@@ -35,7 +34,6 @@ let root = "";
 let me: KernelConfig;
 let colleague: KernelConfig;
 let server: OAuthApp | undefined;
-let marketing = "";
 
 const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal });
 
@@ -100,7 +98,6 @@ beforeEach(async () =>
     me = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root), store: memoryStore() };
     colleague = kernelFor(me.tenantId, COLLEAGUE, me);
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
-    marketing = (await createTeam("마케팅", me))?.id ?? "";
     server = await startOAuthApp({ openid: true });
     await installApp(manifest(server), me);
     await installApp(manifest(server), colleague);
@@ -139,17 +136,6 @@ describe("턴은 실행 주체의 연결만 싣는다", () =>
         expect(await subjectInTurn(await dmOf(COLLEAGUE_USER.id))).toBeUndefined();
         // ⚠ 남의 DM 을 보는 소유자가 호출해도 그 DM 을 연 사람의 줄이다
         expect(await subjectInTurn(await dmOf(COLLEAGUE_USER.id), me)).toBeUndefined();
-    });
-
-    it("채널의 턴은 그 턴을 시작한 사람의 줄을 싣는다. 사람 없이 실행된 채널의 턴은 어느 줄도 싣지 않는다", async () =>
-    {
-        await connectAs(colleague, "lawyer-lee");
-
-        const channel = await inChannel(`team:${marketing}`);
-
-        expect(await subjectInTurn(channel, colleague)).toBe("lawyer-lee");
-        expect(await subjectInTurn(channel, me)).toBeUndefined();
-        expect(await subjectInTurn(channel, kernelFor(me.tenantId, systemPrincipal("channel"), me))).toBeUndefined();
     });
 
     it("프로젝트와 그 고용한 에이전트의 턴은 프로젝트를 만든 사람의 줄을 싣는다. 구성원이 시작해도, 사람 없이 실행돼도 그렇다", async () =>
@@ -268,15 +254,5 @@ describe("대화 안의 앱 화면이 보일 연결", () =>
         // 실행 주체는 제 연결의 상태를 본다
         expect(await sessionConnection(manifest(server as OAuthApp), theirDm, colleague)).toMatchObject({ state: "connected", mine: true });
         expect(await sessionConnection(manifest(server as OAuthApp), theirProject, colleague)).toMatchObject({ state: "connected", mine: true });
-    });
-
-    it("채널의 화면은 호출한 사람의 연결을 보인다. 조직 전체 · 채널의 연결은 없다", async () =>
-    {
-        await connectAs(colleague, "lawyer-lee");
-
-        const channel = await inChannel(`team:${marketing}`);
-
-        expect(await sessionConnection(manifest(server as OAuthApp), channel, colleague)).toMatchObject({ state: "connected", manageAt: "me", mine: true });
-        expect(await sessionConnection(manifest(server as OAuthApp), channel, me)).toMatchObject({ state: "not-connected", manageAt: "me", mine: true });
     });
 });

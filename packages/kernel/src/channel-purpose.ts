@@ -6,7 +6,7 @@ import type { KernelConfig } from "./config";
 import { channelRefusal } from "./project-control";
 
 /**
- * 채널의 목적(2026-11-06). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적은 짧은 글이다. 걷은 캔버스의 자리를 맡고, 브리핑의 「채널」이 싣는다.
+ * 채널의 목적(2026-11-06). 프로젝트 채널은 프로젝트에 적은 짧은 글이다(팀 채널은 2026-11-20 에 걷었다). 걷은 캔버스의 자리를 맡고, 브리핑의 「채널」이 싣는다.
  * 글의 규칙과 고치는 사람의 판정은 도메인의 `channel-purpose.ts` 다.
  *
  * ⚠ **목적을 적은 적이 없는 지난 채널은 처음 읽을 때 한 번 옮긴다**(`purposeOf`). 그 채널 공간에 `캔버스.md` 가 있으면 첫 단락을, 없으면 빈 글을
@@ -23,12 +23,10 @@ export type PurposeChange =
 
 /** DB 의 그 채널 줄. 없으면 `undefined` 다 */
 const rowOf = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly purpose?: string } | undefined> =>
-    scope.kind === "team" ? config.store.getTeam(config.tenantId, scope.teamId) : config.store.getProject(config.tenantId, scope.projectId);
+    config.store.getProject(config.tenantId, scope.projectId);
 
 const write = async (scope: ChannelScope, purpose: string, config: KernelConfig): Promise<boolean> =>
-    (scope.kind === "team"
-        ? await config.store.setTeamPurpose(config.tenantId, scope.teamId, purpose)
-        : await config.store.updateProject(config.tenantId, scope.projectId, { purpose })) !== undefined;
+    (await config.store.updateProject(config.tenantId, scope.projectId, { purpose })) !== undefined;
 
 /** 그 채널의 목적. 적은 적이 없으면 지난 캔버스에서 옮겨 적고 돌려준다. 없는 채널이면 `undefined` 다 */
 export const purposeOf = async (scope: ChannelScope, config: KernelConfig): Promise<string | undefined> =>

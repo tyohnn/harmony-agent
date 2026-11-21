@@ -63,7 +63,7 @@ const intro = (input: ChannelBriefingInput): string =>
     }
 };
 
-const ROLE = "받은 말에 답하면 그 답이 그 말이 온 스레드에 너의 메시지로 선다. 팀원에게 이어 맡길 일은 이미 있는 스레드면 mcp__os__thread_send, 새 일이면 mcp__os__thread_open 으로 전한다. 사람이 알아야 할 것은 답에 적는다.";
+const ROLE = "받은 말에 답하면 그 답이 그 말이 온 스레드에 너의 메시지로 선다. 프로젝트의 에이전트에게 이어 맡길 일은 이미 있는 스레드면 mcp__os__thread_send, 새 일이면 mcp__os__thread_open 으로 전한다. 사람이 알아야 할 것은 답에 적는다.";
 
 const answerLine = (thread: ChannelBriefingInput["replyThread"]): string =>
     thread === undefined ? "- 답: 이 턴의 답은 어느 스레드에도 서지 않는다." : `- 답: 이 턴의 마지막 답이 스레드 「${thread.title}」(thread=${thread.messageId})에 너의 메시지로 선다.`;

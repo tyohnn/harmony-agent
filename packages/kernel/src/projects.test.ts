@@ -11,7 +11,6 @@ import { localConfig, personOf, type KernelConfig } from "./config";
 import { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
 import { ensureHarmony, harmonyOf } from "./harmony";
 import { forgetSessions } from "./registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 let root = "";
@@ -85,47 +84,19 @@ describe("프로젝트", () =>
     });
 });
 
-describe("팀과 함께 여는 프로젝트", () =>
+describe("프로젝트 열기", () =>
 {
     const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-    /** 팀장 에이전트와 팀원 에이전트 하나씩을 둔 팀 */
-    const staffedTeam = async (name: string): Promise<{ teamId: string; leadId: string; memberId: string }> =>
-    {
-        const teamId = (await createTeam(name, config))?.id ?? "";
-        const leadId = await hireInLedger(config, `${name} 팀장`);
-        const memberId = await hireInLedger(config, `${name} 팀원`);
-
-        await addTeamMember(teamId, agent(leadId), config);
-        await addTeamMember(teamId, agent(memberId), config);
-        await setTeamLead(teamId, leadId, config);
-
-        return { teamId, leadId, memberId };
-    };
-
     const harmonyId = async (): Promise<string> => (await harmonyOf(config))?.id ?? "";
 
-    it("연 팀이 있어도 팀장이 아니라 하모니가 코디네이터를 맡고, 프로젝트 공간이 어느 팀 아래도 아닌 조직 드라이브 바로 아래에 선다(2026-11-17)", async () =>
+    it("하모니가 코디네이터를 맡고, 프로젝트 공간이 조직 드라이브 바로 아래에 서며 연 사람은 구성원으로 선다(2026-11-17). 팀 칸은 없다(2026-11-20)", async () =>
     {
-        const marketing = await staffedTeam("마케팅");
-        const design = await staffedTeam("디자인");
-        const opened = await openProject({ name: "가을 캠페인", teamIds: [design.teamId], originTeamId: marketing.teamId }, config);
+        const opened = await openProject({ name: "가을 캠페인" }, config);
         const projectId = opened.kind === "opened" ? opened.project.id : "";
 
-        expect(opened).toMatchObject({ kind: "opened", project: { teamIds: [marketing.teamId, design.teamId], originTeamId: marketing.teamId, coordinator: agent(await harmonyId()) } });
-        expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
-    });
-
-    it("팀 없이 열어도, 팀장이 없는 팀으로 열어도 하모니가 맡는다. 프로젝트 공간이 서고 연 사람은 구성원으로 선다", async () =>
-    {
-        const leaderless = (await createTeam("팀장 없는 팀", config))?.id ?? "";
-        const teamless = await openProject({ name: "팀 없는 프로젝트", teamIds: [] }, config);
-        const withLeaderless = await openProject({ name: "팀장 없는 팀의 프로젝트", teamIds: [], originTeamId: leaderless }, config);
-        const projectId = teamless.kind === "opened" ? teamless.project.id : "";
-
-        expect(teamless).toMatchObject({ kind: "opened", project: { teamIds: [], coordinator: agent(await harmonyId()) } });
-        expect(teamless.kind === "opened" && "originTeamId" in teamless.project).toBe(false);
-        expect(withLeaderless).toMatchObject({ kind: "opened", project: { coordinator: agent(await harmonyId()) } });
+        expect(opened).toMatchObject({ kind: "opened", project: { coordinator: agent(await harmonyId()) } });
+        expect(opened.kind === "opened" && ("teamIds" in opened.project || "originTeamId" in opened.project)).toBe(false);
         expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
         expect(await getProject(projectId, config)).toMatchObject({ invitees: [{ type: "user", userId: personOf(config)?.userId }] });
     });
@@ -136,11 +107,11 @@ describe("팀과 함께 여는 프로젝트", () =>
         const system: KernelConfig = { ...config, principal: systemPrincipal("schedule") };
 
         // 사람 없이 여는 길(일정 · 웹훅처럼 시스템이 부르는 길)은 열지 않는다
-        expect(await openProject({ name: "만든 이 없는 프로젝트", teamIds: [] }, system)).toEqual({ kind: "no_maker" });
+        expect(await openProject({ name: "만든 이 없는 프로젝트" }, system)).toEqual({ kind: "no_maker" });
         expect((await listProjects(config)).length).toBe(before);
 
         // 사람이 열면 그 사람이 만든 사람으로 적힌다
-        const opened = await openProject({ name: "만든 이가 있는 프로젝트", teamIds: [] }, config);
+        const opened = await openProject({ name: "만든 이가 있는 프로젝트" }, config);
 
         expect(opened.kind === "opened" ? opened.project.createdBy : undefined).toBe(personOf(config)?.userId);
     });
@@ -151,31 +122,27 @@ describe("팀과 함께 여는 프로젝트", () =>
         const other = await hireInLedger(config, "다른 에이전트");
         const human: Actor = { type: "user", userId: personOf(config)?.userId ?? "" };
 
-        expect(await openProject({ name: "에이전트가 맡음", teamIds: [], coordinator: agent(other) }, config)).toEqual({ kind: "coordinator_fixed" });
-        expect(await openProject({ name: "사람이 맡음", teamIds: [], coordinator: human }, config)).toEqual({ kind: "coordinator_fixed" });
+        expect(await openProject({ name: "에이전트가 맡음", coordinator: agent(other) }, config)).toEqual({ kind: "coordinator_fixed" });
+        expect(await openProject({ name: "사람이 맡음", coordinator: human }, config)).toEqual({ kind: "coordinator_fixed" });
         expect((await listProjects(config)).length).toBe(before);
-    });
-
-    it("조직에 없는 팀으로는 프로젝트를 열지 못한다", async () =>
-    {
-        expect(await openProject({ name: "유령", teamIds: [], originTeamId: "00000000-0000-4000-8000-00000000dead" }, config)).toEqual({ kind: "unknown_team", teamId: "00000000-0000-4000-8000-00000000dead" });
     });
 
     it("프로젝트의 코디네이터는 바꾸지 못한다. 구성원이든 아니든 fixed 이고, 없는 프로젝트는 없는 것(undefined)이다", async () =>
     {
-        const marketing = await staffedTeam("홍보");
-        const opened = await openProject({ name: "바꾸지 않는 프로젝트", teamIds: [], originTeamId: marketing.teamId }, config);
-        const projectId = opened.kind === "opened" ? opened.project.id : "";
+        const projectId = (await projectInLedger("바꾸지 않는 프로젝트", config)).id;
+        const memberId = await hireInLedger(config, "홍보 담당");
 
-        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), config)).toBe("fixed");
-        expect(await setProjectCoordinator("00000000-0000-4000-8000-00000000dead", agent(marketing.memberId), config)).toBeUndefined();
+        await inviteToProject(projectId, agent(memberId), config);
+
+        expect(await setProjectCoordinator(projectId, agent(memberId), config)).toBe("fixed");
+        expect(await setProjectCoordinator("00000000-0000-4000-8000-00000000dead", agent(memberId), config)).toBeUndefined();
         expect(await getProject(projectId, config)).toMatchObject({ coordinator: agent(await harmonyId()) });
     });
 
     it("하모니가 아닌 고용한 에이전트가 맡던 옛 프로젝트는 하모니를 맞출 때(서버가 뜰 때) 하모니로 옮긴다", async () =>
     {
         const lead = await hireInLedger(config, "옛 코디네이터");
-        const old = await config.store.createProject(config.tenantId, { id: crypto.randomUUID(), name: "옛 프로젝트", createdAt: new Date().toISOString(), createdBy: personOf(config)?.userId ?? "", pinned: false, teamIds: [], coordinator: { type: "instance", instanceId: lead } });
+        const old = await config.store.createProject(config.tenantId, { id: crypto.randomUUID(), name: "옛 프로젝트", createdAt: new Date().toISOString(), createdBy: personOf(config)?.userId ?? "", pinned: false, coordinator: { type: "instance", instanceId: lead } });
 
         await ensureHarmony(config, new Date());
 
@@ -219,7 +186,7 @@ describe("프로젝트를 만든 사람(2026-11-17 · 2026-11-18)", () =>
 
 describe("코디네이터의 대화", () =>
 {
-    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", createdBy: "u", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: ["팀"], originTeamId: "팀", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] };
+    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", createdBy: "u", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], coordinator: { type: "instance", instanceId: "하모니" }, invitees: [] };
 
     it("사람의 메시지와 스레드의 소식을 시각 차례로 늘어놓고, 실행되는 중인 스레드는 소식이 없다", () =>
     {

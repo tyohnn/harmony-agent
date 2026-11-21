@@ -60,13 +60,11 @@ describe("환경의 주인", () =>
         expect(carriesEnvironmentSecrets({ runner: { kind: "nobody" }, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 
-    it("여러 사람이 말할 수 있는 자리(팀 채널 세션, 맡은 프로젝트가 없는 고용한 에이전트의 자리 없는 세션)에는 실행 주체가 주인이어도 비밀을 싣지 않는다", () =>
+    it("여러 사람이 말할 수 있는 자리(맡은 프로젝트가 없는 고용한 에이전트의 자리 없는 세션)에는 실행 주체가 주인이어도 비밀을 싣지 않는다", () =>
     {
         const environment = { createdBy: "u1" };
         const runner = { kind: "person", userId: "u1" } as const;
 
-        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: true, projectRun: false }, environment)).toBe(false);
-        expect(carriesEnvironmentSecrets({ runner, seat: { channel: { kind: "team", teamId: "t1" } }, written: false, projectRun: false }, environment)).toBe(false);
         expect(carriesEnvironmentSecrets({ runner, seat: {}, written: true, projectRun: false }, environment)).toBe(false);
     });
 

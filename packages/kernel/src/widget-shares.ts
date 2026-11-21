@@ -85,6 +85,9 @@ export const sourceOf = async (sessionId: string, config: KernelConfig): Promise
             return "person";
         case "channel":
             return channelVisibility(await rosterOf(config), audience.channel) === "public" ? "public-channel" : "private-channel";
+        case "nobody":
+            // ⚠ 걷은 자리의 세션(2026-11-20)은 넓이가 없는 것과 같다
+            return undefined;
     }
 };
 
