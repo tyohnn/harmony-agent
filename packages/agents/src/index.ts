@@ -185,6 +185,9 @@ export {
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    taskEventKind,
+    taskTopic,
+    taskTopics,
     TENANT_EVENT_KINDS,
     THREAD_NOTES_CONSUMER,
     threadTopic,
@@ -193,3 +196,27 @@ export {
     watchedWrite,
 } from "./tenant-log";
 export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export {
+    activeCount,
+    actorOfTask,
+    applyTask,
+    BLOCK_KINDS,
+    BlockKind,
+    childrenSettled,
+    isFinished,
+    readiness,
+    soundTask,
+    Task,
+    TASK_LIMITS,
+    TASK_STATUSES,
+    TASK_TEXT_LIMITS,
+    TaskBlock,
+    TaskStatus,
+    threadFits,
+} from "./task";
+export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
+export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
+export { transition } from "./task-transition";
+export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
+export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
+export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";

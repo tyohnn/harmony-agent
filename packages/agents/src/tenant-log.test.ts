@@ -61,6 +61,39 @@ describe("조직의 이벤트 로그", () =>
         expect(eventOfWrite("markNotificationRead", ["tenant", "n1", NOW, "u2"], undefined)).toEqual({ kind: "notification.read", topics: ["person:u2"] });
     });
 
+    it("작업 쓰기는 어떤 전이였는지에 따라 종류가 갈리고, 그 프로젝트 채널 · 그 작업 · 부모 작업의 토픽을 단다", () =>
+    {
+        const task = { id: "k2", tenantId: "tenant", projectId: "p1", parentId: "k1", depth: 2, title: "비밀 카피", brief: "", status: "in_progress", assignee: { type: "instance", instanceId: "d1" }, needs: [], ordinal: 1, revision: 2, createdBy: { type: "user", userId: "u1" }, createdAt: NOW, updatedAt: NOW } as const;
+        const topics = ["channel:project:p1", "task:k2", "task:k1"];
+        const updated = (from: string, status: string): unknown => ({ kind: "updated", from, task: { ...task, status } });
+        const update = (result: unknown): unknown => eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], result)?.kind;
+
+        expect(eventOfWrite("createTask", ["tenant", { id: "k2", projectId: "p1", title: "비밀 카피", createdBy: task.createdBy, now: NOW }], { ...task, status: "todo" })).toEqual({ kind: "task.created", topics });
+        expect(eventOfWrite("createTask", ["tenant", { id: "k3", projectId: "p1", title: "뿌리", createdBy: task.createdBy, now: NOW }], { ...task, id: "k3", parentId: undefined, status: "todo" })?.topics).toEqual(["channel:project:p1", "task:k3"]);
+        expect(eventOfWrite("claimNextTask", ["tenant", "p1", task.assignee, NOW], task)).toEqual({ kind: "task.started", topics });
+        expect(update(updated("todo", "in_progress"))).toBe("task.started");
+        expect(update(updated("in_progress", "blocked"))).toBe("task.blocked");
+        expect(update(updated("blocked", "in_progress"))).toBe("task.unblocked");
+        expect(update(updated("in_progress", "done"))).toBe("task.done");
+        expect(update(updated("in_progress", "failed"))).toBe("task.failed");
+        expect(update(updated("blocked", "canceled"))).toBe("task.canceled");
+        expect(update(updated("in_progress", "todo"))).toBe("task.released");
+        expect(update(updated("blocked", "todo"))).toBe("task.released");
+        expect(update(updated("done", "todo"))).toBe("task.ready");
+        expect(eventOfWrite("setTaskNeeds", ["tenant", "k2", [], NOW], { kind: "set", ready: true, task: { ...task, status: "todo" } })).toEqual({ kind: "task.ready", topics });
+        expect(JSON.stringify(eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], updated("todo", "in_progress")))).not.toMatch(/비밀/);
+    });
+
+    it("충돌하거나 없는 작업에 쓴 것과 상태가 바뀌지 않은 고침은 로그에 남지 않는다", () =>
+    {
+        expect(eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], { kind: "conflict", task: {} })).toBeUndefined();
+        expect(eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], { kind: "missing" })).toBeUndefined();
+        expect(eventOfWrite("updateTask", ["tenant", "k2", 1, { title: "새 제목", now: NOW }], { kind: "updated", from: "todo", task: { id: "k2", projectId: "p1", status: "todo" } })).toBeUndefined();
+        expect(eventOfWrite("createTask", ["tenant", { id: "k2", projectId: "p1", title: "남의 것", createdBy: { type: "user", userId: "u1" }, now: NOW }], undefined)).toBeUndefined();
+        expect(eventOfWrite("claimNextTask", ["tenant", "p1", { type: "user", userId: "u1" }, NOW], undefined)).toBeUndefined();
+        expect(eventOfWrite("setTaskNeeds", ["tenant", "k2", [], NOW], { kind: "set", ready: false, task: { id: "k2", projectId: "p1", status: "todo" } })).toBeUndefined();
+    });
+
     it("흐름의 토픽과 겹치지 않는 이벤트는 그 흐름을 깨우지 않는다 — 다른 채널의 글로 지문을 다시 짓지 않는다", () =>
     {
         const posted: TenantEvent = { seq: 1, at: NOW, kind: "message.posted", topics: ["channel:team:other"] };

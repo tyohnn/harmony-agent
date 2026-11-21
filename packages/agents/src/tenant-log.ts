@@ -2,13 +2,14 @@ import type { ChannelScope } from "./channel";
 import { channelOfKey } from "./channel-memory";
 import type { SpaceScope } from "./drive";
 import type { Store } from "./store";
+import type { Task, TaskStatus } from "./task";
 
 /**
  * 조직마다 하나인 순서 있는 이벤트 로그(2026-11-19, `docs/decisions/2026-11-19-조직마다-하나의-순서-있는-로그를-두고-신호와-스레드-끝-알림은-커서로-따라간다.md`).
  * 화면이 지켜보는 쓰기와 세션의 이벤트가 끝나면 커널이 한 줄씩 덧붙이고, 신호 흐름과 스레드 끝 알림이 저장한 번호(커서) 뒤를 읽어 따라간다.
  *
  * ⚠ **이벤트에는 번호 · 때 · 종류 · 토픽만 싣는다.** 글 · 제목 · 사람 이름은 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 DB 를 다시 읽는다.
- * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `shell`.
+ * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `task:<작업>` · `shell`.
  *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). `thread:` 는 스레드 끝 알림의 소비자가 끝난 스레드를 찾는 주소다.
  * ⚠ 이 파일은 순수 함수와 표만 둔다. 쓰기의 인자만으로 토픽을 다 짓지 못하는 쓰기(세션 · 스레드 · 공간 · 계획 · 댓글 스레드의 번호만 받는 쓰기)는
  *    가리키는 것(`LogRef`)만 내고, 커널(`packages/kernel/src/changes.ts` 의 `loggingStore`)이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다.
@@ -34,6 +35,15 @@ export const TENANT_EVENT_KINDS = [
     "notification.added",
     "notification.read",
     "widget-comment.changed",
+    "task.created",
+    "task.ready",
+    "task.started",
+    "task.blocked",
+    "task.unblocked",
+    "task.done",
+    "task.failed",
+    "task.canceled",
+    "task.released",
 ] as const;
 
 export type TenantEventKind = typeof TENANT_EVENT_KINDS[number];
@@ -75,8 +85,44 @@ export const personTopic = (userId: string): string => `person:${userId}`;
 
 export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 
+export const taskTopic = (id: string): string => `task:${id}`;
+
+/** 작업 하나에 닿는 토픽: 그 프로젝트 채널 · 그 작업 · 부모 작업. 부모의 담당자가 자식의 바뀜을 따라간다 */
+export const taskTopics = (task: Pick<Task, "id" | "projectId" | "parentId">): ReadonlyArray<string> =>
+    [channelTopic({ kind: "project", projectId: task.projectId }), taskTopic(task.id), ...(task.parentId === undefined ? [] : [taskTopic(task.parentId)])];
+
+/**
+ * 작업 하나가 어느 상태에서 어느 상태로 바뀌었을 때의 종류. 상태가 그대로면(제목 · 브리프 같은 칸만 고친 것) 없다.
+ *
+ * ⚠ **다시 열어 할 일로 돌아오면 `task.ready` 다.** 앞선 작업이 아직 남았을 수 있어, 받는 쪽은 그 작업을 다시 읽어 `readiness` 로 판정한다.
+ *    앞선 작업이 완료되어 기다리던 작업이 준비되는 것은 앞선 작업의 `task.done` 이 알리고, 받는 쪽(작업 감시자)이 기다리던 작업을 다시 읽는다.
+ */
+export const taskEventKind = (from: TaskStatus, to: TaskStatus): TenantEventKind | undefined =>
+{
+    if (from === to)
+    {
+        return undefined;
+    }
+
+    switch (to)
+    {
+        case "in_progress":
+            return from === "blocked" ? "task.unblocked" : "task.started";
+        case "blocked":
+            return "task.blocked";
+        case "done":
+            return "task.done";
+        case "failed":
+            return "task.failed";
+        case "canceled":
+            return "task.canceled";
+        case "todo":
+            return from === "in_progress" || from === "blocked" ? "task.released" : "task.ready";
+    }
+};
+
 /** 토픽에서 그 꼴의 번호를 꺼낸다. 꼴이 다르면 `undefined` 다 */
-export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread"): string | undefined =>
+export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread" | "task"): string | undefined =>
     topic.startsWith(`${prefix}:`) && topic.length > prefix.length + 1 ? topic.slice(prefix.length + 1) : undefined;
 
 /** 공간의 토픽. 프로젝트 공간은 그 채널, 에이전트 공간은 그 고용한 에이전트다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
@@ -128,10 +174,13 @@ export type LogRef =
     | { readonly planItem: string }
     | { readonly widgetThread: string };
 
-/** 지켜보는 쓰기 하나. 종류는 정해져 있고, 토픽은 인자(와 돌려받은 값)에서, 모자란 것은 가리키는 것(`refs`)에서 짓는다 */
+/**
+ * 지켜보는 쓰기 하나. 토픽은 인자(와 돌려받은 값)에서, 모자란 것은 가리키는 것(`refs`)에서 짓는다.
+ * 종류는 대개 정해져 있고, 작업처럼 쓰기 하나가 어떤 전이였는지에 따라 갈리면 돌려받은 값에서 정한다. 그때 종류가 없으면(충돌 · 없는 줄 · 상태가 그대로) 로그에 남기지 않는다.
+ */
 export interface WatchedWrite<K extends WatchedName>
 {
-    readonly kind: TenantEventKind;
+    readonly kind: TenantEventKind | ((args: Parameters<Store[K]>, result: Awaited<ReturnType<Store[K]>> | undefined) => TenantEventKind | undefined);
     readonly topics: (args: Parameters<Store[K]>, result: Awaited<ReturnType<Store[K]>> | undefined) => ReadonlyArray<string>;
     readonly refs?: (args: Parameters<Store[K]>) => ReadonlyArray<LogRef>;
 }
@@ -198,6 +247,18 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     editWidgetComment: { kind: "widget-comment.changed", topics: () => [], refs: ([, edit]) => [{ widgetThread: edit.threadId }] },
     setWidgetThreadResolved: widgetThreadWrite(),
     deleteWidgetThread: widgetThreadWrite(),
+    // ⚠ 같은 멱등 키로 다시 만든 것도 한 번 더 남긴다. 받는 쪽이 다시 읽어 견주므로 넉넉히 남겨도 틀리지 않는다
+    createTask: { kind: (_args, task) => (task === undefined ? undefined : "task.created"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
+    updateTask: {
+        kind: (_args, update) => (update?.kind === "updated" ? taskEventKind(update.from, update.task.status) : undefined),
+        topics: (_args, update) => (update?.kind === "updated" ? taskTopics(update.task) : []),
+    },
+    claimNextTask: { kind: (_args, task) => (task === undefined ? undefined : "task.started"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
+    // ⚠ 앞선 작업을 바꿔 준비된 할 일이 된 것만 남긴다. 기다림이 된 것은 담당할 일이 생긴 것이 아니다
+    setTaskNeeds: {
+        kind: (_args, update) => (update?.kind === "set" && update.ready ? "task.ready" : undefined),
+        topics: (_args, update) => (update?.kind === "set" ? taskTopics(update.task) : []),
+    },
 };
 
 export type WatchedName =
@@ -205,7 +266,8 @@ export type WatchedName =
     | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile" | "addPlanItem" | "updatePlanItem" | "removePlanItem"
     | "createProject" | "ensureDefaultProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
     | "hire" | "updateAgentInstance" | "addNotification" | "markNotificationRead"
-    | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread";
+    | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread"
+    | "createTask" | "updateTask" | "claimNextTask" | "setTaskNeeds";
 
 const isWatched = (name: string | symbol): name is WatchedName => typeof name === "string" && Object.hasOwn(LOGGED_WRITES, name);
 
@@ -237,8 +299,9 @@ export const eventOfWrite = (name: string | symbol, args: ReadonlyArray<unknown>
     }
 
     const entry: WatchedWrite<WatchedName> = LOGGED_WRITES[watched];
+    const kind = typeof entry.kind === "function" ? entry.kind(args as never, result as never) : entry.kind;
 
-    return { kind: entry.kind, topics: unique([...entry.topics(args as never, result as never), ...resolved]) };
+    return kind === undefined ? undefined : { kind, topics: unique([...entry.topics(args as never, result as never), ...resolved]) };
 };
 
 /** 그 이벤트가 그 흐름의 토픽과 겹치는가. 겹치지 않는 이벤트는 그 흐름을 깨우지 않는다 */
