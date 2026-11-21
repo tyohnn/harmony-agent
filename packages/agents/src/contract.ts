@@ -38,6 +38,7 @@ import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
 import { projectTriggerContract } from "./contract-project-triggers";
 import { projectContract } from "./contract-projects";
+import { taskContract } from "./contract-task";
 import { tenantLogContract } from "./contract-tenant-log";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
@@ -332,5 +333,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         identityContract(ready, A, B);
         membershipContract(ready, A, B);
         agendaContract(ready, A, B);
+        taskContract(ready, A, B);
     });
 };

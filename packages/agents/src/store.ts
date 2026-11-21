@@ -27,6 +27,7 @@ import type { ProjectTriggerStore } from "./store-project-triggers";
 import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
+import type { TaskStore } from "./store-tasks";
 import type { TenantLogStore } from "./store-tenant-log";
 import type { TranscriptStore } from "./store-transcripts";
 
@@ -76,7 +77,8 @@ export interface Store extends
     TranscriptStore,
     SystemTurnStore,
     ProxyTurnStore,
-    TenantLogStore
+    TenantLogStore,
+    TaskStore
 {
     readonly kind: "memory" | "file" | "postgres";
 }
