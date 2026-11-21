@@ -6,19 +6,18 @@ import { blankConfig, type ChannelScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
 import { createAgent, hire } from "../instances";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { sessionInLedger } from "../testing/fixtures";
+import { ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { planUpdate, planView } from "./plan";
 import { threadDone } from "./thread";
 
 /**
- * 채널의 계획 도구(`plan.view` · `plan.update`, 2026-11-06). 마케팅팀: 팀장(코디네이터) · 카피.
+ * 채널의 계획 도구(`plan.view` · `plan.update`, 2026-11-06). 마케팅 프로젝트: 팀장(코디네이터) · 카피.
  */
 let temp: TempRoot;
 let config: KernelConfig;
 const cast = { lead: "", copy: "" };
-let channel: ChannelScope = { kind: "team", teamId: "" };
+let channel: ChannelScope = { kind: "project", projectId: "" };
 let key = "";
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
@@ -30,16 +29,10 @@ beforeAll(async () =>
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
 
-    const team = await createTeam("마케팅", config);
+    const projectId = await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy] });
 
-    for (const member of [cast.lead, cast.copy])
-    {
-        await addTeamMember(team?.id ?? "", { type: "instance", instanceId: member }, config);
-    }
-
-    await setTeamLead(team?.id ?? "", cast.lead, config);
-    channel = { kind: "team", teamId: team?.id ?? "" };
-    key = `team:${team?.id ?? ""}`;
+    channel = { kind: "project", projectId };
+    key = `project:${projectId}`;
 });
 
 afterAll(() => temp.cleanup());
@@ -88,7 +81,7 @@ describe("채널의 계획(plan.*)", () =>
             return done.ok ? "" : done.message;
         };
 
-        expect(await message(planUpdate.call({ channel: key, add: [{ title: "몰래 더하기" }] }, copy, config))).toContain("팀 코디네이터만");
+        expect(await message(planUpdate.call({ channel: key, add: [{ title: "몰래 더하기" }] }, copy, config))).toContain("코디네이터만");
         expect(await message(planUpdate.call({ channel: key, add: [{ title: "남에게 맡기기", owner: "없는 이" }] }, lead, config))).toContain("에이전트 구성원");
         expect(await message(planUpdate.call({ channel: key, update: [{ id: randomUUID(), status: "completed" }] }, lead, config))).toContain("없는 작업");
         expect(await message(planUpdate.call({ channel: key, add: [{ title: "없는 스레드", thread: randomUUID() }] }, lead, config))).toContain("스레드를 찾지 못했어요");

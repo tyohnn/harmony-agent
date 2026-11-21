@@ -5,16 +5,15 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { sessionSummary } from "./catalog";
-import { channelStanding, joinChannel } from "./channel-access";
+import { channelStanding } from "./channel-access";
 import { channelInfo } from "./channel-context";
 import { completeThread } from "./channel-wake";
 import { sendToChannel } from "./channel-session";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import { kernelFor, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
-import { getProject, openProject } from "./projects";
+import { getProject, inviteToProject, openProject } from "./projects";
 import { answer, loadSession, subscribe } from "./registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
 import { sendMessage } from "./turns";
 
@@ -88,23 +87,20 @@ const myId = (): string => (me.principal.kind === "person" ? me.principal.userId
 
 /**
  * 뜬 장면과 같은 프로젝트를 새로 세운다. 테이프는 채널에 처음 남긴 말의 턴이라, 시험마다 새 프로젝트 채널에서 실행해야 브리핑이 뜬 때와 같다.
- * 동료는 그 채널에 들어와 구성원이 되어도 보기만 한다.
+ * 팀장 · 리서처는 프로젝트에 더한 에이전트이고 코디네이터는 하모니다. 동료는 공개 프로젝트를 보기만 한다.
  */
 const campaign = async (): Promise<ChannelScope> =>
 {
     const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), me)).id, { name }, me))?.id ?? "";
     const lead = await deploy("팀장");
     const researcher = await deploy("리서처");
-    const teamId = (await createTeam("캠페인 팀", me))?.id ?? "";
-
-    await addTeamMember(teamId, { type: "instance", instanceId: lead }, me);
-    await addTeamMember(teamId, { type: "instance", instanceId: researcher }, me);
-    await setTeamLead(teamId, lead, me);
-
-    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, me);
+    const opened = await openProject({ name: "가을 캠페인" }, me);
     const channel: ChannelScope = { kind: "project", projectId: opened.kind === "opened" ? opened.project.id : "" };
 
-    await joinChannel(channel, colleague);
+    for (const instanceId of [lead, researcher])
+    {
+        await inviteToProject(channel.projectId, { type: "instance", instanceId }, me);
+    }
 
     return channel;
 };

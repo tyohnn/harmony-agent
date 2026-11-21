@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { blankConfig, type ChannelVisibility, type Project } from "@os-playground/agents";
 
-import { ensureTenant, type KernelConfig } from "../config";
+import { ensureTenant, personOf, type KernelConfig } from "../config";
 import { openProject } from "../projects";
 import type { StartedSession } from "../turns";
 
 /**
- * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
+ * 커널 테스트가 함께 쓰는 받침. 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
  *
- * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 팀과 드라이브의 판정에는 홈이 필요 없어서 DB 에만 적는다.
+ * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 프로젝트와 드라이브의 판정에는 홈이 필요 없어서 DB 에만 적는다.
  * ⚠ 정의와 고용한 에이전트의 주인은 설정의 사람이다(2026-11-20). 시스템의 설정으로 부르면 `owner` 를 준다. 둘 다 없으면 주인 없는 줄이 선다(하모니 밖에서는 테스트만).
  */
 export const hireInLedger = async (config: KernelConfig, name: string, owner?: string): Promise<string> =>
@@ -50,22 +50,8 @@ export const sessionInLedger = async (config: KernelConfig, instanceId?: string,
     return id;
 };
 
-/** 팀장 에이전트 하나만 둔 팀을 DB 에 세운다. 사람은 팀원으로 세우지 않는다. 이 팀이 연 프로젝트는 그 팀장이 코디네이터를 맡는다 */
-export const ledTeamInLedger = async (config: KernelConfig, name: string, visibility: ChannelVisibility = "public"): Promise<{ readonly teamId: string; readonly leadId: string }> =>
-{
-    const at = "2026-11-05T00:00:00.000Z";
-    const leadId = await hireInLedger(config, `${name} 팀장`);
-    const team = await config.store.createTeam(config.tenantId, { id: randomUUID(), name, createdAt: at, visibility });
-
-    await config.store.addTeamMember(config.tenantId, team.id, { type: "instance", instanceId: leadId }, at);
-    await config.store.setTeamLead(config.tenantId, team.id, leadId);
-
-    return { teamId: team.id, leadId };
-};
-
 /**
- * 팀장이 있는 팀 하나와 함께 프로젝트를 연다. 코디네이터는 하모니가 맡는다(2026-11-17). 연 사람은 그 팀의 팀원이 아니므로 `openProject` 가 초대해 구성원으로 세운다.
- * 프로젝트는 늘 팀과 코디네이터 에이전트를 두므로(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`) 팀 없이 열던 자리를 이것으로 대신한다.
+ * 프로젝트를 연다. 코디네이터는 하모니가 맡는다(2026-11-17). 연 사람은 `openProject` 가 초대해 구성원으로 세운다. 팀은 2026-11-20 에 걷어 프로젝트는 팀 없이 열린다.
  */
 export const projectInLedger = async (
     name: string,
@@ -73,8 +59,7 @@ export const projectInLedger = async (
     options: { readonly now?: Date; readonly visibility?: ChannelVisibility; readonly purpose?: string } = {},
 ): Promise<Project> =>
 {
-    const { teamId } = await ledTeamInLedger(config, `${name} 팀`);
-    const opened = await openProject({ name, teamIds: [], originTeamId: teamId, ...(options.visibility === undefined ? {} : { visibility: options.visibility }), ...(options.purpose === undefined ? {} : { purpose: options.purpose }) }, config, options.now);
+    const opened = await openProject({ name, ...(options.visibility === undefined ? {} : { visibility: options.visibility }), ...(options.purpose === undefined ? {} : { purpose: options.purpose }) }, config, options.now);
 
     if (opened.kind !== "opened")
     {
@@ -86,12 +71,12 @@ export const projectInLedger = async (
 
 /**
  * 그 사람이 만든 프로젝트를 DB 에 바로 세운다. 프로젝트 공간에 쓰는 사람은 만든 사람 하나라(2026-11-18), 공유받은 프로젝트의 사람이 고치는 장면은 그 사람이
- * 만든 프로젝트여야 한다. 그런데 `openProject` 는 여는 사람이 볼 수 있는 팀만 받아서, 만든 사람이 볼 수 없는 비공개 팀(공유하는 쪽)이 함께하는 프로젝트를
- * 열지 못한다. 그 장면의 받침이다. 참여한 팀의 맨 앞이 연 팀이다.
+ * 만든 프로젝트여야 한다. `openProject` 는 창의 사람이 여는 길이라, 다른 사람이 만든 프로젝트와 하모니가 아닌 코디네이터의 옛 프로젝트를 세우는 받침이다.
+ * 따로 더할 에이전트(`invitees`)도 함께 더한다.
  */
 export const projectMadeBy = async (
     maker: string,
-    spec: { readonly name: string; readonly teamIds: ReadonlyArray<string>; readonly coordinator: string; readonly visibility?: ChannelVisibility },
+    spec: { readonly name: string; readonly coordinator: string; readonly visibility?: ChannelVisibility; readonly invitees?: ReadonlyArray<string> },
     config: KernelConfig,
 ): Promise<string> =>
 {
@@ -104,13 +89,38 @@ export const projectMadeBy = async (
         createdAt: now,
         createdBy: maker,
         pinned: true,
-        teamIds: spec.teamIds,
-        ...(spec.teamIds[0] === undefined ? {} : { originTeamId: spec.teamIds[0] }),
         coordinator: { type: "instance", instanceId: spec.coordinator },
         visibility: spec.visibility ?? "public",
         purpose: "",
     });
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: id }, createdAt: now });
+
+    for (const instanceId of spec.invitees ?? [])
+    {
+        await config.store.inviteToProject(config.tenantId, id, { type: "instance", instanceId }, now);
+    }
+
+    return id;
+};
+
+/**
+ * 호출하는 사람이 만든 프로젝트를, 그 고용한 에이전트를 코디네이터로 세워 DB 에 바로 연다. 코디네이터가 맡은 채널의 도구 · 테이프를 재는 장면의 받침이다.
+ * `openProject` 는 늘 하모니에게 맡기므로(2026-11-17) 하모니가 아닌 코디네이터는 이 길로만 선다. 팀이 맡던 자리(팀장 · 팀원)를 2026-11-20 부터 이것이 대신한다.
+ *
+ * ⚠ 이 뒤에 `openProject` · `ensureHarmony` 를 부르면 이 프로젝트의 코디네이터가 하모니로 옮겨진다(옛 프로젝트를 맞추는 길). 그런 장면은 그 호출을 먼저 한다.
+ */
+export const ledProjectInLedger = async (
+    config: KernelConfig,
+    name: string,
+    staffing: { readonly coordinator: string; readonly invitees?: ReadonlyArray<string>; readonly visibility?: ChannelVisibility },
+): Promise<string> =>
+{
+    await ensureTenant(config);
+
+    const maker = personOf(config)?.userId ?? "";
+    const id = await projectMadeBy(maker, { name, ...staffing }, config);
+
+    await config.store.inviteToProject(config.tenantId, id, { type: "user", userId: maker }, new Date().toISOString());
 
     return id;
 };

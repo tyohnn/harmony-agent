@@ -14,14 +14,14 @@ import { threadOpen } from "./system-tools/thread-open";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import type { ToolOutcome } from "./system-tools/registry";
 import { systemToolNames } from "./system-tools/turn";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 스레드를 여는 도구는 `thread.open` 하나다(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
- * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 팀원에게 맡긴다. 코디네이터의 채널 세션에서만 연다(DM 은 2026-11-17 에 걷었다). 녹화를 재생해 턴을 실행한다.
+ * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 구성원 에이전트에게 맡긴다. 코디네이터의 채널 세션에서만 연다(DM 은 2026-11-17 에 걷었다). 녹화를 재생해 턴을 실행한다.
  *
- * 마케팅팀: 팀장(팀 코디네이터) · 카피.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피.
  */
 const REPLIES = [
     { prompt: "안녕", result: "안녕하세요" },
@@ -35,12 +35,12 @@ const REPLIES = [
 let temp: TempRoot;
 let config: KernelConfig;
 const cast = { lead: "", copy: "" };
-let teamId = "";
+let projectId = "";
 const previousSeats = process.env.KERNEL_SEATS;
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
-const team = (): ChannelScope => ({ kind: "team", teamId });
+const project = (): ChannelScope => ({ kind: "project", projectId });
 
 const eventsOf = async (id: string): Promise<ReadonlyArray<SessionEvent>> =>
     live().get(id)?.events.map((timed) => timed.event) ?? (await config.store.readEvents(id)).map((entry) => entry.event);
@@ -58,10 +58,10 @@ const saidIn = async (id: string): Promise<ReadonlyArray<string>> => (await even
 
 const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outcome.ok ? outcome.data : {});
 
-/** 그 팀 채널의 코디네이터 채널 세션 */
+/** 그 프로젝트 채널의 코디네이터 채널 세션 */
 const leadSession = async (): Promise<string> =>
 {
-    const info = await channelInfo(team(), config);
+    const info = await channelInfo(project(), config);
 
     return (info === undefined ? undefined : await channelSession(info, config))?.id ?? "";
 };
@@ -69,7 +69,7 @@ const leadSession = async (): Promise<string> =>
 /** 사람이 멘션 없이 본문에 남겨 팀장의 채널 세션이 받은 턴이 끝나길 기다린다. 그 턴은 사람이 말한 턴이다 */
 const humanTurn = async (): Promise<string> =>
 {
-    await postToChannel(team(), { text: "이번 주 할 일을 정리해 줘" }, config);
+    await postToChannel(project(), { text: "이번 주 할 일을 정리해 줘" }, config);
 
     const id = await leadSession();
 
@@ -85,10 +85,7 @@ beforeAll(async () =>
     config = temp.config;
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
-    teamId = (await createTeam("마케팅", config))?.id ?? "";
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.lead }, config);
-    await addTeamMember(teamId, { type: "instance", instanceId: cast.copy }, config);
-    await setTeamLead(teamId, cast.lead, config);
+    projectId = await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy] });
 });
 
 afterAll(() =>
@@ -138,7 +135,7 @@ describe("채널에서 여는 스레드", () =>
         const notes = (await eventsOf(channel)).filter((event) => event.kind === "channel.noted");
 
         expect(notes).toEqual([expect.objectContaining({ threadId: ownRoot, agent: "팀장", result: "표지를 고쳤어요", reply: "고쳤어요" })]);
-        expect((await channelFeed(team(), config))?.posts.find((post) => post.id === ownRoot)?.threads.map((thread) => thread.sessionId)).toEqual([ownSession]);
+        expect((await channelFeed(project(), config))?.posts.find((post) => post.id === ownRoot)?.threads.map((thread) => thread.sessionId)).toEqual([ownSession]);
         // ⚠ 채널 세션은 스레드를 끝내는 도구를 받지 않는다. 그래서 채널 세션이 연 차례로는 끝남도 알림도 서지 않는다
         expect(await systemToolNames(channel, cast.lead, config)).not.toContain("mcp__os__thread_done");
     });
@@ -167,7 +164,7 @@ describe("채널에서 여는 스레드", () =>
         expect(await threadOpen.call({ title: "다음 일", brief: "표지 고쳐 줘" }, { sessionId: channel, instanceId: cast.lead }, config)).toMatchObject({ ok: false });
     });
 
-    it("맡을 이를 주면 지금처럼 그 팀원의 스레드가 서고 본문에는 「@팀원 제목」이 선다", async () =>
+    it("맡을 이를 주면 지금처럼 그 구성원의 스레드가 서고 본문에는 「@구성원 제목」이 선다", async () =>
     {
         const channel = await leadSession();
         const outcome = await threadOpen.call({ title: "가을 카피", brief: "가을 카피를 써 줘", member: "카피" }, { sessionId: channel, instanceId: cast.lead }, config);
@@ -179,10 +176,10 @@ describe("채널에서 여는 스레드", () =>
         expect(record).toMatchObject({ instanceId: cast.copy, threadId: root?.id });
     });
 
-    it("thread.open 은 코디네이터의 채널 세션에만 준다. 스레드 세션과 팀원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>
+    it("thread.open 은 코디네이터의 채널 세션에만 준다. 스레드 세션과 구성원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>
     {
         const channel = await leadSession();
-        const posted = await postToChannel(team(), { text: "@카피 가을 카피를 써 줘" }, config);
+        const posted = await postToChannel(project(), { text: "@카피 가을 카피를 써 줘" }, config);
         const member = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
         await settle(member);
@@ -199,18 +196,14 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
 {
     const LIMITED = "지금 열어 둔 스레드가 3개예요. 스레드 하나가 끝나면 새로 열 수 있어요. 급한 일은 이 세션에서 바로 해 주세요.";
 
-    /** 새 팀과 그 팀 코디네이터 · 팀원 하나를 세운다. 테스트마다 채널이 따로라 앞선 테스트의 스레드가 세어지지 않는다 */
+    /** 새 프로젝트와 그 코디네이터 · 구성원 하나를 세운다. 테스트마다 채널이 따로라 앞선 테스트의 스레드가 세어지지 않는다 */
     const staff = async (name: string): Promise<{ readonly lead: string; readonly scope: ChannelScope }> =>
     {
         const lead = await deploy(`${name}팀장`);
         const member = await deploy(`${name}카피`);
-        const id = (await createTeam(name, config))?.id ?? "";
+        const id = await ledProjectInLedger(config, name, { coordinator: lead, invitees: [member] });
 
-        await addTeamMember(id, { type: "instance", instanceId: lead }, config);
-        await addTeamMember(id, { type: "instance", instanceId: member }, config);
-        await setTeamLead(id, lead, config);
-
-        return { lead, scope: { kind: "team", teamId: id } };
+        return { lead, scope: { kind: "project", projectId: id } };
     };
 
     /** 사람이 그 채널 본문에 멘션 없이 남겨 코디네이터의 채널 세션이 받은 턴이 끝나길 기다린다 */
@@ -226,7 +219,7 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
         return id;
     };
 
-    it("채널에서 코디네이터의 끝나지 않은 자기 스레드가 셋이면 넷째를 거절한다. 팀원에게 맡긴 스레드는 세지 않는다", async () =>
+    it("채널에서 코디네이터의 끝나지 않은 자기 스레드가 셋이면 넷째를 거절한다. 구성원에게 맡긴 스레드는 세지 않는다", async () =>
     {
         const { lead, scope } = await staff("영업");
         const channel = await turnIn(scope);

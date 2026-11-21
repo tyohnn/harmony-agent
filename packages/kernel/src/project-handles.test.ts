@@ -6,7 +6,7 @@ import { blankConfig, blankEnvironmentDraft, type ChannelScope, type Principal, 
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { deleteSession, renameSession, setSessionFlags } from "./catalog";
-import { channelStanding, joinChannel } from "./channel-access";
+import { channelStanding } from "./channel-access";
 import { channelPurpose, setChannelPurpose } from "./channel-purpose";
 import { kernelFor, type KernelConfig } from "./config";
 import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
@@ -15,8 +15,7 @@ import { inviteToProject, openProject, projectMakerApps, removeFromProject, setP
 import { projectRules, setProjectRules } from "./project-rules";
 import { changeProjectTrigger, projectTriggers, projectTriggerSecret } from "./project-triggers";
 import { forgetSessions } from "./sessions";
-import { addTeamMember } from "./teams";
-import { hireInLedger, ledTeamInLedger } from "./testing/fixtures";
+import { hireInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { defaultEnvironmentOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
@@ -41,7 +40,6 @@ let colleague: KernelConfig;
 let channel: ChannelScope = { kind: "project", projectId: "" };
 let space: SpaceScope = { kind: "project", projectId: "" };
 let researcher = "";
-let teamId = "";
 
 const myId = (): string => (me.principal.kind === "person" ? me.principal.userId : "");
 
@@ -73,13 +71,12 @@ beforeAll(async () =>
 
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
 
-    teamId = (await ledTeamInLedger(me, "캠페인 팀")).teamId;
-
     researcher = await hireInLedger(me, "리서처");
-    await addTeamMember(teamId, { type: "instance", instanceId: researcher }, me);
 
-    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, me);
+    const opened = await openProject({ name: "가을 캠페인" }, me);
     const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+    await inviteToProject(projectId, { type: "instance", instanceId: researcher }, me);
 
     channel = { kind: "project", projectId };
     space = { kind: "project", projectId };
@@ -148,10 +145,9 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await removeFromProject(projectId, { type: "instance", instanceId }, me)).toMatchObject({ id: projectId });
     });
 
-    it("프로젝트 채널은 「참여하기」로 들어오지 않는다 — 공개 프로젝트를 보는 다른 조직원에게 들어올 길이 없다(closed, 2026-11-19)", async () =>
+    it("프로젝트 채널에는 들어오는 길이 없다 — 공개 프로젝트를 보는 다른 조직원은 구성원이 아니고 보기만 한다(2026-11-19)", async () =>
     {
-        expect(await channelStanding(channel, colleague)).toMatchObject({ visibility: "public", member: false, canJoin: false });
-        expect(await joinChannel(channel, colleague)).toEqual({ kind: "closed" });
+        expect(await channelStanding(channel, colleague)).toEqual({ visibility: "public", member: false });
     });
 
     it("두 사람: 앱 탭은 프로젝트를 만든 사람이 추가한 앱을 보인다 — 보기만 하는 조직원이 열어도 그 사람이 추가한 앱이 아니다(2026-11-19)", async () =>
@@ -284,9 +280,9 @@ describe("프로젝트의 나머지 손잡이", () =>
     {
         const harmony = (await harmonyOf(me))?.id ?? "";
 
-        expect(await openProject({ name: "겨울 캠페인", teamIds: [], originTeamId: teamId, coordinator: { type: "instance", instanceId: researcher } }, colleague)).toEqual({ kind: "coordinator_fixed" });
+        expect(await openProject({ name: "겨울 캠페인", coordinator: { type: "instance", instanceId: researcher } }, colleague)).toEqual({ kind: "coordinator_fixed" });
 
-        const opened = await openProject({ name: "봄 캠페인", teamIds: [], originTeamId: teamId }, colleague);
+        const opened = await openProject({ name: "봄 캠페인" }, colleague);
 
         expect(opened).toMatchObject({ kind: "opened", project: { createdBy: COLLEAGUE_USER.id, coordinator: { type: "instance", instanceId: harmony } } });
         expect(await projectOfDeployment(harmony, me)).toBeUndefined();
@@ -294,7 +290,7 @@ describe("프로젝트의 나머지 손잡이", () =>
 
     it("두 사람: 하모니는 환경을 가리키지 않는다 — 다른 사람이 만든 프로젝트를 맡아도 내 기본 환경은 내가 고치고, 다른 조직원에게는 없는 환경이다(2026-11-19)", async () =>
     {
-        await openProject({ name: "여름 캠페인", teamIds: [], originTeamId: teamId }, colleague);
+        await openProject({ name: "여름 캠페인" }, colleague);
 
         const harmony = (await harmonyOf(me))?.id ?? "";
         const environment = await defaultEnvironmentOf(me);

@@ -13,7 +13,6 @@ import { compileCapture, compileMemories } from "./memory-compile";
 import type { Compiler, ExtractInput, RewriteInput } from "./memory-compiler";
 import { resolveContest } from "./memory-contest";
 import { inviteToProject } from "./projects";
-import { createTeam } from "./teams";
 import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 /**
@@ -24,11 +23,11 @@ import { hireInLedger, projectInLedger } from "./testing/fixtures";
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
-const cast = { copy: "", campaign: "", secret: "", marketing: "", minji: "00000000-0000-4000-8000-0000000000d1" };
+const cast = { copy: "", campaign: "", secret: "", minji: "00000000-0000-4000-8000-0000000000d1" };
 
 const ROOT = "/memories/project";
 
-type ChannelSeat = { readonly kind: "project"; readonly projectId: string } | { readonly kind: "team"; readonly teamId: string };
+type ChannelSeat = { readonly kind: "project"; readonly projectId: string };
 
 const projectSeat = (projectId: string): { readonly channel: ChannelSeat } => ({ channel: { kind: "project", projectId } });
 
@@ -101,7 +100,6 @@ beforeAll(async () =>
     cast.copy = await hireInLedger(config, "카피");
     cast.campaign = (await projectInLedger("캠페인", config)).id;
     cast.secret = (await projectInLedger("기밀", config)).id;
-    cast.marketing = (await createTeam("마케팅", config))?.id ?? "";
     await config.store.ensureMember(config.tenantId, { userId: cast.minji, role: "member", name: "민지" });
 
     for (const project of [cast.campaign, cast.secret])
@@ -149,7 +147,6 @@ describe("날것 쌓기", () =>
 
         const version = written?.kind === "written" ? written.version : undefined;
 
-        expect(version === undefined ? "missing" : await captureUpload({ kind: "team", teamId: cast.marketing }, { ...version, fileId: randomUUID() }, "text/markdown", config, NOW)).toBeUndefined();
         expect(version === undefined ? "missing" : await captureUpload(space, { ...version, path: "memory/tone.md", fileId: randomUUID() }, "text/markdown", config, NOW)).toBeUndefined();
         expect(version === undefined ? "missing" : await captureUpload(space, { ...version, fileId: randomUUID() }, "image/png", config, NOW)).toBeUndefined();
         expect(version === undefined ? "missing" : await captureUpload(space, { ...version, fileId: randomUUID(), author: { type: "compiler_actor", captureId: "c" } }, "text/markdown", config, NOW)).toBeUndefined();
@@ -239,13 +236,8 @@ describe("정리기는 프로젝트 대화의 날것을 그 프로젝트 메모�
         expect(await readDriveFile(space, "memory/시안-수.md", owner, config)).toBeUndefined();
     });
 
-    it("팀 채널의 날것은 정리할 자리가 없어 모델을 부르지 않고 아무것도 쓰지 않으며, 채널 밖에서 사람이 연 세션의 턴은 쌓지도 않는다", async () =>
+    it("채널 밖에서 사람이 연 세션의 턴은 날것을 쌓지 않는다", async () =>
     {
-        const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "팀 회의는 월요일이에요");
-        const compiler = scripted([{ place: ROOT, claim: "회의는 월요일", type: "project", name: "회의", description: "회의 날" }]);
-
-        expect(await compileCapture(capture, compiler, config, NOW)).toEqual({ written: [], contested: [] });
-        expect(compiler.seen).toEqual([]);
         await expect(turnIn({ openedBy: cast.minji }, "저는 아침 회의를 싫어해요")).rejects.toThrow("날것을 쌓지 못했다");
     });
 

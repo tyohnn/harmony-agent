@@ -16,7 +16,6 @@ const choice = (id: string, name: string, extra: { readonly harmony?: boolean; r
 describe("프로젝트의 에이전트", () =>
 {
     const staffing = {
-        teams: [],
         coordinator: { type: "instance" as const, instanceId: "d-h", name: "하모니" },
         invitees: [{ type: "instance" as const, instanceId: "d-1", name: "리서처" }],
         members: [

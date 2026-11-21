@@ -28,7 +28,7 @@ export interface HeaderInjection
 /**
  * 패키지 관리자가 닿는 호스트. 환경의 `allow_package_managers` 가 켜면 연다. Managed Agents 가 문서로 정한 목록이 없어 apt(샌드박스 이미지는
  * Ubuntu, 2026-11-19) · npm · pip · cargo · gem · go 의 공개 저장소를 적었다.
- * ⚠ 호스트 목록의 정책은 평문 http 를 막는다. 이미지의 apt 목록은 http 라 https 로 바꿔야 닿는다(커널의 `runner/sandbox-browser.ts` 의 `APT_SOURCES`).
+ * ⚠ 호스트 목록의 정책은 평문 http 를 막는다. 이미지의 apt 목록은 http 라 https 로 바꿔야 닿는다(커널의 `runner/sandbox-install.ts` 의 `APT_SOURCES`).
  */
 export const PACKAGE_MANAGER_HOSTS: ReadonlyArray<string> = [
     "archive.ubuntu.com",

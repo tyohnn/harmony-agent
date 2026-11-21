@@ -30,7 +30,6 @@ describe("주인 없는 정의 · 고용한 에이전트 줄", () =>
             agentInstances: { m: instance("m", "mine", "u1"), t: instance("t", "theirs", "u2"), h: instance("h", "harmony") },
             sessions: {},
             projects: { p: project("p", "h") },
-            teams: {},
             invitees: { p: [{ type: "instance", instanceId: "m", invitedAt: at }, { type: "instance", instanceId: "t", invitedAt: at }, { type: "instance", instanceId: "h", invitedAt: at }] },
             projectTriggers: {
                 tm: { id: "tm", tenantId: "t1", projectId: "p", instanceId: "m", kind: "webhook", message: "m", enabled: true, fromTemplate: false, createdAt: at, updatedAt: at },
@@ -46,7 +45,7 @@ describe("주인 없는 정의 · 고용한 에이전트 줄", () =>
         expect(withOwnedAgents(cleaned)).toEqual(cleaned);
     });
 
-    it("파일 DB 를 열 때 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 세션 · 팀원 · 프로젝트의 초대 · 트리거를 걷고, 코디네이터는 하모니로 옮기며 하모니는 남긴다. 두 번 해도 같다", () =>
+    it("파일 DB 를 열 때 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 세션 · 프로젝트의 초대 · 트리거를 걷고, 코디네이터는 하모니로 옮기며 하모니는 남긴다. 두 번 해도 같다", () =>
     {
         const cleaned = withOwnedAgents({
             agents: { harmony: agent("harmony", undefined, harmonyConfig()), old: agent("old"), mine: agent("mine", "u1") },
@@ -54,7 +53,6 @@ describe("주인 없는 정의 · 고용한 에이전트 줄", () =>
             agentInstances: { h: instance("h", "harmony"), o: instance("o", "old"), m: instance("m", "mine", "u1") },
             sessions: { s1: session("s1", { instanceId: "o" }), s2: session("s2", { instanceId: "m" }) },
             projects: { p: project("p", "o") },
-            teams: { t: { id: "t", tenantId: "t1", name: "팀", slug: "t", createdAt: at, leadInstanceId: "o", members: [{ type: "instance", instanceId: "o", joinedAt: at }, { type: "instance", instanceId: "m", joinedAt: at }] } },
             invitees: { p: [{ type: "instance", instanceId: "o", invitedAt: at }, { type: "instance", instanceId: "m", invitedAt: at }] },
             projectTriggers: { tr: { id: "tr", tenantId: "t1", projectId: "p", instanceId: "o", kind: "webhook", message: "m", enabled: true, fromTemplate: false, createdAt: at, updatedAt: at } },
             triggerSecrets: { tr: { tenantId: "t1", secret: "whsec_x" } },
@@ -65,8 +63,6 @@ describe("주인 없는 정의 · 고용한 에이전트 줄", () =>
         expect(Object.keys(cleaned.agentInstances).sort()).toEqual(["h", "m"]);
         expect(Object.keys(cleaned.sessions)).toEqual(["s2"]);
         expect(cleaned.projects["p"]?.coordinator).toEqual({ type: "instance", instanceId: "h" });
-        expect(cleaned.teams["t"]?.members.map((member) => (member.type === "instance" ? member.instanceId : member.userId))).toEqual(["m"]);
-        expect(cleaned.teams["t"]?.leadInstanceId).toBeUndefined();
         expect(cleaned.invitees["p"]?.map((row) => (row.type === "instance" ? row.instanceId : row.userId))).toEqual(["m"]);
         expect(cleaned.projectTriggers).toEqual({});
         expect(cleaned.triggerSecrets).toEqual({});

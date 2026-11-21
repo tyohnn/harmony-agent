@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { ledTeam, openTeamDetails } from "./helpers";
+import { openProject } from "./helpers";
 
 /**
  * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
@@ -45,11 +45,11 @@ const openSkillCreate = async (page: Page, app: string): Promise<void> =>
 
 test.describe("스킬", () =>
 {
-    test("앱을 만들어 스킬을 더하면 그 앱의 「파일」 탭에 열리고 개요에 서며, 팀 정보 창의 「설정」 탭에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다", async ({ page, request }) =>
+    test("앱을 만들어 스킬을 더하면 그 앱의 「파일」 탭에 열리고 개요에 서며, 프로젝트 화면의 「앱」 탭에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `e2e-skill-${stamp}`;
-        const { teamId } = await ledTeam(request, `켜기 팀 ${stamp}`);
+        const project = await openProject(request, { name: `켜기 ${stamp}` });
 
         // 조직의 스킬은 조직 앱에 든다(메뉴의 턴은 `paths.test.ts` 가 잰다)
         await openSkillCreate(page, `e2e 앱 ${stamp}`);
@@ -83,16 +83,15 @@ test.describe("스킬", () =>
         await expect(page.getByRole("navigation", { name: "앱 분류" }).getByRole("link", { name: "스킬", exact: true })).toHaveAttribute("aria-current", "page");
         await expect(page.getByRole("region", { name: "설치한 앱", exact: true })).toHaveCount(0);
 
-        // 팀 정보 창의 「설정」 탭: 붙이지 않아도 켜진 채로 선다. 끄면 다시 열어도 꺼져 있다
+        // 프로젝트 화면의 「앱」 탭: 붙이지 않아도 켜진 채로 선다. 끄면 다시 열어도 꺼져 있다(팀 정보 창은 팀과 함께 걷었다, 2026-11-20)
         const toggleOf = () => page.locator('[data-slot="channel-toggles"]').getByRole("switch", { name });
 
-        await openTeamDetails(page, teamId, "설정");
+        await page.goto(`/projects/${project.id}?tab=apps`);
         await expect(toggleOf()).toBeChecked();
         await page.screenshot({ path: test.info().outputPath("channel-toggles.png") });
         await toggleOf().click();
         await expect(toggleOf()).not.toBeChecked();
-        await page.keyboard.press("Escape");
-        await openTeamDetails(page, teamId, "설정");
+        await page.goto(`/projects/${project.id}?tab=apps`);
         await expect(toggleOf()).not.toBeChecked();
     });
 

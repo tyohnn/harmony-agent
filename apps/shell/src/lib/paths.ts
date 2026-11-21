@@ -83,17 +83,9 @@ export const paths = {
     agents: (): string => "/agents",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
-    /** 팀 채널 */
-    team: (id: string): string => `/teams/${enc(id)}`,
-    /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
+    /** 채널(프로젝트). 메시지 번호를 주면 그 스레드를 연 채로 연다. 팀 채널은 2026-11-20 에 걷었고, 지난 알림의 팀 채널은 프로젝트 목록으로 보낸다 */
     channel: (channel: ChannelScope, threadId?: string): string =>
-        `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
-    /** 사용자 지정 › 팀 템플릿 목록 */
-    templates: (): string => "/customize/templates",
-    /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 템플릿 · 버전 내력) */
-    template: (id: string): string => `/customize/templates/${enc(id)}`,
-    /** 템플릿을 조직에 넣는 마법사 */
-    injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
+        channel.kind === "project" ? `/projects/${enc(channel.projectId)}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}` : "/projects",
     /** 앱 › 앱. 「내 항목」은 설치한 앱 · 커넥터 · 조직 앱의 한 목록이고 `store` 면 「스토어」다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 › 스토어의 한 갈래(2026-11-16). 앱 · 커넥터 · 스킬을 칩으로 가르고 `?kind=` 에 둔다. 앱이 처음이라 적지 않는다 */
@@ -150,8 +142,6 @@ export const paths = {
         {
             case "org":
                 return "/drive";
-            case "team":
-                return `/drive/teams/${enc(space.teamId)}`;
             case "project":
                 return `/drive/projects/${enc(space.projectId)}`;
             case "agent":
@@ -315,11 +305,7 @@ export const paths = {
     publicShareApi: (token: string): string => `/api/public/shares/${enc(token)}`,
     /** 세션의 파일 하나를 다운로드하는 서명한 주소 */
     attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
-    teamsApi: (): string => "/api/teams",
-    teamApi: (id: string): string => `/api/teams/${enc(id)}`,
-    teamMembersApi: (id: string): string => `/api/teams/${enc(id)}/members`,
-    teamLeadApi: (id: string): string => `/api/teams/${enc(id)}/lead`,
-    /** 프로젝트에 함께하는 팀 · 코디네이터 · 초대한 이 */
+    /** 프로젝트에 함께하는 코디네이터 · 더한 에이전트 */
     projectStaffingApi: (id: string): string => `/api/projects/${enc(id)}/staffing`,
     projectInviteesApi: (id: string): string => `/api/projects/${enc(id)}/invitees`,
     projectCoordinatorApi: (id: string): string => `/api/projects/${enc(id)}/coordinator`,
@@ -340,31 +326,16 @@ export const paths = {
     driveSharesApi: (space: SpaceScope, path: string, share?: string): string =>
         `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${share === undefined ? "" : `&share=${enc(share)}`}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
-    channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
-    channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
+    channelApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     /** 채널이 바뀌었다는 신호(SSE). `since` 는 화면이 그린 값의 지문이고, 그와 다를 때만 알린다 */
-    channelChangesApi: (kind: "team" | "project", id: string, since: string): string => `/api/channels/${kind}/${enc(id)}/changes?since=${enc(since)}`,
-    channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
+    channelChangesApi: (kind: "project", id: string, since: string): string => `/api/channels/${kind}/${enc(id)}/changes?since=${enc(since)}`,
+    channelPurposeApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
     /** 채널의 켜기 설정(`GET`)과 켜고 끄기(`PUT { kind, id, on }`) */
-    channelTogglesApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
-    channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
+    channelTogglesApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
+    channelPlanApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
-    /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */
-    templatesApi: (): string => "/api/templates",
-    /** 템플릿 하나와 버전의 내력, 새 버전으로 저장 */
-    templateApi: (id: string): string => `/api/templates/${enc(id)}`,
-    /** 템플릿 두 버전의 차이 */
-    templateDiffApi: (id: string, from: number, to: number): string => `/api/templates/${enc(id)}/diff?from=${from}&to=${to}`,
-    /** 넣기 전의 계획 */
-    templatePlanApi: (id: string): string => `/api/templates/${enc(id)}/plan`,
-    /** 넣을 조직과 사람(`GET`), 넣기(`POST`) */
-    templateInjectApi: (id: string): string => `/api/templates/${enc(id)}/inject`,
-    /** 팀이 실행되는 템플릿 */
-    teamTemplateApi: (id: string): string => `/api/teams/${enc(id)}/template`,
-    /** 팀이 실행되는 템플릿으로 프로젝트 열기 */
-    teamTemplateProjectsApi: (id: string): string => `/api/teams/${enc(id)}/template/projects`,
 };
 
 /** 사이드바의 메뉴 한 줄. `exact` 면 주소가 같을 때만 켜지고, 아니면 그 아래 주소에서도 켜진다 */
@@ -380,9 +351,9 @@ export interface NavItem
  * 사이드바의 메뉴. 서버와 클라이언트가 함께 읽는 순수 데이터다. 겹마다 메뉴가 있다(`@/lib/nav` 의 `layerOf`).
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
- *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「세션 찾기…」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다).
- *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 패키지에만 선다.
+ *   그 아래에 프로젝트 카드가 선다(2026-11-17). 맨 위의 「새로 만들기」와 「세션 찾기…」는 사이드바가 따로 그린다.
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 드라이브 겹은 프로젝트 · 에이전트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다, `nav.ts` 의 `driveSections`).
+ *   팀은 2026-11-20 에 걷었다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
  *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
@@ -396,7 +367,6 @@ export const navigation = {
     ],
     customize: [
         { label: "깃허브", href: paths.github(), icon: GitBranch },
-        { label: "팀 템플릿", href: paths.templates(), icon: Layers },
         { label: "기본 앱", href: paths.linkDefaults(), icon: Link },
     ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],

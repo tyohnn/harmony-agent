@@ -13,10 +13,10 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
  * ⚠ **서버는 커널에서 실행되고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 싣고 키는 없다.
- *    턴 · 호출 · 허락은 DB 의 표에 적는다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 턴부터 코디네이터의
+ *    턴 · 호출 · 허락은 DB 의 표에 적는다. 처리기는 그 세션의 자격을 들고, 프로젝트의 코디네이터가 바뀌면 다음 턴부터 코디네이터의
  *    도구가 바뀐다. 턴이 끝나면 호출하는 쪽이 `release` 로 DB 에서 삭제한다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드 · DM 스레드의 세션에만 준다. 코디네이터의 채널 세션 · DM 세션에는 서지 않는다.
- * ⚠ 스레드를 여는 도구(`thread.open`, 2026-11-11)는 DM 세션과 코디네이터의 채널 세션에만 준다. 스레드 세션 · 팀원의 세션에는 서지 않는다.
+ * ⚠ 스레드를 여는 도구(`thread.open`, 2026-11-11)는 DM 세션과 코디네이터의 채널 세션에만 준다. 스레드 세션 · 구성원 에이전트의 세션에는 서지 않는다.
  * ⚠ 재생 턴에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹화의 호출로 처리기를 다시 호출한다(`replayedTools`).
  */
 export interface SystemTurn
@@ -37,13 +37,13 @@ export interface SystemTurn
     readonly release: OpenedSystemTurn["release"];
 }
 
-/** 그 고용한 에이전트의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
+/** 그 고용한 에이전트의 세션에 줄 도구. 코디네이터만 쓰는 도구는 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
 const grantedTools = async (instanceId: string, sessionId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool>): Promise<ReadonlyArray<SystemTool>> =>
 {
-    const [teams, projects, session] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId), config.store.getSession(config.tenantId, sessionId)]);
+    const [projects, session] = await Promise.all([config.store.listProjects(config.tenantId), config.store.getSession(config.tenantId, sessionId)]);
 
     return toolsFor(tools, {
-        coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }),
+        coordinator: isCoordinator(projects, { type: "instance", instanceId }),
         thread: session?.threadId !== undefined,
         channelSession: session?.header.channel !== undefined,
     });

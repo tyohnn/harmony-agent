@@ -12,7 +12,7 @@ import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
-import type { Visibility } from "@/lib/teamsApi";
+import type { Visibility } from "@/lib/projectApi";
 
 /**
  * 프로젝트 만들기. 사이드바의 「프로젝트 만들기」 · 검색 창의 「새 프로젝트」가 여는 창이다. 이름 · 목적(비워도 된다) · 공개 범위(기본 공개)를 받고,
@@ -44,7 +44,7 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
                         {
                             setError(null);
 
-                            const sent = await openProjectAction({ name, teamIds: [], visibility, purpose });
+                            const sent = await openProjectAction({ name, visibility, purpose });
 
                             if (!sent.ok)
                             {

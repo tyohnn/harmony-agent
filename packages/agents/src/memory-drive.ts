@@ -15,15 +15,13 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
     const spaceOf = (tenantId: string, scope: SpaceScope): DriveSpace | undefined =>
         Object.values(state.spaces).find((space) => space.tenantId === tenantId && sameScope(space.scope, scope));
 
-    /** 그 범위가 가리키는 팀 · 프로젝트 · 고용한 에이전트(DM 이면 사람도)가 그 테넌트에 있는가 */
+    /** 그 범위가 가리키는 프로젝트 · 고용한 에이전트(DM 이면 사람도)가 그 테넌트에 있는가 */
     const scopeHere = (tenantId: string, scope: SpaceScope): boolean =>
     {
         switch (scope.kind)
         {
             case "org":
                 return true;
-            case "team":
-                return ofTenant(state.teams, tenantId, scope.teamId) !== undefined;
             case "project":
                 return ofTenant(state.projects, tenantId, scope.projectId) !== undefined;
             case "agent":

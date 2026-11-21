@@ -1,5 +1,5 @@
 import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
-import type { Actor, AgentActor, ChannelVisibility, ProjectStaffing } from "./team";
+import type { Actor, AgentActor, ChannelVisibility, ProjectStaffing } from "./roster";
 
 export interface ProjectMessage
 {
@@ -9,7 +9,7 @@ export interface ProjectMessage
 }
 
 /**
- * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
+ * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 코디네이터 에이전트 · 따로 초대한 이가 붙는다. 팀은 2026-11-20 에 걷었다.
  *
  * ⚠ **코디네이터는 늘 있고 고용한 에이전트다.** DB 는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
@@ -33,6 +33,11 @@ export interface Project extends ProjectStaffing
      */
     readonly createdBy: string;
     readonly pinned: boolean;
+    /**
+     * 그 사람의 기본 프로젝트면 `true` 다(2026-11-20, `default-project.ts`). 사람마다 하나이고 하모니와 이야기하는 자리라 지우거나 보관하지 못한다.
+     * 다른 프로젝트에는 칸이 없다
+     */
+    readonly isDefault?: true;
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
 
@@ -44,10 +49,6 @@ export interface NewProject
     /** 만든 사람. 그 조직의 사람이어야 한다. 사람 없이는 프로젝트를 만들지 않는다 */
     readonly createdBy: string;
     readonly pinned: boolean;
-    /** 참여한 팀. 차례대로 선다 */
-    readonly teamIds?: ReadonlyArray<string>;
-    /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
-    readonly originTeamId?: string;
     /** 코디네이터 에이전트. 그 조직의 고용한 에이전트여야 한다 */
     readonly coordinator: AgentActor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
@@ -56,13 +57,21 @@ export interface NewProject
     readonly purpose?: string;
 }
 
+/** 기본 프로젝트를 세울 때 넘기는 것(2026-11-20). 이름 · 코디네이터 · 공개 범위는 커널이 정하고, 만든 사람이 그 기본 프로젝트의 사람이다 */
+export type NewDefaultProject = NewProject;
+
 /**
  * Store 포트 가운데 프로젝트와 채널 본문 · 스레드의 끝남. `Store` 가 이 포트를 함께 든다.
  */
 export interface ProjectStore
 {
-    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터 · 만든 사람을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    /** 조직 밖의 코디네이터 · 만든 사람을 적었으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
+    /**
+     * 만든 사람(`createdBy`)의 기본 프로젝트를 돌려준다. 없으면 받은 것으로 세우고(`isDefault`), 있으면 받은 것을 버리고 있던 것을 돌려준다.
+     * 사람마다 하나라 둘이 함께 불러도 하나만 선다. 조직 밖의 사람이나 코디네이터면 세우지 않고 `undefined` 다
+     */
+    ensureDefaultProject(tenantId: string, project: NewDefaultProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
     /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다 */
@@ -78,7 +87,7 @@ export interface ProjectStore
      */
     removeFromProject(tenantId: string, projectId: string, agent: AgentActor): Promise<Project | undefined>;
 
-    /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
+    /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
     addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;
     getChannelMessage(tenantId: string, id: string): Promise<ChannelMessage | undefined>;
     /** 그 채널의 본문. 남긴 턴이다 */

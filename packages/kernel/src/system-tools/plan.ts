@@ -8,7 +8,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
 import { loggedAs } from "../failure";
 
 /**
- * 채널의 계획 도구 둘(2026-11-06, 사람의 결정). 팀 채널 · 프로젝트 채널마다 작업 목록 하나가 DB(`plan_item`)에 있고, 창의 「계획」 탭이 같은 목록을
+ * 채널의 계획 도구 둘(2026-11-06, 사람의 결정). 프로젝트 채널마다 작업 목록 하나가 DB(`plan_item`)에 있고, 창의 「계획」 탭이 같은 목록을
  * 보인다. 클로드 코드의 작업 목록(`TaskCreate`)은 그 세션 안의 것이라 그대로 두고, 이 계획은 채널에 남아 여러 스레드가 함께 본다.
  *
  * - `plan.view`: 구성원이고 그 세션의 청중이 볼 수 있는 채널의 계획을 읽는다. 채널을 비우면 그런 채널 모두다. 묻지 않는다.

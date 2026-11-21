@@ -7,7 +7,6 @@ import { ensureTenant, kernelFor, systemKernel, type KernelConfig } from "./conf
 import { ensureHarmony } from "./harmony";
 import { agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, listAgentInstances, listAgents, updateAgent } from "./instances";
 import { inviteToProject } from "./projects";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { projectMadeBy } from "./testing/fixtures";
 import { openInstanceSession, startInstanceSession } from "./turns";
 import { tempRoot } from "./testing/root";
@@ -70,7 +69,7 @@ describe("정의와 고용한 에이전트의 주인", () =>
         const harmony = await ensureHarmony({ ...owner, principal: { kind: "system", via: "script" } }, new Date());
         const theirs = await hire((await createAgent(blankConfig("동료의 비서"), colleague)).id, { name: "동료의 비서" }, colleague);
         const mine = await hire((await createAgent(blankConfig("내 비서"), owner)).id, { name: "내 비서" }, owner);
-        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 프로젝트", teamIds: [], coordinator: harmony?.id ?? "" }, owner);
+        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 프로젝트", coordinator: harmony?.id ?? "" }, owner);
 
         expect(await inviteToProject(myProject, { type: "instance", instanceId: mine?.id ?? "" }, owner)).toMatchObject({ id: myProject });
 
@@ -85,40 +84,16 @@ describe("정의와 고용한 에이전트의 주인", () =>
         expect(await openInstanceSession(theirs?.id ?? "", systemKernel(owner.tenantId, "schedule", owner), { projectId: myProject })).toMatchObject({ id: expect.any(String) });
     });
 
-    it("두 사람: 팀에는 내가 고용한 에이전트만 팀원으로 더한다 — 남이 고용한 에이전트는 없는 에이전트다", async () =>
-    {
-        const team = await createTeam("마케팅", owner, new Date());
-        const theirs = await hire((await createAgent(blankConfig("동료의 비서"), colleague)).id, { name: "동료의 비서" }, colleague);
-        const mine = await hire((await createAgent(blankConfig("내 비서"), owner)).id, { name: "내 비서" }, owner);
-
-        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: theirs?.id ?? "" }, owner)).toBeUndefined();
-        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: mine?.id ?? "" }, owner)).toMatchObject({ id: team?.id });
-    });
-
     it("두 사람: 동료는 내 프로젝트에서 하모니로도 세션을 열지 못한다", async () =>
     {
         await ensureTenant(owner);
 
         const harmony = await ensureHarmony({ ...owner, principal: { kind: "system", via: "script" } }, new Date());
-        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 공개 프로젝트", teamIds: [], coordinator: harmony?.id ?? "" }, owner);
+        const myProject = await projectMadeBy(owner.principal.kind === "person" ? owner.principal.userId : "", { name: "내 공개 프로젝트", coordinator: harmony?.id ?? "" }, owner);
 
         // 첫 턴은 실행 주체(만든 사람)의 앱과 연결로 돈다. 보기만 하는 동료가 그 턴을 띄우지 못한다
         expect(await startInstanceSession(harmony?.id ?? "", { text: "만든 사람의 연결로 일해 줘" }, colleague, { projectId: myProject })).toBeUndefined();
         expect(await openInstanceSession(harmony?.id ?? "", colleague, { projectId: myProject })).toBeUndefined();
         expect(await openInstanceSession(harmony?.id ?? "", owner, { projectId: myProject })).toMatchObject({ id: expect.any(String) });
-    });
-
-    it("두 사람: 팀 코디네이터로는 내가 고용한 에이전트만 세운다", async () =>
-    {
-        const team = await createTeam("기획", owner, new Date());
-        const theirs = await hire((await createAgent(blankConfig("동료의 비서"), colleague)).id, { name: "동료의 비서" }, colleague);
-        const mine = await hire((await createAgent(blankConfig("내 비서"), owner)).id, { name: "내 비서" }, owner);
-
-        // 남이 고용한 에이전트가 이미 팀원이어도(이 판정 전에 들어간 줄) 팀 코디네이터로는 세우지 못한다
-        await owner.store.addTeamMember(owner.tenantId, team?.id ?? "", { type: "instance", instanceId: theirs?.id ?? "" }, new Date().toISOString());
-        await addTeamMember(team?.id ?? "", { type: "instance", instanceId: mine?.id ?? "" }, owner);
-
-        expect(await setTeamLead(team?.id ?? "", theirs?.id ?? "", owner)).toBeUndefined();
-        expect(await setTeamLead(team?.id ?? "", mine?.id ?? "", owner)).toMatchObject({ leadInstanceId: mine?.id });
     });
 });

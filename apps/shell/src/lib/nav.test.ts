@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, channelOf, drillsDown, layerOf, homeLanding, PROJECT_TONES, projectCards, waitingCount } from "./nav";
+import { isPrefetch, projectOfPath } from "./lastProject";
+import { activeHref, activityBadge, channelOf, drillsDown, driveSections, layerOf, homeLanding, PROJECT_TONES, projectCards, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -18,14 +19,8 @@ describe("사이드바의 겹", () =>
     it("깃허브 · 팀 템플릿은 사용자 지정 겹이고 상세와 넣기도 그렇다. 앱 상세의 탭과 파일은 앱 겹이다", () =>
     {
         expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps"]);
-        expect(["/customize/github", "/customize/templates", "/customize/templates/tp-1", "/customize/templates/tp-1/inject"].map(layerOf))
-            .toEqual(Array.from({ length: 4 }, () => "customize"));
+        expect(["/customize/github", "/customize/defaults"].map(layerOf)).toEqual(["customize", "customize"]);
         expect(layerOf("/customizex")).toBe("home");
-    });
-
-    it("옛 스킬 · 팀 주소는 겹이 없다. 팀 채널은 맨 위 겹이다", () =>
-    {
-        expect(["/skills", "/teams", "/teams/t-1/settings", "/teams/t-1"].map(layerOf)).toEqual(["home", "home", "home", "home"]);
     });
 
     it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>
@@ -36,28 +31,27 @@ describe("사이드바의 겹", () =>
 
 describe("채널의 주소", () =>
 {
-    it("팀 화면은 팀 채널, 프로젝트 화면은 프로젝트 채널이다", () =>
+    it("프로젝트 화면은 프로젝트 채널이다. 걷은 팀 화면의 주소는 채널이 아니다", () =>
     {
-        expect(channelOf("/teams/t-1")).toEqual({ kind: "team", id: "t-1" });
         expect(channelOf("/projects/p%201")).toEqual({ kind: "project", id: "p 1" });
+        expect(channelOf("/teams/t-1")).toBeUndefined();
     });
 
     it("목록 화면과 더 깊은 주소는 채널이 아니다", () =>
     {
-        expect(channelOf("/teams")).toBeUndefined();
-        expect(channelOf("/teams/t-1/settings")).toBeUndefined();
+        expect(channelOf("/projects")).toBeUndefined();
+        expect(channelOf("/projects/p-1/settings")).toBeUndefined();
         expect(channelOf("/sessions/s-1")).toBeUndefined();
     });
 });
 
 describe("사이드바의 프로젝트 카드", () =>
 {
-    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인" }];
     const projects = [
-        { id: "p-2", name: "나중 캠페인", pinned: false, teamIds: ["t-1", "t-2"], visibility: "private" as const },
-        { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"], visibility: "public" as const },
-        { id: "p-3", name: "옛 프로젝트", pinned: true, teamIds: [] },
-        { id: "p-4", name: "고요한 프로젝트", pinned: false, teamIds: [] },
+        { id: "p-2", name: "나중 캠페인", pinned: false, visibility: "private" as const },
+        { id: "p-1", name: "가을 캠페인", pinned: false, visibility: "public" as const },
+        { id: "p-3", name: "옛 프로젝트", pinned: true },
+        { id: "p-4", name: "고요한 프로젝트", pinned: false },
     ];
     const sessions = [
         { id: "s-9", title: "가을 스레드", projectId: "p-1", status: "running", updatedAt: "2026-11-17T09:00:00Z" },
@@ -67,7 +61,7 @@ describe("사이드바의 프로젝트 카드", () =>
         { id: "s-5", title: "프로젝트 없는 세션", instanceId: "d-h", status: "waiting", updatedAt: "2026-11-17T10:00:00Z" },
         { id: "s-4", title: "혼자 연 세션", status: "running" },
     ];
-    const cards = projectCards({ teams, projects, sessions });
+    const cards = projectCards({ projects, sessions });
 
     it("사이드바에는 프로젝트 카드만 서고, 고정한 것이 먼저, 그다음 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다", () =>
     {
@@ -83,19 +77,19 @@ describe("사이드바의 프로젝트 카드", () =>
         expect(byId.get("p-3")).toMatchObject({ waiting: 0, running: 0, sessions: 0 });
     });
 
-    it("부제는 참여한 팀의 이름이고 삭제한 팀은 빠진다. 팀이 없으면 공개 범위이고, 공개 여부가 없는 옛 프로젝트는 공개다", () =>
+    it("부제는 비공개 프로젝트에만 「비공개」이고, 공개 프로젝트와 공개 여부가 없는 옛 프로젝트는 비워 둔다", () =>
     {
         expect(cards.map((card) => [card.id, card.subtitle, card.closed])).toEqual([
-            ["p-3", "공개", false],
-            ["p-1", "콘텐츠", false],
-            ["p-2", "디자인 · 콘텐츠", true],
-            ["p-4", "공개", false],
+            ["p-3", "", false],
+            ["p-1", "", false],
+            ["p-2", "비공개", true],
+            ["p-4", "", false],
         ]);
     });
 
     it("카드의 색은 프로젝트 번호로 정해져 같은 프로젝트는 늘 같은 색이고, 다섯 가지 안에 있다", () =>
     {
-        const again = projectCards({ teams, projects: [...projects].reverse(), sessions });
+        const again = projectCards({ projects: [...projects].reverse(), sessions });
 
         expect(cards.map((card) => card.tone)).toEqual(cards.map((card) => again.find((other) => other.id === card.id)?.tone));
         expect(cards.every((card) => Number.isInteger(card.tone) && card.tone >= 0 && card.tone < PROJECT_TONES)).toBe(true);
@@ -107,20 +101,42 @@ describe("사이드바의 프로젝트 카드", () =>
     });
 });
 
+describe("드라이브 겹", () =>
+{
+    it("드라이브의 공간은 프로젝트와 에이전트 둘이다", () =>
+    {
+        const sections = driveSections({
+            projects: [{ id: "p-1", name: "가을 캠페인" }],
+            deployments: [{ id: "d-h", name: "하모니", harmony: true }, { id: "d-1", name: "카피" }],
+        });
+
+        expect(sections.map((section) => section.label)).toEqual(["프로젝트 공간", "에이전트 공간"]);
+        expect(sections.map((section) => section.spaces.map((space) => space.href))).toEqual([["/drive/projects/p-1"], ["/drive/agents/d-1"]]);
+    });
+});
+
 describe("「홈」(/sessions)", () =>
 {
-    it("「홈」은 세션이 가장 최근에 움직인 프로젝트로 간다. 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트이고, 프로젝트가 없으면 프로젝트 목록이다", () =>
+    it("「홈」은 마지막에 연 프로젝트로 가고, 없으면 기본 프로젝트로 간다", () =>
     {
-        const projects = [{ id: "p-1" }, { id: "p-2" }, { id: "p-gone" }];
-        const sessions = [
-            { id: "s-1", title: "가", projectId: "p-1", updatedAt: "2026-11-17T01:00:00Z" },
-            { id: "s-2", title: "나", projectId: "p-2", updatedAt: "2026-11-17T03:00:00Z" },
-            { id: "s-x", title: "다", projectId: "p-hidden", updatedAt: "2026-11-17T09:00:00Z" },
+        const projects = [
+            { id: "p-1", createdBy: "u-me" },
+            { id: "p-theirs", isDefault: true, createdBy: "u-peer" },
+            { id: "p-mine", isDefault: true, createdBy: "u-me" },
         ];
 
-        expect(homeLanding({ sessions, projects })).toBe("/projects/p-2");
-        expect(homeLanding({ sessions: [], projects })).toBe("/projects/p-1");
-        expect(homeLanding({ sessions, projects: [] })).toBe("/projects");
+        expect(homeLanding({ lastProjectId: "p-1", me: "u-me", projects })).toBe("/projects/p-1");
+        expect(homeLanding({ me: "u-me", projects })).toBe("/projects/p-mine");
+        // ⚠ 볼 수 없게 된 프로젝트의 번호가 남았으면 기본 프로젝트로 가고, 소유자가 보는 남의 기본 프로젝트로는 가지 않는다
+        expect(homeLanding({ lastProjectId: "p-gone", me: "u-me", projects })).toBe("/projects/p-mine");
+        expect(homeLanding({ me: "u-other", projects })).toBe("/projects");
+
+        // ⚠ 프로젝트 화면으로 온 이동만 마지막에 연 프로젝트로 적고, 미리 읽기는 적지 않는다
+        expect(projectOfPath("/projects/p-1")).toBe("p-1");
+        expect(projectOfPath("/projects")).toBeUndefined();
+        expect(projectOfPath("/projects/p-1/settings")).toBeUndefined();
+        expect(isPrefetch((name) => (name === "next-router-prefetch" ? "1" : null))).toBe(true);
+        expect(isPrefetch(() => null)).toBe(false);
     });
 });
 
@@ -142,10 +158,10 @@ describe("켜진 메뉴", () =>
 
     it("exact 메뉴는 주소가 같을 때만 켜진다", () =>
     {
-        const teams = [{ href: "/teams", exact: true }];
+        const drive = [{ href: "/drive", exact: true }];
 
-        expect(activeHref(teams, "/teams")).toBe("/teams");
-        expect(activeHref(teams, "/teams/t-1/settings")).toBeUndefined();
+        expect(activeHref(drive, "/drive")).toBe("/drive");
+        expect(activeHref(drive, "/drive/projects/p-1")).toBeUndefined();
     });
 });
 

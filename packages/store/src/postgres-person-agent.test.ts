@@ -9,7 +9,7 @@ import { blankConfig, harmonyConfig, type AgentConfig, type Store } from "@os-pl
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * 마이그레이션 `20261120000000_person_agent.sql` 의 걷는 몸(「걷기 시작」 ~ 「걷기 끝」)을 지금 DB 에 다시 실행해 잰다(2026-11-20).
+ * 마이그레이션 `20261121000000_person_agent.sql` 의 걷는 몸(「걷기 시작」 ~ 「걷기 끝」)을 지금 DB 에 다시 실행해 잰다(2026-11-20).
  * 로컬 DB 는 이미 그 파일까지 적용되어 있어 칸을 더하는 머리는 다시 실행하지 않는다. 주인 칸을 비운 줄을 심으면 마이그레이션 전의 줄과 같다.
  *
  * ⚠ `DATABASE_URL` 이 있을 때만 실행되고, 테넌트를 통째로 비운다.
@@ -22,7 +22,7 @@ afterAll(async () =>
     await Promise.all(opened.map((store) => store.close()));
 });
 
-const MIGRATION = join(import.meta.dirname, "../../../supabase/migrations/20261120000000_person_agent.sql");
+const MIGRATION = join(import.meta.dirname, "../../../supabase/migrations/20261121000000_person_agent.sql");
 
 /** 마이그레이션의 걷는 몸. 표시 사이의 글이다 */
 const cleanup = (): string =>
@@ -51,7 +51,7 @@ const hired = async (store: Store, tenantId: string, config: AgentConfig, owner?
     return { agentId: agent.id, instanceId: instance?.id ?? "" };
 };
 
-describe.skipIf(url === undefined)("Postgres 의 마이그레이션 20261120000000", () =>
+describe.skipIf(url === undefined)("Postgres 의 마이그레이션 20261121000000", () =>
 {
     it("마이그레이션: 주인 없는 정의 · 고용한 에이전트와 그것을 가리키는 프로젝트의 줄 · 트리거는 지워지고 하모니는 남는다. 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의 초대 줄과 그 트리거도 걷힌다", async () =>
     {
@@ -71,15 +71,14 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611200000
         const maker = (await store.ensureMember(tenant, { userId: id(), role: "owner", name: "만든 이" })).userId;
         const harmony = await hired(store, tenant, harmonyConfig());
         const orphan = await hired(store, tenant, blankConfig("옛 비서"));
-        const leader = await hired(store, tenant, blankConfig("옛 팀장"));
+        const leader = await hired(store, tenant, blankConfig("옛 코디네이터"));
         const owned = await hired(store, tenant, blankConfig("내 비서"), maker);
         const other = (await store.ensureMember(tenant, { userId: id(), role: "member", name: "동료" })).userId;
         const borrowed = await hired(store, tenant, blankConfig("동료의 비서"), other);
-        const team = await store.createTeam(tenant, { id: id(), name: "옛 팀", createdAt: at });
+        // 사람마다의 기본 프로젝트(20261120001000): 하모니가 코디네이터이고 그 사람이 사람 줄로 초대돼 있다. 걷기가 건드리지 않는다(지우지 못하게 트리거가 막는다)
+        const home = await store.ensureDefaultProject(tenant, { id: id(), name: "기본 프로젝트", createdAt: at, createdBy: other, pinned: true, coordinator: { type: "instance", instanceId: harmony.instanceId }, visibility: "private", purpose: "" });
 
-        await store.addTeamMember(tenant, team.id, { type: "instance", instanceId: orphan.instanceId }, at);
-        await store.addTeamMember(tenant, team.id, { type: "instance", instanceId: leader.instanceId }, at);
-        await store.setTeamLead(tenant, team.id, leader.instanceId);
+        await store.inviteToProject(tenant, home?.id ?? "", { type: "user", userId: other }, at);
 
         // 하모니가 맡기 전의 옛 프로젝트: 코디네이터가 주인 없는 고용한 에이전트이고, 그 에이전트를 더해 트리거가 섰다
         const project = await store.createProject(tenant, { id: id(), name: "옛 프로젝트", createdAt: at, createdBy: maker, pinned: false, coordinator: { type: "instance", instanceId: leader.instanceId } });
@@ -113,9 +112,9 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611200000
         expect((await store.listProjectTriggers(tenant, projectId)).map((row) => row.id)).toEqual([keptTrigger]);
         expect(await store.getSession(tenant, session)).toBeUndefined();
 
-        const kept = await store.getTeam(tenant, team.id);
+        const kept = await store.getProject(tenant, home?.id ?? "");
 
-        expect(kept?.members.filter((member) => member.type === "instance")).toEqual([]);
-        expect(kept?.leadInstanceId).toBeUndefined();
+        expect(kept?.coordinator).toEqual({ type: "instance", instanceId: harmony.instanceId });
+        expect(kept?.invitees.map((row) => (row.type === "user" ? row.userId : row.instanceId))).toContain(other);
     });
 });

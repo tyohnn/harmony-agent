@@ -9,7 +9,7 @@ export type MembershipLedger = Pick<Store, "setMemberRole" | "removeMember" | "c
  *
  * ⚠ 뺀 사람은 명부(`members`)에서 삭제한다. 메모리 DB 에는 외래 키가 없어 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은 그대로 남는다.
  *    Postgres 는 그 행들이 명부를 가리키므로 행을 삭제하지 않고 뺀 때(`removed_at`)를 적는다.
- * ⚠ 팀원 · 프로젝트의 초대에서도 함께 뺀다. 채널의 구성원은 거기서 나오므로 채널에서도 빠진다. 사람은 프로젝트의 코디네이터를 맡지 못하므로
+ * ⚠ 프로젝트의 초대에서도 함께 뺀다. 채널의 구성원은 거기서 나오므로 채널에서도 빠진다. 사람은 프로젝트의 코디네이터를 맡지 못하므로
  *    코디네이터는 건드리지 않는다.
  */
 export const memoryMembership = (state: LedgerState, save: () => void): MembershipLedger =>
@@ -52,11 +52,6 @@ export const memoryMembership = (state: LedgerState, save: () => void): Membersh
             const { [userId]: _removed, ...rest } = members;
 
             state.members[tenantId] = rest;
-
-            for (const team of Object.values(state.teams).filter((row) => row.tenantId === tenantId))
-            {
-                state.teams[team.id] = { ...team, members: team.members.filter((member) => !(member.type === "user" && member.userId === userId)) };
-            }
 
             for (const project of Object.values(state.projects).filter((row) => row.tenantId === tenantId))
             {

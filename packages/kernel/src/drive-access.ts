@@ -98,29 +98,27 @@ export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boole
  */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
 {
-    const [members, instances, teams, project, agents] = await Promise.all([
+    const [members, instances, project, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
         scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), teams, projects: project === undefined ? [] : [project] };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), projects: project === undefined ? [] : [project] };
 };
 
-/** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
+/** 조직의 명부 전체. 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
 export const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
 {
-    const [members, instances, teams, projects, agents] = await Promise.all([
+    const [members, instances, projects, agents] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), teams, projects, rows: projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), projects, rows: projects };
 };
 
 interface Access

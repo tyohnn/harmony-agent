@@ -81,8 +81,6 @@ export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | 
     {
         case "org":
             return { kind: "org" };
-        case "team":
-            return { kind: "team", teamId: row.team_id ?? "" };
         case "project":
             return { kind: "project", projectId: row.project_id ?? "" };
         case "agent":
@@ -117,8 +115,6 @@ const scopeValues = (scope: SpaceScope): readonly [string, string | null, string
     {
         case "org":
             return ["org", null, null, null, null];
-        case "team":
-            return ["team", scope.teamId, null, null, null];
         case "project":
             return ["project", null, scope.projectId, null, null];
         case "agent":
@@ -173,7 +169,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             await rows(
                 `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, agent_instance_id, user_id, created_at)
                  select $1, $2, $3, $4, $5, $6, $7, $8
-                 where ($4::uuid is null or exists (select 1 from os.team where tenant_id = $2 and id = $4))
+                 where $4::uuid is null
                    and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
                    and ($6::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $2 and id = $6))
                    and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null))

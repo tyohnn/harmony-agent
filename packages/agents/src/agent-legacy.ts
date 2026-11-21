@@ -3,16 +3,16 @@ import type { LedgerState } from "./ledger";
 
 /**
  * 주인 없는 정의 · 고용한 에이전트를 걷기(2026-11-20, 정의와 고용한 에이전트는 사람의 것). 파일 DB 가 열 때마다 호출하고, Postgres 는 같은 일을
- * 마이그레이션(`20261120000000_person_agent.sql`)이 한다.
+ * 마이그레이션(`20261121000000_person_agent.sql`)이 한다.
  *
  * ⚠ 걷는 줄은 만든 사람이 없는 정의(운영이 관리하는 정의, 곧 하모니는 남긴다)와 그 정의의 고용한 에이전트다. 하모니의 내부 줄은 주인이 없어도 남는다.
- * ⚠ 그 줄을 가리키던 것도 함께 걷는다: 버전 · 세션 · 팀원 줄과 팀장 · 프로젝트의 초대 · 프로젝트의 트리거와 그 비밀.
+ * ⚠ 그 줄을 가리키던 것도 함께 걷는다: 버전 · 세션 · 프로젝트의 초대 · 프로젝트의 트리거와 그 비밀.
  *    프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의 초대 줄과 그 줄이 단 트리거도 걷는다(보안 리뷰 2026-11-20). 걷은 고용한 에이전트가 코디네이터인
  *    프로젝트는 그 조직의 하모니로 옮기고, 하모니가 없으면 그 프로젝트와 세션도 걷는다. 그 밖의 칸(에이전트 공간 · 채널 메시지 · 계획)은 남고
  *    읽는 쪽이 없는 번호로 다룬다(명부에 없는 고용한 에이전트의 공간은 아무도 읽지 못한다).
  * ⚠ 두 번 호출해도 같다. 걷은 줄은 다음 쓰기에서 파일에서도 사라진다.
  */
-export type AgentLedgerRows = Pick<LedgerState, "agents" | "versions" | "agentInstances" | "sessions" | "projects" | "teams" | "invitees" | "projectTriggers" | "triggerSecrets">;
+export type AgentLedgerRows = Pick<LedgerState, "agents" | "versions" | "agentInstances" | "sessions" | "projects" | "invitees" | "projectTriggers" | "triggerSecrets">;
 
 const keep = <T>(rows: Readonly<Record<string, T>>, kept: (row: T, key: string) => boolean): Record<string, T> =>
     Object.fromEntries(Object.entries(rows).filter(([key, row]) => kept(row, key)));
@@ -75,13 +75,6 @@ export const withOwnedAgents = (ledger: AgentLedgerRows): AgentLedgerRows =>
             && !(row.agentId !== undefined && doomed.has(row.agentId))
             && !(row.projectId !== undefined && projects[row.projectId] === undefined)),
         projects,
-        teams: Object.fromEntries(Object.entries(ledger.teams).map(([key, team]) =>
-        {
-            const members = team.members.filter((member) => member.type !== "instance" || !gone.has(member.instanceId));
-            const { leadInstanceId, ...rest } = team;
-
-            return [key, { ...rest, members, ...(leadInstanceId === undefined || gone.has(leadInstanceId) ? {} : { leadInstanceId }) }];
-        })),
         invitees: Object.fromEntries(Object.entries(ledger.invitees)
             .filter(([projectId]) => projects[projectId] !== undefined)
             .map(([projectId, rows]) => [projectId, rows.filter((row) => row.type !== "instance" || (!gone.has(row.instanceId) && !stray.has(seatOf(projectId, row.instanceId))))])),

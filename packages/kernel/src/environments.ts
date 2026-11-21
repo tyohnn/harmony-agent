@@ -410,7 +410,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 턴을 시작한
  *    사람(`starter`, 그 턴을 연 말의 말한 이, 사람 없이 시작한 턴이면 `undefined`)이 있으면 실행 주체와 같으며, 그 자리에서 턴을 시작하는
  *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 고용한 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트를 맡은 고용한 에이전트의 세션도)만
- *    싣는다. 팀 채널 세션에는 싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
+ *    싣는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
 export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, starter: string | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>

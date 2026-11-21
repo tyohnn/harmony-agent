@@ -16,8 +16,7 @@ import { wakeSessions } from "./session-wakes";
 import { RELAY_TOOLS } from "./system-tools/relay";
 import { threadOpen } from "./system-tools/thread-open";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { startedOf } from "./testing/fixtures";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { ledProjectInLedger, startedOf } from "./testing/fixtures";
 import { runDeployment, tick } from "./wake";
 
 /**
@@ -25,7 +24,7 @@ import { runDeployment, tick } from "./wake";
  * 길마다 실제로 말을 보내고, 그 턴을 연 `user.said` 를 판정한다. 실물 턴은 같은 말(`saidOf` 와 같은 칸)로 고용한 에이전트 · 조직의 「늘 묻기」를
  * 허용으로 싣는다(`turn-real.ts`, 그 효과는 `unattended-tools.test.ts` 가 잰다). 턴은 재생으로 실행한다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피. 아침 정리: 초기 메시지가 있는 고용한 에이전트.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피. 아침 정리: 초기 메시지가 있는 고용한 에이전트.
  */
 const COPY = "가을 카피를 세 줄로 써 줘";
 const ASK = "근거 자료가 더 필요해요";
@@ -40,7 +39,7 @@ let temp: TempRoot;
 let config: KernelConfig;
 let schedule: KernelConfig;
 const cast = { lead: "", copy: "", morning: "" };
-let marketing: ChannelScope = { kind: "team", teamId: "" };
+let marketing: ChannelScope = { kind: "project", projectId: "" };
 
 const deploy = async (name: string, initialMessage?: string): Promise<string> =>
     (await hire((await createAgent(blankConfig(name), config)).id, { name, ...(initialMessage === undefined ? {} : { initialMessage }) }, config))?.id ?? "";
@@ -85,12 +84,7 @@ beforeAll(async () =>
     cast.copy = await deploy("카피");
     cast.morning = await deploy("아침 정리", MORNING);
 
-    const team = (await createTeam("마케팅", config))?.id ?? "";
-
-    await addTeamMember(team, { type: "instance", instanceId: cast.lead }, config);
-    await addTeamMember(team, { type: "instance", instanceId: cast.copy }, config);
-    await setTeamLead(team, cast.lead, config);
-    marketing = { kind: "team", teamId: team };
+    marketing = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy] }) };
 });
 
 afterAll(() => temp.cleanup());
@@ -122,7 +116,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         expect(toLead?.ok).toBe(true);
         expect(await unattended(lead, ASK)).toBe(true);
 
-        const toCopy = await tool("thread.send")?.call({ channel: `team:${marketing.kind === "team" ? marketing.teamId : ""}`, thread: rootId, member: "카피", text: SEND }, { sessionId: lead, instanceId: cast.lead }, config);
+        const toCopy = await tool("thread.send")?.call({ channel: `project:${marketing.projectId}`, thread: rootId, member: "카피", text: SEND }, { sessionId: lead, instanceId: cast.lead }, config);
 
         expect(toCopy?.ok).toBe(true);
         expect(await unattended(copySession, SEND)).toBe(true);

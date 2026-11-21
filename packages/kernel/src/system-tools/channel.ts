@@ -15,9 +15,9 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * 프로젝트의 대화를 읽는 시스템 도구 둘(10c). 7단계의 읽기 API 를 에이전트에게 연 것이다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - `project.read` · `project.search`(2026-11-18 에 `channel.*` 에서 이름을 바꿨다): 고용한 에이전트가 구성원인 프로젝트(와 팀 채널)만 읽고 찾는다.
- *   프로젝트의 대화는 사람이 코디네이터에게 한 말(채널 본문)이고, 스레드는 세션 하나의 전체 대화다. 팀은 템플릿으로 옮겨 가는 중이라 팀 채널도 같은
- *   도구로 받는다. 입력의 칸 이름 `channel` 은 그대로 둔다(`plan.*` · `thread.open` · `agent.list` 가 같은 칸을 쓰고, 녹화의 모델 입력도 그 이름이다).
+ * - `project.read` · `project.search`(2026-11-18 에 `channel.*` 에서 이름을 바꿨다): 고용한 에이전트가 구성원인 프로젝트만 읽고 찾는다.
+ *   프로젝트의 대화는 사람이 코디네이터에게 한 말(채널 본문)이고, 스레드는 세션 하나의 전체 대화다. 팀 채널은 2026-11-20 에 걷어 그 번호(`team:`)는
+ *   꼴에서 막는다. 입력의 칸 이름 `channel` 은 그대로 둔다(`plan.*` · `thread.open` · `agent.list` 가 같은 칸을 쓰고, 녹화의 모델 입력도 그 이름이다).
  *   채널을 비우면 구성원인 채널의 목록을 돌려준다. `project.search` 는 그 채널
  *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
  *   세션의 자격으로 호출해 받으므로 그 세션의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
@@ -33,10 +33,10 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ 이미 있는 스레드와 코디네이터 사이에서 말을 전하는 `thread.send` · `coordinator.send` 는 전하기 묶음(`./relay.ts`)에 있다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
  */
-const CHANNEL = /^(team|project):[^\s:]+$/;
+const CHANNEL = /^project:[^\s:]+$/;
 
 export const channel = Schema.String.check(Schema.isPattern(CHANNEL)).annotate({
-    description: "프로젝트 번호. 프로젝트는 `project:<프로젝트 번호>`, 팀 채널은 `team:<팀 번호>` 다. 그 드라이브 공간 번호와 같다. project_read 를 channel 없이 호출해 알아낸다",
+    description: "프로젝트 번호. `project:<프로젝트 번호>` 다. 그 드라이브 공간 번호와 같다. project_read 를 channel 없이 호출해 알아낸다",
 });
 
 export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
@@ -47,13 +47,13 @@ export const NO_CHANNEL = "그 프로젝트를 찾지 못했어요. 없는 프�
 export const NO_THREAD = "그 스레드를 찾지 못했어요. project_read 로 프로젝트의 대화를 읽어 메시지 번호를 확인해 주세요.";
 /**
  * 거절 글이 코디네이터를 멘션하는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
- * 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`).
+ * 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`). 「팀 코디네이터」는 2026-11-20 에 팀과 함께 걷었다.
  */
 export const roleOf = (scope: ChannelScope): string => channelRole(scope.kind);
 
 /**
  * 역할 이름에 받침에 맞는 조사를 붙인다. 「이」 자리에는 「이 · 가」, 「은」 자리에는 「은 · 는」 가운데 맞는 것이 선다.
- * 지금의 두 이름(팀 코디네이터 · 코디네이터)은 받침이 없어 「가」 · 「는」이다.
+ * 지금의 이름(코디네이터)은 받침이 없어 「가」 · 「는」이다.
  */
 export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =>
 {
@@ -230,7 +230,7 @@ const SEARCH_LIMIT = 30;
 
 export const projectSearch = defineTool({
     name: "project.search",
-    description: "이 에이전트가 구성원인 프로젝트(와 팀 채널)에서 사람이 코디네이터에게 한 말의 글과 스레드 세션의 제목, 그 드라이브 공간의 파일 경로를 찾는다(대소문자를 가리지 않는 부분 일치). channel 에 프로젝트 번호를 주면 그 프로젝트에서만 찾는다. 최근 것부터 돌려주고, 메시지 · 스레드는 메시지 번호 · channel · 시각 · 쓴 이 · 찾은 글 둘레를, 파일(match: file)은 channel · 고친 시각 · 공간 번호(space) · 경로를 싣는다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙고 space 가 주인 공간이다. 파일은 drive_read 의 space · path 에 그대로 주어 읽는다. 스레드(세션 하나)의 전체 대화는 project_read 에 thread 를 주어 읽는다.",
+    description: "이 에이전트가 구성원인 프로젝트에서 사람이 코디네이터에게 한 말의 글과 스레드 세션의 제목, 그 드라이브 공간의 파일 경로를 찾는다(대소문자를 가리지 않는 부분 일치). channel 에 프로젝트 번호를 주면 그 프로젝트에서만 찾는다. 최근 것부터 돌려주고, 메시지 · 스레드는 메시지 번호 · channel · 시각 · 쓴 이 · 찾은 글 둘레를, 파일(match: file)은 channel · 고친 시각 · 공간 번호(space) · 경로를 싣는다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙고 space 가 주인 공간이다. 파일은 drive_read 의 space · path 에 그대로 주어 읽는다. 스레드(세션 하나)의 전체 대화는 project_read 에 thread 를 주어 읽는다.",
     input: Schema.Struct({
         query: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "찾을 말" }),
         channel: Schema.optionalKey(channel),

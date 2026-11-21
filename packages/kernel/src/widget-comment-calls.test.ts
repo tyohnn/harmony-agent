@@ -12,9 +12,9 @@ import { kernelFor, localConfig, type KernelConfig } from "./config";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, forgetSessions, interruptSession } from "./sessions";
-import { createTeam } from "./teams";
 import { startInstanceSession } from "./turns";
 import { openThread, replyThread, widgetThreads } from "./widget-comments";
+import { projectInLedger } from "./testing/fixtures";
 
 /**
  * 댓글로 에이전트 멘션하기(2026-11-09, 2b). 녹화를 재생해 턴을 실행한다. 「할 일 카드를 보여 줘」 녹화가 화면(toolu_board)을 세우고,
@@ -106,8 +106,8 @@ const dmWithWidget = async (): Promise<string> =>
 
     deploymentId = (await hire(agent.id, { name: "하모니" }, jisu, NOW))?.id ?? "";
 
-    const team = await createTeam(`지수의 방 ${randomUUID()}`, jisu, NOW, { visibility: "private" });
-    const id = (await startInstanceSession(deploymentId, { text: "할 일 카드를 보여 줘" }, jisu, { channel: { key: `team:${team?.id ?? ""}` } }))?.id ?? "";
+    const team = await projectInLedger(`지수의 방 ${randomUUID()}`, jisu, { now: NOW, visibility: "private" });
+    const id = (await startInstanceSession(deploymentId, { text: "할 일 카드를 보여 줘" }, jisu, { channel: { key: `project:${team?.id ?? ""}` } }))?.id ?? "";
 
     await settle(id);
 
@@ -199,13 +199,13 @@ describe("댓글로 에이전트 멘션하기", () =>
     it("채널 세션에서 구성원이 아니면 에이전트를 멘션하지 못한다(forbidden). 볼 수 없는 채널의 세션은 404 다", async () =>
     {
         const dm = await dmWithWidget();
-        const team = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });
+        const team = await projectInLedger("공개 의논", jisu, { now: NOW, visibility: "public" });
         const channel = randomUUID();
 
         await jisu.store.createSession({
             id: channel,
             tenantId: jisu.tenantId,
-            header: { kind: "header", version: 1, prompt: "할 일 카드를 보여 줘", model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0.0.0", mode: "replay", channel: { key: `team:${team?.id ?? ""}` } },
+            header: { kind: "header", version: 1, prompt: "할 일 카드를 보여 줘", model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0.0.0", mode: "replay", channel: { key: `project:${team?.id ?? ""}` } },
             createdAt: NOW.toISOString(),
             instanceId: deploymentId,
         });

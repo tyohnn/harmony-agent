@@ -4,37 +4,35 @@ import type { Actor, ChannelScope, SpaceScope } from "@os-playground/agents";
 
 import { hashPassword } from "../auth/password";
 import { COLLEAGUE_USER, SEED_PASSWORD } from "../auth/seed";
-import { kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, type KernelConfig, type KernelEnv } from "../config";
+import { kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, systemKernel, type KernelConfig, type KernelEnv } from "../config";
+import { ensureDefaultProject } from "../default-projects";
 import { writeDriveFile } from "../drive";
-import { introduceMembers } from "../introductions";
-import { openProject } from "../projects";
-import { injectTemplate, openProjectFromTemplate } from "../template-inject";
-import { saveTemplate } from "../templates";
-import { addTeamMember, createTeam } from "../teams";
-import { CAMPLINE, DEMO_FILES, DEMO_MESSAGES, DEMO_PEOPLE, MARKETING_TEAM } from "./campline";
+import { createAgent, hire } from "../instances";
+import { inviteToProject, openProject } from "../projects";
+import { DEMO_FILES, DEMO_MESSAGES, DEMO_PEOPLE, MARKETING_AGENTS } from "./campline";
 
 /**
- * 개발 서버의 데모 데이터(2026-11-08). 로컬 조직 Playground 를 캠핑 용품 브랜드 「캠프라인」처럼 채워, 빈 화면이 아니라 실제와 비슷한 조직에서 시험하게 한다.
+ * 개발 서버의 데모 데이터(2026-11-08, 2026-11-20 에 프로젝트로 다시 짰다). 로컬 조직 Playground 를 캠핑 용품 브랜드 「캠프라인」처럼 채워, 빈 화면이 아니라
+ * 실제와 비슷한 조직에서 시험하게 한다.
  *
  * | 무엇 | 얼마나 |
  * |---|---|
- * | 사람 | 시드 계정 셋에 최도윤(디자인) · 정하은(고객 경험)을 더해 Playground 에 다섯 |
- * | 마케팅 팀 | 템플릿을 넣어 세운다: 에이전트 다섯(캠페인 매니저가 팀 코디네이터) · 주간 일정 둘 · 승인 마케터 이서연 · 팀 공간의 톤 가이드와 점검표 · 소개 글. 김지수 · 최도윤도 팀원이다 |
- * | 프로젝트 | 공개 「가을 캠페인」(템플릿의 폴더와 틀) · 비공개 「차박 매트 출시」 |
- * | 다른 팀 | 공개 「고객 경험」(정하은) · 비공개 「경영」(김지수) |
- * | 드라이브 · 메모리 | 공용 공간의 회사 소개 · 제품 목록, 팀과 프로젝트의 문서, 팀 · 프로젝트의 `memory/` |
- * | 채널 | 사람이 남긴 본문 몇 줄(아무도 호출하지 않는다) |
+ * | 사람 | 시드 계정 셋에 최도윤(디자인) · 정하은(고객 경험)을 더해 Playground 에 다섯. 사람마다 기본 프로젝트가 선다 |
+ * | 고용한 에이전트 | 마케팅의 다섯(캠페인 매니저 · 시장 리서처 · 카피라이터 · 콘텐츠 디자이너 · 성과 분석가) |
+ * | 프로젝트 | 공개 「가을 캠페인」(다섯을 더한다) · 비공개 「차박 매트 출시」. 코디네이터는 늘 하모니다 |
+ * | 드라이브 · 메모리 | 공용 공간의 회사 소개 · 제품 목록, 프로젝트의 문서와 `memory/` |
+ * | 채널 | 가을 캠페인에 사람이 남긴 본문 한 줄(아무도 호출하지 않는다) |
  *
- * ⚠ **화면과 같은 커널 함수로 만든다**(템플릿 넣기 · 프로젝트 열기 · 드라이브 쓰기). 그 함수들이 지키는 판정이 그대로 걸린다. DB 를 바로 호출하는
- *    것은 계정 · 구성원(로컬 시드와 같다)과 채널 본문의 사람 말(받는 이 없이 남기는 길이 커널에 없다)뿐이다.
- * ⚠ **세션을 하나도 열지 않는다.** 모델을 호출하지 않으므로 띄우는 것만으로 토큰이 나가지 않는다. 다만 고용한 에이전트는 활성으로 서므로 실물 모드에서는 일정
- *    (월요일 9시 리서치 · 금요일 17 · 18시 보고)이 오면 깬다.
- * ⚠ **한 번만 채운다.** Playground 에 「마케팅」 팀이 있으면 아무것도 하지 않는다. 다시 채우려면 `.sessions` 를 삭제하고 띄운다.
+ * ⚠ **화면과 같은 커널 함수로 만든다**(에이전트 고용하기 · 프로젝트 열기 · 에이전트 더하기 · 드라이브 쓰기). 그 함수들이 지키는 판정이 그대로 걸린다. DB 를 바로
+ *    호출하는 것은 계정 · 구성원(로컬 시드와 같다)과 채널 본문의 사람 말(받는 이 없이 남기는 길이 커널에 없다)뿐이다.
+ * ⚠ **세션을 하나도 열지 않는다.** 모델을 호출하지 않으므로 띄우는 것만으로 토큰이 나가지 않는다.
+ * ⚠ **한 번만 채운다.** Playground 에 「가을 캠페인」이 있으면 아무것도 하지 않는다. 다시 채우려면 `.sessions` 를 삭제하고 띄운다.
+ * ⚠ 팀 템플릿으로 세우던 「마케팅」 팀과 「고객 경험」 · 「경영」 팀은 팀과 함께 걷었다(2026-11-20).
  * ⚠ 이 함수를 호출할지는 창이 정한다(개발 서버 · 로컬 어댑터일 때만, `apps/shell/src/instrumentation.ts`).
  */
-export const DEMO_TEAM_NAME = "마케팅";
+export const DEMO_PROJECT_NAME = "가을 캠페인";
 
-export type DemoSeed = { readonly kind: "seeded"; readonly teamId: string } | { readonly kind: "skipped" } | { readonly kind: "failed"; readonly step: string };
+export type DemoSeed = { readonly kind: "seeded"; readonly projectId: string } | { readonly kind: "skipped" } | { readonly kind: "failed"; readonly step: string };
 
 const iso = (now: Date): string => now.toISOString();
 
@@ -47,6 +45,7 @@ const seedPeople = async (env: KernelEnv, now: Date): Promise<void> =>
     for (const person of DEMO_PEOPLE)
     {
         await env.store.ensureMember(LOCAL_TENANT.id, { userId: person.userId, role: "member", name: person.name }, iso(now));
+        await ensureDefaultProject(systemKernel(LOCAL_TENANT.id, "script", env), person.userId, now);
 
         if (await env.store.findLocalAccount(person.email) === undefined)
         {
@@ -55,11 +54,31 @@ const seedPeople = async (env: KernelEnv, now: Date): Promise<void> =>
     }
 };
 
+/** 마케팅의 다섯을 고용하고 고용한 에이전트의 번호를 차례대로 돌려준다. 하나라도 못 세우면 `undefined` 다 */
+const hireMarketing = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<string> | undefined> =>
+{
+    const hired: Array<string> = [];
+
+    for (const { config: draft, budgetUsd } of MARKETING_AGENTS)
+    {
+        const agent = await createAgent(draft, config, now);
+        const deployment = await hire(agent.id, { name: draft.name, ...(budgetUsd === undefined ? {} : { budgetUsd }) }, config, now);
+
+        if (deployment === undefined)
+        {
+            return undefined;
+        }
+
+        hired.push(deployment.id);
+    }
+
+    return hired;
+};
+
 const writeAll = async (scope: SpaceScope, files: ReadonlyArray<{ readonly path: string; readonly content: string }>, config: KernelConfig, now: Date): Promise<boolean> =>
 {
     for (const file of files)
     {
-        // ⚠ 템플릿이 먼저 쓴 프레임(캠페인 브리프)은 버전 1 이 있어 baseVersion 을 주지 않고 새 버전으로 덮는다
         const written = await writeDriveFile(scope, { path: file.path, content: file.content }, { type: "user_actor", userId: LOCAL_USER.id }, config, now);
 
         if (written?.kind !== "written")
@@ -83,75 +102,46 @@ const say = async (channel: ChannelScope, lines: ReadonlyArray<{ readonly by: "o
 export const seedDemo = async (env: KernelEnv, now: Date = new Date()): Promise<DemoSeed> =>
 {
     const owner = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, env);
-    const teams = await env.store.listTeams(LOCAL_TENANT.id);
+    const projects = await env.store.listProjects(LOCAL_TENANT.id);
 
-    if (teams.some((team) => team.name === DEMO_TEAM_NAME))
+    if (projects.some((project) => project.name === DEMO_PROJECT_NAME && project.isDefault !== true))
     {
         return { kind: "skipped" };
     }
 
     await seedPeople(env, now);
 
-    const saved = await saveTemplate(MARKETING_TEAM, {}, owner, now);
+    const marketing = await hireMarketing(owner, now);
 
-    if (saved.kind !== "saved")
+    if (marketing === undefined)
     {
-        return { kind: "failed", step: "template" };
+        return { kind: "failed", step: "agents" };
     }
 
-    const injected = await injectTemplate({
-        templateId: saved.template.id,
-        version: saved.template.version,
-        tenantId: LOCAL_TENANT.id,
-        values: { company: CAMPLINE.name, site: CAMPLINE.site, competitors: CAMPLINE.competitors },
-        approvers: { marketer: COLLEAGUE_USER.id },
-        by: LOCAL_USER.id,
-        teamName: DEMO_TEAM_NAME,
-    }, owner, now);
-
-    if (injected.kind !== "injected")
-    {
-        return { kind: "failed", step: "inject" };
-    }
-
-    const teamId = injected.team.id;
-
-    await introduceMembers(teamId, injected.introductions.map((intro) => ({
-        instanceId: intro.instanceId,
-        text: `안녕하세요, ${intro.role}예요.${intro.lead ? " 이 팀의 팀 코디네이터예요." : ""}\n하는 일: ${intro.line}`,
-    })), owner, now);
-    // ⚠ 김지수(소유자)도 팀원으로 둔다. 소유자는 팀원이 아니어도 모두 보지만, 팀원이 아니면 채널에서 말하려면 먼저 「참여하기」를 눌러야 한다
-    await addTeamMember(teamId, who("owner"), owner, now);
-    await addTeamMember(teamId, who("designer"), owner, now);
-
-    const autumn = await openProjectFromTemplate(teamId, "가을 캠페인", LOCAL_USER.id, owner, now);
+    const autumn = await openProject({ name: DEMO_PROJECT_NAME, visibility: "public", purpose: "캠프라인의 가을 시즌 캠페인을 기획하고 카피 · 이미지 · 성과 보고까지 마쳐요." }, owner, now);
 
     if (autumn.kind !== "opened")
     {
         return { kind: "failed", step: "autumn" };
     }
 
-    const launch = await openProject({ name: "차박 매트 출시", teamIds: [], originTeamId: teamId, visibility: "private", purpose: "12월 신제품 차박 매트의 출시 준비를 공개 전까지 이 안에서만 해요." }, owner, now);
+    for (const instanceId of marketing)
+    {
+        if (typeof await inviteToProject(autumn.project.id, { type: "instance", instanceId }, owner, now) !== "object")
+        {
+            return { kind: "failed", step: "invite" };
+        }
+    }
+
+    const launch = await openProject({ name: "차박 매트 출시", visibility: "private", purpose: "12월 신제품 차박 매트의 출시 준비를 공개 전까지 이 안에서만 해요." }, owner, now);
 
     if (launch.kind !== "opened")
     {
         return { kind: "failed", step: "launch" };
     }
 
-    const care = await createTeam("고객 경험", owner, now, { purpose: "주문 · 교환 · 수리 문의를 받고 자주 묻는 질문을 다듬어요.", joinCreator: false });
-    const board = await createTeam("경영", owner, now, { visibility: "private", purpose: "예산 · 채용 · 거래처 계약을 정해요." });
-    const careId = care?.id;
-
-    if (careId === undefined || board === undefined)
-    {
-        return { kind: "failed", step: "teams" };
-    }
-
-    await addTeamMember(careId, { type: "user", userId: DEMO_PEOPLE[1]?.userId ?? LOCAL_USER.id }, owner, now);
-
     const places: ReadonlyArray<readonly [SpaceScope, ReadonlyArray<{ readonly path: string; readonly content: string }>]> = [
         [{ kind: "org" }, DEMO_FILES.org],
-        [{ kind: "team", teamId }, DEMO_FILES.team],
         [{ kind: "project", projectId: autumn.project.id }, DEMO_FILES.autumn],
         [{ kind: "project", projectId: launch.project.id }, DEMO_FILES.launch],
     ];
@@ -165,8 +155,7 @@ export const seedDemo = async (env: KernelEnv, now: Date = new Date()): Promise<
         }
     }
 
-    await say({ kind: "team", teamId }, DEMO_MESSAGES.team, owner, now);
     await say({ kind: "project", projectId: autumn.project.id }, DEMO_MESSAGES.autumn, owner, now);
 
-    return { kind: "seeded", teamId };
+    return { kind: "seeded", projectId: autumn.project.id };
 };

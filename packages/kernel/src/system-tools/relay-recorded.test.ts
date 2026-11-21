@@ -15,9 +15,9 @@ import { findRoot, localConfig } from "../config";
 import { createAgent, hire } from "../instances";
 import { createNormalizer } from "../normalize";
 import { forgetSessions, live } from "../registry";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
+import { ledProjectInLedger } from "../testing/fixtures";
 import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
@@ -145,13 +145,15 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
         expect([fold(copyEvents).result?.costUsd ?? 1, fold(dayEvents).result?.costUsd ?? 1].every((cost) => cost < 0.01)).toBe(true);
     });
 
-    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
+    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다. 걷은 팀 채널 · 공간(team:, 2026-11-20)을 가리킨 값만 이제 꼴에서 막힌다", () =>
     {
+        const walked = (call: Called): boolean => isRecord(call.input) && [call.input.space, call.input.channel].some((value) => typeof value === "string" && value.startsWith("team:"));
+
         for (const call of callsOf([...copyEvents, ...dayEvents, ...researchEvents]).filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 
-            expect(tool === undefined ? false : Result.isSuccess(Schema.decodeUnknownResult(tool.input)(call.input))).toBe(true);
+            expect(tool === undefined ? false : Result.isSuccess(Schema.decodeUnknownResult(tool.input)(call.input))).toBe(!walked(call));
         }
     });
 
@@ -183,15 +185,8 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
         const lead = await deploy("팀장");
         const copy = await deploy("카피");
         const research = await deploy("리서처");
-        const team = await createTeam("마케팅", config);
-        const scope = { kind: "team", teamId: team?.id ?? "" } as const;
-
-        for (const member of [lead, copy, research])
-        {
-            await addTeamMember(scope.teamId, { type: "instance", instanceId: member }, config);
-        }
-
-        await setTeamLead(scope.teamId, lead, config);
+        // ⚠ 뜰 때는 팀 채널이었다. 팀을 걷어(2026-11-20) 같은 구성의 프로젝트 채널에서 재생한다. 재생은 말로 녹화를 찾으므로 채널의 종류와 상관없다
+        const scope = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: lead, invitees: [copy, research] }) } as const;
 
         const posted = await postToChannel(scope, { text: `@카피 ${recordings.copy.header.prompt}` }, config);
         const copySession = posted.kind === "posted" ? posted.sessionId ?? "" : "";
@@ -213,7 +208,7 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
         await vi.waitFor(() => expect(replayed(day?.id ?? "").some((event) => event.kind === "session.finished")).toBe(true));
         vi.unstubAllEnvs();
 
-        expect(day).toMatchObject({ instanceId: lead, header: { channel: { key: `team:${scope.teamId}` } } });
+        expect(day).toMatchObject({ instanceId: lead, header: { channel: { key: `project:${scope.projectId}` } } });
         expect(firstTurn()[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "", hops: 1 } });
         expect(firstTurn().filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
         expect(fold(replayed(copySession)).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain("팀장에게 전했어요");

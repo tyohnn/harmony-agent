@@ -121,7 +121,7 @@ export interface Agent
     readonly archived: boolean;
     /**
      * 만든 사람(2026-11-20, `agent-owner.ts`). 정의는 만든 사람의 것이라 그 사람만 읽고 고치고 보관하고 그 정의로 고용한다.
-     * 없는 것은 운영이 관리하는 정의(하모니)뿐이다. 표 `os.agent` 의 `created_by` 와 짝이다(`20261120000000_person_agent.sql`)
+     * 없는 것은 운영이 관리하는 정의(하모니)뿐이다. 표 `os.agent` 의 `created_by` 와 짝이다(`20261121000000_person_agent.sql`)
      */
     readonly createdBy?: string;
 }

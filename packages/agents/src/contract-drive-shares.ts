@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn, makerIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
 import type { FileAuthor, SpaceScope } from "./drive";
 import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
@@ -34,17 +34,17 @@ export const driveShareContract = (ready: () => Promise<Store>, a: string, b: st
 
         await store.ensureMember(tenantId, { userId: person, role: "member", name: "서준" });
 
-        const design = await store.createTeam(tenantId, { id: id(), name: "디자인", createdAt: at(0) });
-        const planning = await store.createTeam(tenantId, { id: id(), name: "기획", createdAt: at(0) });
-        const project = await store.createProject(tenantId, { createdBy: await makerIn(store, tenantId), id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [design.id, planning.id], originTeamId: design.id, coordinator: await coordinatorIn(store, tenantId) });
+        const design = await projectIn(store, tenantId, "디자인");
+        const planning = await projectIn(store, tenantId, "기획");
+        const project = await store.createProject(tenantId, { createdBy: await makerIn(store, tenantId), id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: SpaceScope): Promise<string> => (await store.ensureSpace(tenantId, { id: id(), scope, createdAt: at(0) }))?.id ?? "";
-        const owner = await space({ kind: "team", teamId: design.id });
-        const other = await space({ kind: "team", teamId: planning.id });
+        const owner = await space({ kind: "project", projectId: design.id });
+        const other = await space({ kind: "project", projectId: planning.id });
         const target = await space({ kind: "project", projectId: project?.id ?? "" });
         const written = await store.writeDriveFile(tenantId, owner, { id: id(), fileId: id(), path: "시안/D.md", blob: blob("첫 시안"), author, now: at(1) });
         const fileId = typeof written === "object" ? written.fileId : "";
 
-        return { person, author, owner, other, target, fileId, scopes: { owner: { kind: "team", teamId: design.id }, other: { kind: "team", teamId: planning.id }, target: { kind: "project", projectId: project?.id ?? "" } } as const };
+        return { person, author, owner, other, target, fileId, scopes: { owner: { kind: "project", projectId: design.id }, other: { kind: "project", projectId: planning.id }, target: { kind: "project", projectId: project?.id ?? "" } } as const };
     };
 
     it("파일을 다른 공간에 공유하면 공유받은 공간의 목록에 주인 공간의 지금 파일과 함께 서고, 그 파일의 공유 목록에도 선다", async () =>

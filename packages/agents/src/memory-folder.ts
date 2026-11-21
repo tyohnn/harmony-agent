@@ -1,7 +1,7 @@
 import { clipTokens, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { hasAgentSpace, validDrivePath, type SpaceScope } from "./drive";
 import { metaOfFields, type MemoryMeta, type MemoryStatus } from "./memory-meta";
-import { sameActor, type Roster } from "./team";
+import { sameActor, type Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
@@ -46,7 +46,7 @@ export const MEMORY_INDEX_BYTES = 25_000;
 /** 메모리 파일 하나의 상한. 옛 메모리 저장소의 상한(100KB)을 이어 쓴다 */
 export const MEMORY_FILE_BYTES = 100 * 1024;
 
-/** 팀 · 프로젝트의 MEMORY.md 의 상한(어림 토큰). 걷은 채널 요약(`summary.update`)의 상한을 그대로 둔다 */
+/** 프로젝트의 MEMORY.md 의 상한(어림 토큰). 걷은 채널 요약(`summary.update`)의 상한을 그대로 둔다 */
 export const CHANNEL_INDEX_TOKENS = SUMMARY_TOKEN_LIMIT;
 
 /** `memory/` 아래 경로인가 */
@@ -201,7 +201,7 @@ export const resolveMemoryPath = (places: ReadonlyArray<MemoryPlace>, raw: strin
 /** 공간 안의 `memory/…` 경로를 메모리 도구의 경로로 */
 export const toolPathOf = (place: MemoryPlace, path: string): string => `${place.root}${path.slice(MEMORY_FOLDER.length)}`;
 
-/** 그 에이전트가 그 자리의 MEMORY.md 를 고칠 수 있는가. 프로젝트(옛 팀)는 그 채널의 코디네이터만, 에이전트(옛 DM)는 그 에이전트가 고친다 */
+/** 그 에이전트가 그 자리의 MEMORY.md 를 고칠 수 있는가. 프로젝트는 그 채널의 코디네이터만, 에이전트(옛 DM)는 그 에이전트가 고친다 */
 export const indexWriter = (place: MemoryPlace, roster: Roster, instanceId: string): boolean => spaceIndexWriter(place.space, roster, instanceId);
 
 /** 그 에이전트가 그 공간의 MEMORY.md 를 고칠 수 있는가. 드라이브 API 가 세션의 쓰기를 받을 때도 같은 판정을 지난다. 공용 공간에는 메모리가 없다 */
@@ -209,8 +209,6 @@ export const spaceIndexWriter = (space: SpaceScope, roster: Roster, instanceId: 
 {
     switch (space.kind)
     {
-        case "team":
-            return roster.teams.some((team) => team.id === space.teamId && team.leadInstanceId === instanceId);
         case "project":
             return roster.projects.some((project) => project.id === space.projectId && sameActor(project.coordinator, { type: "instance", instanceId }));
         case "agent":

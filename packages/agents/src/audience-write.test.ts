@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict } from "./audience-write";
-import type { Actor, Roster, Team } from "./team";
+import type { Actor, ChannelVisibility, Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
@@ -17,39 +17,37 @@ const ID = { owner: "u-owner", minji: "u-minji", seojun: "u-seojun" } as const;
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visibility"]): Team => ({
+/** 팀을 걷어(2026-11-20) 구성원이 있는 채널은 프로젝트다. 더한 이가 구성원이고, 사람이 있으면 첫 사람이 만든 사람이다 */
+const team = (id: string, members: ReadonlyArray<Actor>, visibility?: ChannelVisibility): Roster["projects"][number] => ({
     id,
-    tenantId: "t",
-    name: id,
-    slug: id,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
+    createdBy: members.flatMap((member) => (member.type === "user" ? [member.userId] : []))[0] ?? "nobody",
+    coordinator: { type: "instance", instanceId: "harmony" },
+    invitees: members.map((member) => ({ ...member, invitedAt: at })),
     ...(visibility === undefined ? {} : { visibility }),
 });
 
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
     instanceIds: ["카피", "그림"],
-    teams: [
+    projects: [
         team("marketing", [user(ID.minji), user(ID.seojun), agent("카피")]),
         team("secret", [user(ID.minji), agent("카피")], "private"),
         team("design", [agent("그림")]),
         team("vault", [agent("카피")], "private"),
     ],
-    projects: [],
 };
 
-const marketing = { kind: "team", teamId: "marketing" } as const;
-const secret = { kind: "team", teamId: "secret" } as const;
-const design = { kind: "team", teamId: "design" } as const;
-const vault = { kind: "team", teamId: "vault" } as const;
+const marketing = { kind: "project", projectId: "marketing" } as const;
+const secret = { kind: "project", projectId: "secret" } as const;
+const design = { kind: "project", projectId: "design" } as const;
+const vault = { kind: "project", projectId: "vault" } as const;
 
 const inSecret: Audience = { kind: "channel", channel: secret };
 const inMarketing: Audience = { kind: "channel", channel: marketing };
 const dmMinji: Audience = { kind: "person", userId: ID.minji };
 const nobody: Audience = { kind: "org" };
 
-const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, createdBy: "u-maker", teamIds: [], invitees: [], coordinator: { type: "instance", instanceId: "코디네이터" }, visibility });
+const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, createdBy: "u-maker", invitees: [], coordinator: { type: "instance", instanceId: "코디네이터" }, visibility });
 
 describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
 {
@@ -75,7 +73,7 @@ describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
 
     it("없는 채널에는 쓰지 않는다", () =>
     {
-        expect(audienceCoversChannel(inMarketing, { kind: "team", teamId: "gone" }, roster)).toBe(false);
+        expect(audienceCoversChannel(inMarketing, { kind: "project", projectId: "gone" }, roster)).toBe(false);
     });
 
     it("에이전트는 청중이 넓어도 자기가 구성원인 채널에만 쓴다", () =>
@@ -102,16 +100,16 @@ describe("쓰는 드라이브 공간은 지금 청중보다 넓지 않다", () =
         const withProjects: Roster = { ...roster, projects: [project("open", "public"), project("closed", "private")] };
         const inClosed: Audience = { kind: "channel", channel: { kind: "project", projectId: "closed" } };
 
-        expect(audienceCoversSpace(inSecret, { kind: "team", teamId: "marketing" }, roster)).toBe(false);
-        expect(audienceCoversSpace(inSecret, { kind: "team", teamId: "secret" }, roster)).toBe(true);
+        expect(audienceCoversSpace(inSecret, { kind: "project", projectId: "marketing" }, roster)).toBe(false);
+        expect(audienceCoversSpace(inSecret, { kind: "project", projectId: "secret" }, roster)).toBe(true);
         expect(audienceCoversSpace(inClosed, { kind: "project", projectId: "open" }, withProjects)).toBe(false);
         expect(audienceCoversSpace(inClosed, { kind: "project", projectId: "closed" }, withProjects)).toBe(true);
     });
 
     it("에이전트는 청중이 넓어도 쓸 수 있는 공간에만 쓴다", () =>
     {
-        expect(agentWritesSpace(roster, "그림", inMarketing, { kind: "team", teamId: "marketing" })).toBe(false);
-        expect(agentWritesSpace(roster, "카피", inMarketing, { kind: "team", teamId: "marketing" })).toBe(true);
+        expect(agentWritesSpace(roster, "그림", inMarketing, { kind: "project", projectId: "marketing" })).toBe(false);
+        expect(agentWritesSpace(roster, "카피", inMarketing, { kind: "project", projectId: "marketing" })).toBe(true);
         expect(agentWritesSpace(roster, "카피", inSecret, { kind: "org" })).toBe(false);
     });
 });
@@ -122,8 +120,8 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
 
     it("DM 의 대화가 그 사람이 쓸 수 있는 팀 공간 · 채널에 쓰려 하면 그 사람에게 묻는다. 공개 채널이든 비공개 채널이든 같다", () =>
     {
-        expect(spaceWriteVerdict(dmMinji, { kind: "team", teamId: "marketing" }, roster)).toBe("ask");
-        expect(spaceWriteVerdict(dmMinji, { kind: "team", teamId: "secret" }, roster)).toBe("ask");
+        expect(spaceWriteVerdict(dmMinji, { kind: "project", projectId: "marketing" }, roster)).toBe("ask");
+        expect(spaceWriteVerdict(dmMinji, { kind: "project", projectId: "secret" }, roster)).toBe("ask");
         expect(channelWriteVerdict(dmMinji, marketing, roster)).toBe("ask");
         expect(channelWriteVerdict(dmMinji, secret, roster)).toBe("ask");
     });
@@ -135,16 +133,16 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
 
     it("DM 을 연 사람이 쓸 수 없는 공간 · 채널은 묻지 않고 거절한다", () =>
     {
-        expect(spaceWriteVerdict(dmSeojun, { kind: "team", teamId: "secret" }, roster)).toBe("wider");
-        expect(spaceWriteVerdict(dmSeojun, { kind: "team", teamId: "design" }, roster)).toBe("wider");
+        expect(spaceWriteVerdict(dmSeojun, { kind: "project", projectId: "secret" }, roster)).toBe("wider");
+        expect(spaceWriteVerdict(dmSeojun, { kind: "project", projectId: "design" }, roster)).toBe("wider");
         expect(channelWriteVerdict(dmSeojun, design, roster)).toBe("wider");
         expect(channelWriteVerdict(dmMinji, vault, roster)).toBe("wider");
-        expect(channelWriteVerdict(dmMinji, { kind: "team", teamId: "gone" }, roster)).toBe("wider");
+        expect(channelWriteVerdict(dmMinji, { kind: "project", projectId: "gone" }, roster)).toBe("wider");
     });
 
     it("비공개 채널의 대화는 더 넓은 자리에 쓰려 해도 묻지 않고 거절한다", () =>
     {
-        expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "marketing" }, roster)).toBe("wider");
+        expect(spaceWriteVerdict(inSecret, { kind: "project", projectId: "marketing" }, roster)).toBe("wider");
         expect(spaceWriteVerdict(inSecret, { kind: "org" }, roster)).toBe("wider");
         expect(channelWriteVerdict(inSecret, marketing, roster)).toBe("wider");
         expect(channelWriteVerdict(inSecret, vault, roster)).toBe("wider");
@@ -152,7 +150,7 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
 
     it("지금 청중 안의 자리는 묻지 않고 쓴다", () =>
     {
-        expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "secret" }, roster)).toBe("covered");
+        expect(spaceWriteVerdict(inSecret, { kind: "project", projectId: "secret" }, roster)).toBe("covered");
         expect(channelWriteVerdict(inMarketing, secret, roster)).toBe("covered");
         expect(spaceWriteVerdict(nobody, { kind: "org" }, roster)).toBe("covered");
     });

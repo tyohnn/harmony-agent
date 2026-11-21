@@ -12,40 +12,26 @@ import {
     type MemoryCapture,
 } from "./memory-capture";
 import type { SpaceScope } from "./drive";
-import type { Actor, Roster, Team } from "./team";
+import type { Actor, Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
  * 메모리의 날것(capture)과 정리기가 쓸 수 있는 자리(2026-11-06). 정리기는 프로젝트 대화와 프로젝트 공간에 올린 파일의 날것을 그 프로젝트의 메모리에만
- * 정리한다(2026-11-18, 사람의 결정). 에이전트 · 팀 · DM 공간에는 쓰지 않는다. 이 판정이 정리기의 자리 규칙의 정본이다.
+ * 정리한다(2026-11-18, 사람의 결정). 에이전트 · DM 공간에는 쓰지 않는다. 이 판정이 정리기의 자리 규칙의 정본이다.
  *
- * 명부: 카피는 마케팅(공개) · 비밀(비공개) 팀의 팀원이다. 캠페인 프로젝트(공개)에 마케팅이 참여하고, 기밀 프로젝트(비공개)에는 비밀 팀이 참여한다.
+ * 명부: 캠페인 프로젝트(공개)에는 민지 · 카피 · 팀장이 함께하고 팀장이 코디네이터다. 기밀 프로젝트(비공개)에는 민지 · 카피가 함께하고 카피가 코디네이터다.
  */
 const at = "2026-11-06T00:00:00.000Z";
 
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-const team = (id: string, name: string, members: ReadonlyArray<Actor>, extra: Partial<Team> = {}): Team => ({
-    id,
-    tenantId: "t",
-    name,
-    slug: name,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
-    ...extra,
-});
-
 const roster: Roster = {
     members: [{ userId: "민지", role: "member" }, { userId: "서연", role: "member" }, { userId: "주인", role: "owner" }],
     instanceIds: ["카피", "팀장"],
-    teams: [
-        team("marketing", "마케팅", [user("민지"), agent("카피"), agent("팀장")], { leadInstanceId: "팀장" }),
-        team("secret", "비밀", [user("민지"), agent("카피")], { visibility: "private", leadInstanceId: "카피" }),
-    ],
     projects: [
-        { id: "campaign", createdBy: "u-maker", teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] },
-        { id: "hush", createdBy: "u-maker", teamIds: ["secret"], originTeamId: "secret", coordinator: { type: "instance", instanceId: "카피" }, invitees: [], visibility: "private" },
+        { id: "campaign", createdBy: "u-maker", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [user("민지"), agent("카피")].map((member) => ({ ...member, invitedAt: at })) },
+        { id: "hush", createdBy: "u-maker", coordinator: { type: "instance", instanceId: "카피" }, invitees: [{ ...user("민지"), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -98,10 +84,9 @@ describe("정리기가 쓰는 자리는 프로젝트 메모리뿐이다", () =>
         expect(roots(project("hush"))).toEqual(["/memories/project"]);
     });
 
-    it("팀 채널 · 조직 · 사람의 날것은 정리할 자리가 없다", () =>
+    it("조직 · 사람의 날것과 없는 프로젝트의 날것은 정리할 자리가 없다", () =>
     {
-        expect(roots({ kind: "channel", channel: { kind: "team", teamId: "marketing" } })).toEqual([]);
-        expect(roots({ kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual([]);
+        expect(roots({ kind: "channel", channel: { kind: "project", projectId: "ghost" } })).toEqual([]);
         expect(roots({ kind: "org" })).toEqual([]);
         expect(roots({ kind: "person", userId: "민지" })).toEqual([]);
     });
@@ -112,13 +97,12 @@ describe("정리기가 쓰는 자리는 프로젝트 메모리뿐이다", () =>
         expect(roots(project("hush"), { instanceId: "팀장" })).toEqual([]);
     });
 
-    it("프로젝트 공간에 올린 파일만 정리하고 팀 공간의 파일은 정리하지 않는다", () =>
+    it("프로젝트 공간에 올린 파일만 정리하고 공용 공간의 파일은 정리하지 않는다", () =>
     {
         const noInstance = (space: SpaceScope, audience: Audience): ReadonlyArray<string> =>
             compileTargets({ audience, source: { type: "file", space, path: "a.md", fileId: "f", version: 1 } }, roster).map((place) => place.root);
 
         expect(noInstance({ kind: "project", projectId: "campaign" }, project("campaign"))).toEqual(["/memories/project"]);
-        expect(noInstance({ kind: "team", teamId: "marketing" }, { kind: "channel", channel: { kind: "team", teamId: "marketing" } })).toEqual([]);
         expect(noInstance({ kind: "org" }, { kind: "org" })).toEqual([]);
     });
 });
@@ -134,10 +118,10 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, { instanceId: "카피", audience: campaign }, { kind: "project", projectId: "campaign" }, "briefs/a.md")).toBe(false);
     });
 
-    it("에이전트 · 팀 · DM 공간은 누구의 날것으로도 읽지도 쓰지도 않는다", () =>
+    it("에이전트 · DM 공간은 누구의 날것으로도 읽지도 쓰지도 않는다", () =>
     {
-        const spaces: ReadonlyArray<SpaceScope> = [{ kind: "agent", instanceId: "카피" }, { kind: "team", teamId: "marketing" }, { kind: "dm", instanceId: "카피", userId: "민지" }];
-        const audiences: ReadonlyArray<Audience> = [campaign, { kind: "channel", channel: { kind: "team", teamId: "marketing" } }, { kind: "person", userId: "민지" }, { kind: "org" }];
+        const spaces: ReadonlyArray<SpaceScope> = [{ kind: "agent", instanceId: "카피" }, { kind: "dm", instanceId: "카피", userId: "민지" }];
+        const audiences: ReadonlyArray<Audience> = [campaign, { kind: "person", userId: "민지" }, { kind: "org" }];
 
         for (const space of spaces)
         {

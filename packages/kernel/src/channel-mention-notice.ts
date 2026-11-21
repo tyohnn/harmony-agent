@@ -32,13 +32,12 @@ export const notifyMentions = async (message: MentionedMessage, config: KernelCo
         return [];
     }
 
-    const [members, instances, teams, projects] = await Promise.all([
+    const [members, instances, projects] = await Promise.all([
         config.store.listMembers(config.tenantId),
         config.store.listAgentInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
         config.store.listProjects(config.tenantId),
     ]);
-    const roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+    const roster = { members, instanceIds: instances.map((instance) => instance.id), projects };
     const people = members
         .filter((member) => isChannelMember(roster, message.channel, { type: "user", userId: member.userId }))
         .map((member) => ({ userId: member.userId, name: member.name ?? "" }));

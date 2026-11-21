@@ -3,7 +3,7 @@
 import { Button } from "@os-playground/ui/components/button";
 import { Hash, Lock } from "@os-playground/ui/icons";
 
-import type { Visibility } from "@/lib/teamsApi";
+import type { Visibility } from "@/lib/projectApi";
 
 /**
  * 채널의 공개 범위 선택(12b). 팀 · 프로젝트를 만들 때 함께 선택하고, 기본은 공개다. 선택한 쪽이 누구에게 보이는지 한 줄로 알린다.

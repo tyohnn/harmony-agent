@@ -53,15 +53,13 @@ export const seatFolder = (seat: string): string | undefined =>
     return parts.map((part) => part.replaceAll(":", "-")).join("/");
 };
 
-/** 공유받은 파일의 주인 공간이 서는 폴더. 팀은 슬러그(없으면 번호), 나머지는 종류와 번호다 */
-export const sharedFolder = (owner: SpaceScope, teams: ReadonlyArray<{ readonly id: string; readonly slug: string }>): string =>
+/** 공유받은 파일의 주인 공간이 서는 폴더. 종류와 번호다(팀 공간의 슬러그 폴더는 2026-11-20 에 팀과 함께 걷었다) */
+export const sharedFolder = (owner: SpaceScope): string =>
 {
     switch (owner.kind)
     {
         case "org":
             return `${SHARED_FOLDER}/org`;
-        case "team":
-            return `${SHARED_FOLDER}/team-${teams.find((team) => team.id === owner.teamId)?.slug ?? owner.teamId}`;
         case "project":
             return `${SHARED_FOLDER}/project-${owner.projectId}`;
         case "agent":
@@ -90,7 +88,7 @@ export interface SlotListing
 }
 
 /** 자리의 디스크에 맞출 파일 모두. 공간의 차례대로, 공유받은 파일은 처음 나온 자리에 한 번만 선다 */
-export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyArray<SlotListing>, teams: ReadonlyArray<{ readonly id: string; readonly slug: string }>): ReadonlyArray<MirrorFile> =>
+export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyArray<SlotListing>): ReadonlyArray<MirrorFile> =>
 {
     const seen = new Set<string>();
     const mirrored: Array<MirrorFile> = [];
@@ -106,7 +104,7 @@ export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyAr
                 continue;
             }
 
-            const file = `${owner === undefined ? slot.folder : sharedFolder(owner, teams)}/${entry.path}`;
+            const file = `${owner === undefined ? slot.folder : sharedFolder(owner)}/${entry.path}`;
 
             if (!seen.has(file))
             {

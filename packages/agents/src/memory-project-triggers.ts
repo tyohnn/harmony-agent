@@ -1,7 +1,7 @@
 import { ofTenant, type LedgerState } from "./ledger";
 import type { ProjectTrigger } from "./project-trigger";
 import type { Store } from "./store";
-import { sameActor } from "./team";
+import { sameActor } from "./roster";
 
 export type ProjectTriggerLedger = Pick<Store, "listProjectTriggers" | "getProjectTrigger" | "addProjectTriggers" | "updateProjectTrigger" | "getProjectTriggerSecret" | "setProjectTriggerSecret" | "setTriggerSubscription" | "claimTriggerRun">;
 

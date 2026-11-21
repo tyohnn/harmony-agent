@@ -33,7 +33,7 @@ export interface AgentInstance
     readonly hiredAt: string;
     /**
      * 고용한 사람(2026-11-20, `agent-owner.ts`). 고용한 에이전트는 고용한 사람의 것이라 그 사람만 보고 움직이며 그 에이전트 공간을 읽고 쓴다.
-     * 없는 것은 하모니의 내부 줄뿐이다. 표 `os.agent_instance` 의 `hired_by` 와 짝이다(`20261120000000_person_agent.sql`)
+     * 없는 것은 하모니의 내부 줄뿐이다. 표 `os.agent_instance` 의 `hired_by` 와 짝이다(`20261121000000_person_agent.sql`)
      */
     readonly hiredBy?: string;
     /**

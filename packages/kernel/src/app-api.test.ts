@@ -14,10 +14,9 @@ import { writeDriveFile } from "./drive";
 import { grantToken } from "./grants";
 import { listInbox } from "./inbox";
 import { createAgent, hire } from "./instances";
-import { inviteToProject, openProject } from "./projects";
+import { inviteToProject } from "./projects";
 import { flushSession, forgetSessions } from "./sessions";
-import { createTeam } from "./teams";
-import { hireInLedger, ledTeamInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, projectInLedger, sessionInLedger } from "./testing/fixtures";
 import { tick } from "./wake";
 
 /**
@@ -211,9 +210,7 @@ describe("앱의 드라이브", () =>
     it("앱은 그 고용한 에이전트가 쓸 수 있는 프로젝트 공간에 쓰고 버전의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
-        const team = await ledTeamInLedger(config, "살림");
-        const opened = await openProject({ name: "장보기", teamIds: [], originTeamId: team.teamId }, config);
-        const projectId = opened.kind === "opened" ? opened.project.id : "";
+        const projectId = (await projectInLedger("장보기", config)).id;
 
         await inviteToProject(projectId, { type: "instance", instanceId: deploymentId }, config);
 
@@ -232,10 +229,10 @@ describe("앱의 드라이브", () =>
     it("그 고용한 에이전트가 읽지 못하는 공간은 없는 것으로 답하고(404), 쓰기만 동의한 앱은 공간을 읽지 못한다(403)", async () =>
     {
         const { sessionId } = await deployedSession();
-        const team = await createTeam("남의 팀", config);
+        const other = await projectInLedger("남의 프로젝트", config);
         const caller = callerOf(sessionId);
 
-        expect(await appDriveList(caller, `team:${team?.id ?? ""}`, config, NOW)).toMatchObject({ ok: false, status: 404 });
+        expect(await appDriveList(caller, `project:${other.id}`, config, NOW)).toMatchObject({ ok: false, status: 404 });
         await setAppGrant("sample-todo", ["drive.write"], config, NOW);
         expect(await appDriveSpaces(caller, config, NOW)).toMatchObject({ ok: false, status: 403, permission: "drive.read" });
     });
