@@ -22,15 +22,16 @@ let config: KernelConfig;
 let other: KernelConfig;
 let server: OAuthApp;
 
-/** 이 에이전트 정의로 고용한 에이전트 하나를 세운다 */
+/** 이 에이전트 정의로 고용한 에이전트 하나를 세운다. 주인은 설정의 사람이다(2026-11-20) */
 const deploy = async (definition = blankConfig("카피"), at: KernelConfig = config): Promise<string> =>
 {
     await ensureTenant(at);
 
-    const agent = await at.store.createAgent(at.tenantId, { id: randomUUID(), config: definition, now: NOW.toISOString() });
+    const owner = at.principal.kind === "person" ? at.principal.userId : "";
+    const agent = await at.store.createAgent(at.tenantId, { id: randomUUID(), config: definition, now: NOW.toISOString(), createdBy: owner });
     const memory = await at.store.createMemoryStore(at.tenantId, { id: randomUUID(), name: definition.name, createdAt: NOW.toISOString() });
 
-    return (await at.store.hire(at.tenantId, { id: randomUUID(), agentId: agent.id, name: definition.name, home: "/homes/x", memoryStoreId: memory.id, hiredAt: NOW.toISOString() }))?.id ?? "";
+    return (await at.store.hire(at.tenantId, { id: randomUUID(), agentId: agent.id, name: definition.name, home: "/homes/x", memoryStoreId: memory.id, hiredAt: NOW.toISOString(), hiredBy: owner }))?.id ?? "";
 };
 
 /** 탭의 값. 하모니(`managed`)가 아닌 고용한 에이전트만 재므로 그 갈래는 없는 것으로 본다 */

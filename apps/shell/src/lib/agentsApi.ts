@@ -38,8 +38,6 @@ export const AgentDetail = Schema.Struct({
     agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String, archived: Schema.optionalKey(Schema.Boolean) }),
     versions: Schema.Array(Version),
     instances: Schema.Array(AgentInstanceRow),
-    /** 호출한 사람이 고치고 보관할 수 있는가. 다른 사람이 만든 프로젝트의 코디네이터가 쓰는 정의면 거짓이다(보안 리뷰 2026-11-18). 없으면 참이다 */
-    editable: Schema.optionalKey(Schema.Boolean),
 });
 
 export type AgentDetail = typeof AgentDetail.Type;
@@ -91,7 +89,7 @@ const read = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: Reques
     }
 };
 
-/** 조직의 에이전트 정의. 하모니는 서지 않는다(`orgDefinitions`, 2026-11-19) */
+/** 내가 만든 에이전트 정의(2026-11-20). 하모니는 서지 않는다(`orgDefinitions`, 2026-11-19) */
 export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => orgDefinitions((await read(Schema.Array(AgentRow), paths.agentsApi())) ?? []);
 
 export const agentDetail = (id: string): Promise<AgentDetail | undefined> => read(AgentDetail, paths.agentApi(id));

@@ -9,6 +9,7 @@ import {
     canWrite,
     compilerReads,
     compilerWrites,
+    hirersOf,
     managedInstanceIds,
     MEMORY_PROFILE,
     type Actor,
@@ -104,7 +105,7 @@ const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roste
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), projects: project === undefined ? [] : [project] };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), projects: project === undefined ? [] : [project] };
 };
 
 /** 조직의 명부 전체. 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
@@ -117,7 +118,7 @@ export const fullRoster = async (config: KernelConfig): Promise<Roster & { reado
         config.store.listAgents(config.tenantId),
     ]);
 
-    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), projects, rows: projects };
+    return { members, instanceIds: instances.map((instance) => instance.id), managedInstanceIds: managedInstanceIds(instances, agents), hirers: hirersOf(instances), projects, rows: projects };
 };
 
 interface Access

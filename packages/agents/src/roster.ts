@@ -71,7 +71,16 @@ export interface Roster
      * 없으면 없는 것이다. 드라이브 · 메모리의 판정에 쓰는 명부는 커널이 늘 싣는다
      */
     readonly managedInstanceIds?: ReadonlyArray<string>;
+    /**
+     * 고용한 에이전트마다 고용한 사람(2026-11-20, 번호 → 사람). 에이전트 공간은 그 에이전트를 고용한 사람만 읽고 쓴다(`drive.ts`).
+     * 없거나 그 번호가 없으면 어느 사람도 그 공간의 주인이 아니다(하모니). 드라이브 · 메모리의 판정에 쓰는 명부는 커널이 늘 싣는다
+     */
+    readonly hirers?: Readonly<Record<string, string>>;
 }
+
+/** 그 고용한 에이전트를 고용한 사람인가(명부의 `hirers`). 번호가 빈 사람은 아니다 */
+export const hiredByActor = (roster: Roster, instanceId: string, actor: Actor): boolean =>
+    actor.type === "user" && actor.userId !== "" && roster.hirers?.[instanceId] === actor.userId;
 
 export const inOrg = (roster: Roster, actor: Actor): boolean =>
     actor.type === "user" ? roster.members.some((member) => member.userId === actor.userId) : roster.instanceIds.includes(actor.instanceId);

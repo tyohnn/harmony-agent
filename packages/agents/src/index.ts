@@ -53,7 +53,7 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, planProject, sameActor, visibilityOf } from "./roster";
+export { Actor, ChannelVisibility, hiredByActor, inOrg, isCoordinator, isOrgOwner, isParticipant, planProject, sameActor, visibilityOf } from "./roster";
 export type { AgentActor, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster } from "./roster";
 export { archiveVerdict } from "./coordinator-guard";
 export type { ArchiveVerdict } from "./coordinator-guard";
@@ -85,8 +85,12 @@ export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-b
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
-export { canControlProject, coordinatesOthersProject } from "./project-control";
+export { canControlProject } from "./project-control";
+export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
+export { withOwnedAgents } from "./agent-legacy";
+export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
+
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";

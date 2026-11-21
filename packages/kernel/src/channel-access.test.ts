@@ -6,7 +6,7 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { listSessions, readSessionFile, sessionFilePath, sessionFiles, sessionSummary } from "./catalog";
 import { channelStanding } from "./channel-access";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
-import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
+import { kernelFor, LOCAL_USER, systemKernel, type KernelConfig } from "./config";
 import { listSpace, listSpaces } from "./drive";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
@@ -221,7 +221,10 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
 
         await settle(mine, me);
 
-        const theirs = (await startInstanceSession(cast.copy, { text: TODAY }, colleague))?.id ?? "";
+        // ⚠ 동료는 남이 고용한 에이전트로 세션을 열지 못한다(2026-11-20). 같은 에이전트의 다른 세션은 사람 없는 길(일정)이 연 세션이다
+        expect(await startInstanceSession(cast.copy, { text: TODAY }, colleague)).toBeUndefined();
+
+        const theirs = (await startInstanceSession(cast.copy, { text: TODAY }, systemKernel(me.tenantId, "schedule", me)))?.id ?? "";
 
         await settle(theirs, colleague);
 
@@ -261,12 +264,14 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
     });
 
-    it("볼 수 없는 비공개 프로젝트의 코디네이터인 고용한 에이전트를 보관하려 하면 view-only 로 거절하고, 그 프로젝트의 이름 · 번호를 싣지 않는다", async () =>
+    it("볼 수 없는 비공개 프로젝트의 코디네이터인 고용한 에이전트를 보관하려 하면, 거절은 그 프로젝트의 이름 · 번호 없이 수로만 알린다", async () =>
     {
-        const lead = await hireInLedger(me, "숨은 코디네이터");
+        // ⚠ 고용한 에이전트는 고용한 사람만 움직인다(2026-11-20). 동료가 고용한 에이전트가 동료가 볼 수 없는 비공개 프로젝트의 코디네이터인 장면이다
+        const lead = await hireInLedger(colleague, "숨은 코디네이터");
 
         await ledProjectInLedger(me, "숨은 프로젝트", { coordinator: lead, visibility: "private" });
 
-        expect(await setDeploymentStatus(lead, "archive", colleague)).toBe("view-only");
+        expect(await setDeploymentStatus(lead, "archive", colleague)).toEqual({ kind: "coordinating", channels: [], hidden: 1 });
+        expect(await setDeploymentStatus(lead, "archive", me)).toBeUndefined();
     });
 });

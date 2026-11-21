@@ -4,7 +4,7 @@ import type { ChannelScope } from "./channel";
 import { DRIVE_FILE_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
 import { validMemoryPath } from "./memory";
 import type { MemoryMeta } from "./memory-meta";
-import { inOrg, isOrgOwner, type Actor, type Roster } from "./roster";
+import { hiredByActor, inOrg, isOrgOwner, type Actor, type Roster } from "./roster";
 import { isChannelMember, seesChannel } from "./visibility";
 
 /**
@@ -190,10 +190,11 @@ export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
  * - 공용 공간: 조직의 사람과 에이전트 모두.
  * - 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
  *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(더한 이 · 코디네이터)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
- * - 에이전트 공간: 조직의 사람 모두와 그 고용한 에이전트. 다른 고용한 에이전트는 읽지 않는다. 고용한 에이전트끼리 기억이 섞이지 않게 한다.
+ * - 에이전트 공간: 그 에이전트를 고용한 사람과 그 고용한 에이전트(2026-11-20, 사람의 결정). 조직 소유자도 남의 에이전트 공간은 읽지 못한다.
+ *   다른 고용한 에이전트는 읽지 않는다. 고용한 에이전트끼리 기억이 섞이지 않게 한다.
  *   하모니에게는 에이전트 공간이 없다(`hasAgentSpace`, 2026-11-19). 아무도 읽지 못하고 그래서 쓰지도 공유의 대상으로 삼지도 못한다.
  * - DM 공간: 그 사람과 그 고용한 에이전트뿐이다. 조직의 소유자도 읽지 못한다(사람의 결정, 2026-11-06).
- * - 조직의 소유자는 DM 공간 밖의 모든 공간을 읽는다. 명부에 없는 프로젝트 · 고용한 에이전트의 공간은 소유자도 읽지 못한다.
+ * - 조직의 소유자는 DM 공간 · 남의 에이전트 공간 밖의 모든 공간을 읽는다. 명부에 없는 프로젝트 · 고용한 에이전트의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
@@ -202,7 +203,8 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
         case "org":
             return inOrg(roster, actor);
         case "agent":
-            return hasAgentSpace(roster, space.instanceId) && inOrg(roster, actor) && (actor.type === "user" || actor.instanceId === space.instanceId);
+            return hasAgentSpace(roster, space.instanceId) && inOrg(roster, actor)
+                && (actor.type === "user" ? hiredByActor(roster, space.instanceId, actor) : actor.instanceId === space.instanceId);
         case "dm":
             return inOrg(roster, { type: "user", userId: space.userId })
                 && inOrg(roster, { type: "instance", instanceId: space.instanceId })
@@ -218,10 +220,10 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 자리라 에이전트 하나가 쓴 것이 모두에게 번진다.
  * - 프로젝트 공간: 사람은 그 프로젝트를 만든 사람만 쓴다(2026-11-18, `canControlProject`). 소유자 · 초대받은 사람은 읽기만 한다.
  *   에이전트는 그 채널의 구성원이면 쓴다. 그 프로젝트의 턴(만든 사람이 실행 주체다)이 결과를 쓰는 자리다.
- * - 에이전트 공간: 조직의 소유자만(사람). 그 고용한 에이전트의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
+ * - 에이전트 공간: 그 에이전트를 고용한 사람만(2026-11-20, 조직 소유자에서 바꿨다). 그 고용한 에이전트의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
  *   쓴 것이 다른 사람의 DM 턴에 실려 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
  * - DM 공간: 읽는 이(그 사람과 그 고용한 에이전트)가 쓴다.
- * - 조직의 소유자는 남이 만든 프로젝트의 공간 밖에서 읽을 수 있는 모든 공간에 쓴다.
+ * - 조직의 소유자는 남이 만든 프로젝트의 공간 · 에이전트 공간 밖에서 읽을 수 있는 모든 공간에 쓴다.
  */
 export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
@@ -235,6 +237,11 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         return roster.projects.find((project) => project.id === space.projectId)?.createdBy === actor.userId;
     }
 
+    if (space.kind === "agent")
+    {
+        return hiredByActor(roster, space.instanceId, actor);
+    }
+
     if (space.kind === "dm" || isOrgOwner(roster, actor))
     {
         return true;
@@ -244,8 +251,6 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
     {
         case "org":
             return actor.type === "user";
-        case "agent":
-            return false;
         case "project":
             return isChannelMember(roster, channelOf(space), actor);
     }

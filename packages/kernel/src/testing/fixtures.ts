@@ -10,14 +10,25 @@ import type { StartedSession } from "../turns";
  * 커널 테스트가 함께 쓰는 받침. 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 DB 에 바로 적는다.
  *
  * ⚠ 커널의 `hire` 는 홈 폴더에 본보기 저장소를 펼친다. 프로젝트와 드라이브의 판정에는 홈이 필요 없어서 DB 에만 적는다.
+ * ⚠ 정의와 고용한 에이전트의 주인은 설정의 사람이다(2026-11-20). 시스템의 설정으로 부르면 `owner` 를 준다. 둘 다 없으면 주인 없는 줄이 선다(하모니 밖에서는 테스트만).
  */
-export const hireInLedger = async (config: KernelConfig, name: string): Promise<string> =>
+export const hireInLedger = async (config: KernelConfig, name: string, owner?: string): Promise<string> =>
 {
     await ensureTenant(config);
 
-    const agent = await config.store.createAgent(config.tenantId, { id: randomUUID(), config: blankConfig(name), now: "2026-11-05T00:00:00.000Z" });
+    const by = owner ?? (config.principal.kind === "person" ? config.principal.userId : undefined);
+    const mine = by === undefined ? {} : { createdBy: by };
+    const agent = await config.store.createAgent(config.tenantId, { id: randomUUID(), config: blankConfig(name), now: "2026-11-05T00:00:00.000Z", ...mine });
     const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name, createdAt: "2026-11-05T00:00:00.000Z" });
-    const instance = await config.store.hire(config.tenantId, { id: randomUUID(), agentId: agent.id, name, home: `/homes/${name}`, memoryStoreId: memory.id, hiredAt: "2026-11-05T00:00:00.000Z" });
+    const instance = await config.store.hire(config.tenantId, {
+        id: randomUUID(),
+        agentId: agent.id,
+        name,
+        home: `/homes/${name}`,
+        memoryStoreId: memory.id,
+        hiredAt: "2026-11-05T00:00:00.000Z",
+        ...(by === undefined ? {} : { hiredBy: by }),
+    });
 
     return instance?.id ?? "";
 };

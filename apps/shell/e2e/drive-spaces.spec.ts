@@ -6,8 +6,8 @@ import { deploy, driveReady } from "./helpers";
 /**
  * 드라이브의 에이전트 공간(2026-11-06). 「나」(소유자)와 「동료」(구성원)로 잰다. 다이렉트 메시지 공간은 DM 과 함께 걷었다(2026-11-17).
  *
- * - 드라이브 겹의 「에이전트 공간」 묶음에 고용한 에이전트마다 그 공간이 선다.
- * - 에이전트 공간은 조직의 누구나 읽고 쓰는 것은 소유자뿐이다. 동료에게는 만들기 단추가 없고 읽기 전용이라고 알린다.
+ * - 드라이브 겹의 「에이전트 공간」 묶음에 내가 고용한 에이전트마다 그 공간이 선다.
+ * - 에이전트 공간은 그 에이전트를 고용한 사람만 읽고 쓴다(2026-11-20). 동료에게는 묶음에도 서지 않고, 주소로 열어도 없는 공간이다(렌더된 화면과 창구 모두).
  * - 공간 맨 위의 `memory/` 는 「메모리」로 보인다.
  *
  * ⚠ 동료는 제 브라우저 문맥으로 들어간다. 다른 테스트가 쓰는 「나」의 상태를 바꾸지 않는다.
@@ -36,7 +36,7 @@ const writeIndex = async (page: Page, text: string): Promise<void> =>
 
 test.describe("드라이브의 에이전트 공간", () =>
 {
-    test("에이전트 공간은 누구나 읽고 소유자만 쓴다(다이렉트 메시지 공간은 DM 과 함께 걷었다)", async ({ page, browser }) =>
+    test("에이전트 공간은 고용한 사람만 읽고 쓴다 — 동료에게는 묶음에도 서지 않고 주소로 열어도 없는 공간이다", async ({ page, browser }) =>
     {
         const stamp = Date.now();
         const name = `기록봇 ${stamp}`;
@@ -49,18 +49,19 @@ test.describe("드라이브의 에이전트 공간", () =>
         await writeIndex(page, `- 보고는 짧게 ${stamp}`);
         await expect(page.getByRole("navigation", { name: "파일" }).getByRole("button", { name: "메모리" })).toBeVisible();
 
-        // 2. 동료: 에이전트 공간은 읽기만 한다
+        // 2. 동료: 남이 고용한 에이전트의 공간은 없는 공간이다. 이름도 글도 실리지 않는다
         const colleague = await signedIn(browser, COLLEAGUE.email);
+        const space = encodeURIComponent(`agent:${deploymentId}`);
 
+        await colleague.goto("/drive");
+        await expect(colleague.getByRole("link", { name })).toHaveCount(0);
         await colleague.goto(`/drive/agents/${deploymentId}`);
-        await expect(colleague.getByText("조직 소유자만 파일을 업로드하고 만들 수 있어요.")).toBeVisible();
-        await colleague.getByRole("navigation", { name: "파일" }).getByRole("button", { name: "메모리" }).click();
-        await colleague.getByRole("button", { name: "MEMORY.md" }).click();
-        await expect(colleague.getByRole("region", { name: "memory/MEMORY.md" }).getByLabel("파일 내용")).toHaveText(`- 보고는 짧게 ${stamp}`);
-        await expect(colleague.getByRole("button", { name: "새 파일" })).toHaveCount(0);
-        await expect(colleague.getByRole("button", { name: "고치기" })).toHaveCount(0);
+        await expect(colleague.getByText("이 공간을 찾지 못했어요")).toBeVisible();
+        await expect(colleague.getByText(name)).toHaveCount(0);
+        await expect(colleague.getByText(`- 보고는 짧게 ${stamp}`)).toHaveCount(0);
 
-        expect((await colleague.request.put(`/api/drive/file?space=${encodeURIComponent(`agent:${deploymentId}`)}`, { data: { path: "memory/MEMORY.md", content: "덮기", baseVersion: 1 } })).status()).toBe(403);
+        expect((await colleague.request.get(`/api/drive?space=${space}`)).status()).toBe(404);
+        expect((await colleague.request.put(`/api/drive/file?space=${space}`, { data: { path: "memory/MEMORY.md", content: "덮기", baseVersion: 1 } })).status()).toBe(404);
 
         await colleague.context().close();
     });

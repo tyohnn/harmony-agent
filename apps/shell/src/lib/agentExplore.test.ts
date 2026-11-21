@@ -18,12 +18,12 @@ const agents = [
 
 describe("에이전트 탐색", () =>
 {
-    it("조직의 에이전트가 이름 차례로 먼저 서고 템플릿이 뒤따르며, 보관한 에이전트는 빠진다", () =>
+    it("내 에이전트가 이름 차례로 먼저 서고 템플릿이 뒤따르며, 보관한 에이전트는 빠진다", () =>
     {
         expect(exploreItems(agents, templates).map((item) => item.name)).toEqual(["새 에이전트", "카피", "하모니", "코드 리뷰어", "테스트 작성자", "문서 정리", "인시던트 정리", "리서처"]);
     });
 
-    it("추천은 고용한 에이전트가 많은 조직의 에이전트부터 넷이고, 고용한 에이전트가 없는 에이전트는 건너뛰고 템플릿으로 채운다", () =>
+    it("추천은 고용한 에이전트가 많은 내 에이전트부터 넷이고, 고용한 에이전트가 없는 에이전트는 건너뛰고 템플릿으로 채운다", () =>
     {
         expect(featuredItems(exploreItems(agents, templates)).map((item) => item.name)).toEqual(["카피", "하모니", "코드 리뷰어", "테스트 작성자"]);
     });
@@ -41,7 +41,7 @@ describe("에이전트 탐색", () =>
         const sections = exploreSections(exploreItems(agents, templates), "all", 2);
 
         expect(sections.map((section) => [section.label, section.items.length, section.more])).toEqual([
-            ["우리 조직", 2, true],
+            ["내 에이전트", 2, true],
             ["개발", 2, false],
             ["문서", 1, false],
             ["운영", 1, false],
@@ -49,17 +49,17 @@ describe("에이전트 탐색", () =>
         ]);
     });
 
-    it("「전체」의 「우리 조직」은 에이전트가 없어도 선다 — 읽는 동안의 자리가 다 읽은 뒤에도 같다", () =>
+    it("「전체」의 「내 에이전트」은 에이전트가 없어도 선다 — 읽는 동안의 자리가 다 읽은 뒤에도 같다", () =>
     {
         expect(exploreSections(exploreItems([], templates), "all").map((section) => [section.label, section.items.length])).toEqual([
-            ["우리 조직", 0], ["개발", 2], ["문서", 1], ["운영", 1], ["리서치", 1],
+            ["내 에이전트", 0], ["개발", 2], ["문서", 1], ["운영", 1], ["리서치", 1],
         ]);
     });
 
     it("갈래를 선택하면 그 갈래 한 패키지에 줄을 모두 보이고, 줄이 없어도 묶음은 선다", () =>
     {
-        expect(exploreSections(exploreItems(agents, templates), "org", 2).map((section) => [section.label, section.items.length, section.more])).toEqual([["우리 조직", 3, false]]);
-        expect(exploreSections(exploreItems([], templates), "org").map((section) => section.items.length)).toEqual([0]);
+        expect(exploreSections(exploreItems(agents, templates), "mine", 2).map((section) => [section.label, section.items.length, section.more])).toEqual([["내 에이전트", 3, false]]);
+        expect(exploreSections(exploreItems([], templates), "mine").map((section) => section.items.length)).toEqual([0]);
     });
 
     it("얼굴의 수는 이름이 같으면 같고 다르면 대개 다르다", () =>

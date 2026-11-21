@@ -69,14 +69,15 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await writeDriveFile(project, { path: "memory/MEMORY.md", content: "- 민지가 고침" }, { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ kind: "written" });
     });
 
-    it("에이전트 공간은 그 고용한 에이전트의 세션도 쓰지 못하고(보안 리뷰 2026-11-06) 소유자가 쓴다. 고용한 다른 에이전트는 읽지도 못하고, 조직의 사람은 읽는다", async () =>
+    it("에이전트 공간은 그 고용한 에이전트의 세션도 쓰지 못하고(보안 리뷰 2026-11-06) 고용한 사람이 쓴다. 고용한 다른 에이전트와 다른 조직원은 읽지 못한다(2026-11-20)", async () =>
     {
         const home: SpaceScope = { kind: "agent", instanceId: cast.copy };
 
         expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 세션이 적음" }, await sessionOf(cast.copy), config)).toMatchObject({ kind: "denied" });
         expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 표는 마크다운" }, { type: "user_actor", userId: LOCAL_USER.id }, config)).toMatchObject({ kind: "written" });
         expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.lead), config)).toBeUndefined();
-        expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
+        expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toBeUndefined();
+        expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.copy), config)).toMatchObject({ content: "- 표는 마크다운" });
     });
 
     it("하모니에게는 에이전트 공간이 없다. 규칙 전에 남은 그 공간의 파일도 소유자 · 하모니의 세션 누구도 읽거나 쓰거나 대상으로 공유하지 못하고, DB 의 줄은 그대로 남는다(2026-11-19)", async () =>

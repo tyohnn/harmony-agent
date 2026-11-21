@@ -32,7 +32,7 @@ export interface SecretsTurn
     readonly written: boolean;
     /**
      * 자리 없이 연 고용한 에이전트의 세션(지금 실행 · 앱이 청한 재실행)이고 그 고용한 에이전트가 맡은 프로젝트가 하나인가. 그런 세션은 그 프로젝트를 만든 사람만 턴을 시작한다
-     * (커널의 `controlsDeployment` · `controlsSession` 이 다른 사람을 `view-only` 로 막고, 사람 없이 시작한 턴의 실행 주체도 만든 사람이다)
+     * (커널의 `controlsSession` 이 다른 사람을 `view-only` 로 막고 고용한 에이전트는 고용한 사람만 움직이며(`ownsDeployment`, 2026-11-20), 사람 없이 시작한 턴의 실행 주체도 만든 사람이다)
      */
     readonly projectRun: boolean;
 }

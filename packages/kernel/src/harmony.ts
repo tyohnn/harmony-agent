@@ -31,6 +31,18 @@ export const harmonyOf = async (config: KernelConfig): Promise<AgentInstance | u
 };
 
 /**
+ * 하모니의 내부 줄과 그 정의(2026-11-20). 하모니는 어느 사람의 것도 아니라 사람이 부르는 목록(`listAgentInstances` · `listAgents`)에 서지 않는다.
+ * 사이드바의 하모니 자리 · 받는 이처럼 하모니를 가리켜 여는 창구가 이것으로 따로 싣는다. 보관한 하모니는 없는 것이다.
+ */
+export const harmonyEntry = async (config: KernelConfig): Promise<{ readonly instance: AgentInstance; readonly agent: Agent } | undefined> =>
+{
+    const agent = await harmonyAgent(config);
+    const instance = agent === undefined ? undefined : (await config.store.listAgentInstances(config.tenantId, agent.id)).find((row) => row.status !== "archived");
+
+    return agent === undefined || instance === undefined ? undefined : { instance, agent };
+};
+
+/**
  * 조직의 모든 프로젝트의 코디네이터를 하모니로 맞춘다(2026-11-17). 프로젝트의 코디네이터는 늘 하모니라, 그 전에 다른 고용한 에이전트가 맡던 옛 프로젝트도 서버가 뜰 때 옮긴다.
  * 이미 하모니면 아무것도 바꾸지 않는다(멱등).
  *

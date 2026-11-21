@@ -219,7 +219,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
         createAgent: async (tenantId, agent) =>
         {
-            const record: Agent = { id: agent.id, tenantId, version: 1, config: structuredClone(agent.config), createdAt: agent.now, updatedAt: agent.now, archived: false };
+            const record: Agent = { id: agent.id, tenantId, version: 1, config: structuredClone(agent.config), createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
 
             state.agents[record.id] = record;
             state.versions[record.id] = [{ agentId: record.id, version: 1, config: structuredClone(agent.config), createdAt: agent.now }];
@@ -283,7 +283,8 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         },
         getAgentVersion: async (tenantId, id, version) =>
             ofTenant(state.agents, tenantId, id) === undefined ? undefined : structuredClone(state.versions[id]?.find((row) => row.version === version)),
-        listAgents: async (tenantId) => Object.values(state.agents).filter((row) => row.tenantId === tenantId).map((row) => structuredClone(row)),
+        listAgents: async (tenantId, createdBy) =>
+            Object.values(state.agents).filter((row) => row.tenantId === tenantId && (createdBy === undefined || row.createdBy === createdBy)).map((row) => structuredClone(row)),
         listAgentVersions: async (tenantId, id) => (ofTenant(state.agents, tenantId, id) === undefined ? [] : structuredClone(state.versions[id] ?? [])),
 
         hire: async (tenantId, instance) =>
@@ -308,8 +309,10 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             return found === undefined ? undefined : { ...found };
         },
-        listAgentInstances: async (tenantId, agentId) =>
-            Object.values(state.agentInstances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
+        listAgentInstances: async (tenantId, agentId, hiredBy) =>
+            Object.values(state.agentInstances)
+                .filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId) && (hiredBy === undefined || row.hiredBy === hiredBy))
+                .map((row) => ({ ...row })),
 
         createMemoryStore: async (tenantId, store) =>
         {

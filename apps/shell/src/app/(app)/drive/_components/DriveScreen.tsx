@@ -16,8 +16,8 @@ import { loadDrive, type DriveKind } from "../_lib/loadDrive";
  * ⚠ **서버 컴포넌트다.** 이름 · 공간 · 파일 목록 · 연 파일(`?file=`)은 `loadDrive` 가 창구를 그대로 호출해 읽고, 파일 칸(`DriveBrowser`)에 값으로 넘긴다.
  *    페이지가 `<Suspense fallback={<DriveScreenPending />}>` 로 감싼다(`params` · 쿠키를 기다리므로).
  * ⚠ 읽지 못하는 공간은 없는 것으로 답한다(드라이브 창구의 404). 공용 공간은 조직의 사람이 쓰고 에이전트는 읽기만 한다.
- * ⚠ 에이전트 공간(`/drive/agents/<고용한 에이전트>`)은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다(보안 리뷰 2026-11-06). 소유자가 아니면
- *    만들기 · 업로드 단추를 걷고 읽기 전용이라고 알린다. 창구도 같은 판정으로 거절한다. 하모니에게는 에이전트 공간이 없어 그 주소는 「찾지 못했어요」다(2026-11-19).
+ * ⚠ 에이전트 공간(`/drive/agents/<고용한 에이전트>`)은 그 에이전트를 고용한 사람만 읽고 쓴다(2026-11-20). 남의 에이전트 공간은 조직 소유자에게도 없는
+ *    공간이라 읽지 못했다고 보인다. 하모니에게는 에이전트 공간이 없어 그 주소는 「찾지 못했어요」다(2026-11-19).
  * ⚠ 채널의 「파일 및 링크」는 그 채널의 공간 하나만 같은 칸으로 본다.
  */
 export async function DriveScreen({ params, searchParams, kind }: {
@@ -44,7 +44,6 @@ export async function DriveScreen({ params, searchParams, kind }: {
                         listing={view.listing}
                         {...(opened === undefined ? {} : { opened })}
                         className="min-h-0 flex-1"
-                        {...(view.readOnly === undefined ? {} : { readOnly: view.readOnly })}
                     />
                 )}
         </FillScreenFrame>

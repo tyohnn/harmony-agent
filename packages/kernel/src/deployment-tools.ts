@@ -6,6 +6,7 @@ import { appSkills } from "./app-skills";
 import { appToolList, listApps } from "./apps";
 import type { KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
+import { ownsDeployment } from "./project-control";
 import { toolPermissionsOfTenant, type ToolPolicies } from "./tool-permissions";
 
 /**
@@ -81,7 +82,7 @@ export interface DeploymentToolsView
 }
 
 /**
- * 고용한 에이전트의 「도구 권한」 탭. 없거나 볼 수 없는 고용한 에이전트 · 에이전트 정의를 잃은 고용한 에이전트면 `undefined` 다.
+ * 고용한 에이전트의 「도구 권한」 탭. 없거나 남이 고용한(2026-11-20) 고용한 에이전트 · 에이전트 정의를 잃은 고용한 에이전트면 `undefined` 다.
  *
  * ⚠ 하모니는 `managed` 다(2026-11-19). 하모니는 고용한 에이전트로 보이지 않고 도구 권한도 갖지 않는다. 하모니의 턴은 조직의 상한만 싣는다.
  */
@@ -98,6 +99,12 @@ export const deploymentToolsView = async (id: string, config: KernelConfig): Pro
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    // ⚠ 남이 고용한 에이전트는 없는 것이다(`ownsDeployment`, 2026-11-20)
+    if (!await ownsDeployment(id, config))
+    {
+        return undefined;
     }
 
     const installed = await listApps(config);
@@ -131,6 +138,11 @@ export const setDeploymentToolPermissions = async (id: string, permissions: Depl
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    if (!await ownsDeployment(id, config))
+    {
+        return undefined;
     }
 
     return config.store.updateAgentInstance(config.tenantId, id, { toolPermissions: permissions }, now.toISOString());

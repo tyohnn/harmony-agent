@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -274,7 +274,20 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 환경이 사람의 것이 되기 전(2026-11-19)의 주인 없는 환경(조직의 기본 환경)은 걷고 그 환경을 가리키던 칸을 비운다. Postgres 는 마이그레이션(20261119010000)이 한다
         const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: teamless.sessions ?? {} });
 
-        return memoryStore({ ...emptyLedger(), ...teamless, projects, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, agents, versions, ...moved, ...personOnly, ...owned }, {
+        // ⚠ 정의와 고용한 에이전트가 사람의 것이 되기 전(2026-11-20)의 주인 없는 줄(하모니 밖)과 그것을 가리키는 줄, 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의
+        //   초대 줄과 그 트리거는 걷는다. Postgres 는 마이그레이션(20261121000000)이 한다
+        const ownedAgents = withOwnedAgents({
+            agents,
+            versions,
+            agentInstances: owned.agentInstances,
+            sessions: owned.sessions,
+            projects,
+            invitees: teamless.invitees ?? {},
+            projectTriggers: teamless.projectTriggers ?? {},
+            triggerSecrets: teamless.triggerSecrets ?? {},
+        });
+
+        return memoryStore({ ...emptyLedger(), ...teamless, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents }, {
             turnShelf: shelf,
             save: (state) =>
             {

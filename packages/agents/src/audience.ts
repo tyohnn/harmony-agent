@@ -46,8 +46,11 @@ export const audienceSeesChannel = (audience: Audience, channel: ChannelScope, r
 };
 
 /**
- * 청중이 함께 볼 수 있는 드라이브 공간인가. 프로젝트 공간은 그 채널을 따른다. 공용 · 에이전트 공간은 조직의 누구나 보고, DM 공간은
- * 그 사람의 DM 에서만 본다.
+ * 청중이 함께 볼 수 있는 드라이브 공간인가. 프로젝트 공간은 그 채널을 따른다. 공용 공간은 조직의 누구나 보고, DM 공간은
+ * 그 사람의 DM 에서만 본다. 에이전트 공간은 그 에이전트의 기억이라 어느 대화의 청중과도 함께 꺼낸다.
+ *
+ * ⚠ 2026-11-20 부터 사람 가운데 에이전트 공간을 읽는 것은 고용한 사람뿐이다(`drive.ts` 의 `canRead`). 그 에이전트가 대화에서 제 기억을 꺼내는 범위는
+ *    그대로 두었다(결정 노트 「아직 정하지 않은 것」).
  */
 export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {

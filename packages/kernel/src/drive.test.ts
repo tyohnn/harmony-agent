@@ -94,14 +94,15 @@ describe("드라이브 API", () =>
         expect((await listSpaces(minji, config))?.map((space) => space.scope.kind)).not.toContain("dm");
     });
 
-    it("창에서 여는 에이전트 공간은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다", async () =>
+    it("창에서 여는 에이전트 공간은 그 에이전트를 고용한 사람만 읽고 쓴다 — 다른 조직원에게는 없는 공간이다(2026-11-20)", async () =>
     {
         const space: SpaceScope = { kind: "agent", instanceId: cast.lead };
         const minji: DriveCaller = { type: "user_actor", userId: cast.minji };
 
         expect(await writeDriveFile(space, { path: "memory/MEMORY.md", content: "- 보고는 짧게" }, owner, config)).toMatchObject({ kind: "written" });
-        expect(await readDriveFile(space, "memory/MEMORY.md", minji, config)).toMatchObject({ content: "- 보고는 짧게", writable: false });
-        expect(await writeDriveFile(space, { path: "memory/MEMORY.md", content: "고치기" }, minji, config)).toEqual({ kind: "denied" });
+        expect(await readDriveFile(space, "memory/MEMORY.md", owner, config)).toMatchObject({ content: "- 보고는 짧게", writable: true });
+        expect(await readDriveFile(space, "memory/MEMORY.md", minji, config)).toBeUndefined();
+        expect(await writeDriveFile(space, { path: "memory/MEMORY.md", content: "고치기" }, minji, config)).toBeUndefined();
         expect(await listSpace({ kind: "agent", instanceId: "00000000-0000-4000-8000-0000000000ff" }, minji, config)).toBeUndefined();
     });
 
