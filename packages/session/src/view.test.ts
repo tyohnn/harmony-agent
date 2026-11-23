@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionEvent } from "./events";
 import { fold, isBusy, pendingApproval } from "./view";
+import { taskStopNotice } from "./view-notices";
 
 const started: SessionEvent = { kind: "session.started", sessionId: "s1", model: "m", cwd: "/w", tools: ["Read", "Edit"], permissionMode: "default" };
 const said: SessionEvent = { kind: "user.said", text: "README 고쳐 줘" };
@@ -399,10 +400,13 @@ describe("세션 화면 상태", () =>
     it("담당한 세션이 실패하거나 멈춰 작업을 할 일로 돌렸다는 알림은 상태를 바꾸지 않고 그 이유와 함께 한 줄로 선다 — 작업 스레드에서 왜 담당자가 빠졌는지 보이게", () =>
     {
         const failed: SessionEvent = { kind: "session.failed", message: "녹화가 없어요" };
-        const view = fold([started, said, failed, { kind: "task.released", taskId: "k1", title: "카피 쓰기", reason: "세션이 실패했어요: 녹화가 없어요" }]);
+        const released: SessionEvent = { kind: "task.released", taskId: "k1", title: "카피 쓰기", reason: "담당하던 세션이 오류로 멈췄어요." };
+        const view = fold([started, said, failed, released]);
 
         expect(view.status).toBe(fold([started, said, failed]).status);
-        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "released:k1:1", text: "「카피 쓰기」 작업을 할 일로 돌렸어요. 세션이 실패했어요: 녹화가 없어요" });
+        // ⚠ 커널의 스레드 말(`threadLines`)도 같은 함수로 한 줄을 짓는다
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "released:k1:1", text: taskStopNotice(released) });
+        expect(taskStopNotice(released)).toBe("「카피 쓰기」 작업을 할 일로 돌렸어요. 담당하던 세션이 오류로 멈췄어요.");
     });
 
     it("끝난 스레드의 알림으로 실행한 말(wake)은 말풍선이 아니라 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 서고, 턴은 실행되는 중이다", () =>

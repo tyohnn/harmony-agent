@@ -8,6 +8,12 @@ import type { SessionView } from "./view-state";
 
 const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
 
+/**
+ * 담당한 세션이 멈춰 커널이 그 작업을 바꿨다는 한 줄(2026-11-23, 보드 3단계). 세션의 대화(`reduce`)와 커널의 스레드 말(`threadLines`)이 함께 쓴다.
+ * 이유는 커널이 정한 문장이라 날것의 오류가 실리지 않는다
+ */
+export const taskStopNotice = (event: Pick<Extract<SessionEvent, { kind: "task.released" }>, "title" | "reason">): string => `「${event.title}」 작업을 할 일로 돌렸어요. ${event.reason}`;
+
 /** 말을 전하는 도구의 답에서 받는 이의 이름을 읽는다. 읽지 못하면 `undefined` 다 */
 const relayedTo = (output: string): string | undefined =>
 {

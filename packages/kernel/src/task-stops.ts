@@ -1,4 +1,4 @@
-import { channelTopic, releasesOnStop, sessionTopic, threadTopic, topicId, transition, type Task, type TenantEvent } from "@os-playground/agents";
+import { channelTopic, releasesOnStop, sessionTopic, stopOfTopics, stopTopic, threadTopic, topicId, transition, type Task, type TenantEvent, type TurnStop } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
@@ -20,10 +20,10 @@ import { watchAfterWrite } from "./task-watch";
 
 type Stop = { readonly kind: "failed"; readonly message: string } | { readonly kind: "interrupted" };
 
-/** 그 턴이 어떻게 멈췄나. 실패도 멈춤도 아니면 `undefined` 다 */
-const stopOf = (events: ReadonlyArray<SessionEvent>): Stop | undefined =>
+/** 그 턴이 어떻게 멈췄나. 그 턴의 마지막 끝(실패 · 멈춤 · 마침)으로 정하고, 실패도 멈춤도 아니면 `undefined` 다 */
+const stopOf = (turn: ReadonlyArray<SessionEvent>): Stop | undefined =>
 {
-    const last = [...events].reverse().find((event) => event.kind === "session.failed" || event.kind === "turn.interrupted" || event.kind === "session.finished");
+    const last = [...turn].reverse().find((event) => event.kind === "session.failed" || event.kind === "turn.interrupted" || event.kind === "session.finished");
 
     switch (last?.kind)
     {
@@ -36,17 +36,19 @@ const stopOf = (events: ReadonlyArray<SessionEvent>): Stop | undefined =>
     }
 };
 
-/** 작업 스레드에 남길 이유 */
-const reasonOf = (stop: Stop | undefined): string =>
+/**
+ * 작업 스레드에 남길 이유. 정해진 문장이다(리뷰 2026-11-23). 실패한 턴의 날것 오류는 다음 담당자의 브리핑(모델 입력)과 사람이 보는 알림에 싣지 않고 서버 기록에만 남긴다
+ */
+const reasonOf = (stop: TurnStop | undefined): string =>
 {
-    switch (stop?.kind)
+    switch (stop)
     {
         case "failed":
-            return `담당한 세션이 실패했어요: ${stop.message}`;
+            return "담당하던 세션이 오류로 멈췄어요.";
         case "interrupted":
-            return "사람이 담당한 세션을 멈췄어요.";
+            return "담당하던 세션을 사람이 멈췄어요.";
         default:
-            return "담당한 세션이 멈췄어요.";
+            return "담당하던 세션이 멈췄어요.";
     }
 };
 
@@ -74,17 +76,23 @@ const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{
  */
 export const recordStoppedTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, config: KernelConfig, now: Date = new Date()): Promise<TenantEvent | undefined> =>
 {
-    const found = stopOf(turn) === undefined ? undefined : await stoppedTaskOf(sessionId, config);
+    const stop = stopOf(turn);
+    const found = stop === undefined ? undefined : await stoppedTaskOf(sessionId, config);
 
-    if (found === undefined)
+    if (stop === undefined || found === undefined)
     {
         return undefined;
+    }
+
+    if (stop.kind === "failed")
+    {
+        console.error(`[kernel] 작업 「${found.task.id}」을 담당하던 세션이 오류로 멈췄어요(${sessionId}): ${stop.message}`);
     }
 
     // ⚠ 감시자가 DB 에서 그 턴의 끝(실패 · 멈춤)을 다시 읽으므로, 이 세션의 이벤트가 DB 에 다 덧붙은 뒤에 덧붙인다
     await flushSession(sessionId);
 
-    const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "turn.stopped", topics: [sessionTopic(sessionId), threadTopic(found.threadId), channelTopic({ kind: "project", projectId: found.projectId })], at: now.toISOString() });
+    const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "turn.stopped", topics: [sessionTopic(sessionId), threadTopic(found.threadId), channelTopic({ kind: "project", projectId: found.projectId }), stopTopic(stop.kind)], at: now.toISOString() });
 
     await watchAfterWrite(config);
 
@@ -114,7 +122,8 @@ export const releaseStoppedTask = async (event: TenantEvent, config: KernelConfi
     }
 
     const session = await loadSession(sessionId, config);
-    const reason = reasonOf(stopOf((await config.store.readEvents(sessionId)).map((entry) => entry.event)));
+    // ⚠ 멈춘 모양은 그 턴이 끝날 때 커널이 이벤트에 실은 것이다. 세션 전체의 마지막 끝을 다시 읽지 않는다(그 뒤 다른 턴이 이어졌을 수 있다)
+    const reason = reasonOf(stopOfTopics(event.topics));
 
     // ⚠ 녹화 파일에는 적지 않는다. 턴 밖에서 커널이 덧붙인 알림이다
     if (session !== undefined)

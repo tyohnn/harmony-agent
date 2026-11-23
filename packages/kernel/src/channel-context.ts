@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, turnReply, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type ThreadLine } from "@os-playground/agents";
-import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
+import { taskStopNotice, type Relay, type SessionEvent, type TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
@@ -190,7 +190,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
         // ⚠ 담당한 세션이 멈춰 커널이 담당을 놓게 했다는 알림은 그 이유와 함께 스레드에 선다(2026-11-23, 3단계)
         if (event.kind === "task.released")
         {
-            return [{ at: iso(timeline, at), who: "보드", role: "notice", text: `「${event.title}」 작업을 할 일로 돌렸어요. ${event.reason}`, sessionId: timeline.record.id }];
+            return [{ at: iso(timeline, at), who: "보드", role: "notice", text: taskStopNotice(event), sessionId: timeline.record.id }];
         }
 
         const reply = event.kind === "session.finished" ? turnReply(turn, event.result ?? "") : "";

@@ -3,7 +3,7 @@ import { personName, subjectOf } from "./names";
 import { nextTodos } from "./tasks";
 import { initialView, type RelayedBy, type Turn, type SessionView } from "./view-state";
 import { appCalled, called, callOf, cancel, completed, hasCall, mapTurns, modelContentOf, returned, setCall, streamed, withContext } from "./view-calls";
-import { driveNotices, memoryLabel, relayNotice } from "./view-notices";
+import { driveNotices, memoryLabel, relayNotice, taskStopNotice } from "./view-notices";
 
 export { initialView } from "./view-state";
 export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn, SessionStatus, SessionResult, QueuedMessage, BackgroundTask, ContextUsage, SessionView } from "./view-state";
@@ -135,7 +135,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "thread.completed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `completed:${view.turns.length}`, text: `${subjectOf(personName(event.by))} 스레드를 완료했어요` }] };
         case "task.released":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `released:${event.taskId}:${view.turns.length}`, text: `「${event.title}」 작업을 할 일로 돌렸어요. ${event.reason}` }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `released:${event.taskId}:${view.turns.length}`, text: taskStopNotice(event) }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다

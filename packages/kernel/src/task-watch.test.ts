@@ -262,13 +262,15 @@ describe("멈춘 세션", () =>
 
         await vi.waitFor(async () => expect(await taskNow(id)).toMatchObject({ status: "todo" }), { timeout: 10_000 });
         expect(await taskNow(id)).not.toHaveProperty("assignee");
-        await vi.waitFor(async () => expect((await eventsIn(config, design)).find((event) => event.kind === "task.released")).toMatchObject({ taskId: id, reason: expect.stringContaining("담당한 세션이 실패했어요") }));
+        await vi.waitFor(async () => expect((await eventsIn(config, design)).find((event) => event.kind === "task.released")).toMatchObject({ taskId: id, reason: "담당하던 세션이 오류로 멈췄어요." }));
 
         const root2 = await config.store.getChannelMessage(config.tenantId, thread);
         const info = await channelInfo(b.scope, config);
         const lines = root2 === undefined || info === undefined ? [] : await threadLines(root2, info, config);
 
-        expect(lines.at(-1)).toMatchObject({ role: "notice", text: expect.stringContaining("「로고 그리기」 작업을 할 일로 돌렸어요. 담당한 세션이 실패했어요") });
+        expect(lines.at(-1)).toMatchObject({ role: "notice", text: "「로고 그리기」 작업을 할 일로 돌렸어요. 담당하던 세션이 오류로 멈췄어요." });
+        // ⚠ 실패한 턴의 날것 오류(녹화가 없다는 글)는 다음 담당자의 브리핑에도, 사람이 보는 알림에도 싣지 않는다. 서버 기록에만 남는다
+        expect(JSON.stringify(lines)).not.toContain("녹화");
         // 실패한 에이전트는 그 작업 스레드에 세션이 있어 감시자가 같은 할 일로 다시 실행하지 않는다
         await watchTasks(config);
         expect(await said(design)).toHaveLength(1);
@@ -285,7 +287,7 @@ describe("멈춘 세션", () =>
         await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).some((event) => event.kind === "permission.asked")).toBe(true));
         expect(await interruptSession(first.sessionId, config)).toBe(true);
 
-        await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).find((event) => event.kind === "task.released")).toMatchObject({ reason: "사람이 담당한 세션을 멈췄어요." }));
+        await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).find((event) => event.kind === "task.released")).toMatchObject({ reason: "담당하던 세션을 사람이 멈췄어요." }));
         // 멈춘 에이전트는 다시 고르지 않고 아직 맡아 보지 않은 쉬고 있는 에이전트가 이어받는다
         await vi.waitFor(async () => expect((await taskNow(id))?.assignee).toMatchObject({ type: "instance" }));
         expect((await taskNow(id))?.assignee).not.toEqual({ type: "instance", instanceId: first.instanceId });

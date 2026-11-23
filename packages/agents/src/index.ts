@@ -191,6 +191,8 @@ export {
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    stopOfTopics,
+    stopTopic,
     taskEventKind,
     taskTopic,
     taskTopics,
@@ -201,7 +203,7 @@ export {
     touches,
     watchedWrite,
 } from "./tenant-log";
-export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, TurnStop, WatchedName, WatchedWrite } from "./tenant-log";
 export {
     activeCount,
     actorOfTask,

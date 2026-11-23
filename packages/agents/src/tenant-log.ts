@@ -97,6 +97,18 @@ export const taskTopic = (id: string): string => `task:${id}`;
  */
 export const actorTopic = (actor: Actor): string => (actor.type === "user" ? `by:user:${actor.userId}` : `by:instance:${actor.instanceId}`);
 
+/** 담당한 세션의 턴이 어떻게 멈췄나. `failed` 는 오류(`session.failed`), `interrupted` 는 사람의 멈추기(`turn.interrupted`)다 */
+export type TurnStop = "failed" | "interrupted";
+
+/**
+ * `turn.stopped` 에 싣는 멈춘 모양(2026-11-23, 3단계 리뷰). 커널이 그 턴의 이벤트에서 정해 싣고, 감시자는 세션 전체를 다시 읽지 않고 이 토픽으로 판정한다. `by:` 처럼 주소가 아닌 표시다
+ */
+export const stopTopic = (stop: TurnStop): string => `stop:${stop}`;
+
+/** 토픽에서 멈춘 모양을 꺼낸다. 없거나 모르는 모양이면 `undefined` 다 */
+export const stopOfTopics = (topics: ReadonlyArray<string>): TurnStop | undefined =>
+    topics.includes(stopTopic("failed")) ? "failed" : topics.includes(stopTopic("interrupted")) ? "interrupted" : undefined;
+
 /** 이벤트의 토픽에서 그 쓰기를 한 쪽을 꺼낸다. 없으면 `undefined` 다 */
 export const actorOfTopics = (topics: ReadonlyArray<string>): Actor | undefined =>
 {
