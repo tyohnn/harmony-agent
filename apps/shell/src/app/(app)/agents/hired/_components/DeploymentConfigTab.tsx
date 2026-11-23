@@ -22,6 +22,7 @@ import { DeploymentMemory } from "./DeploymentMemory";
  * ⚠ 설정 칸(이름 · 버전 · 초기 메시지 · 예산)은 만든 뒤에 고치는 창구가 없다. 고치려면 새로 고용한다. 환경은 「컴퓨터」에서 바꾼다.
  *    스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거다(2026-11-18).
  * ⚠ 보관한 고용한 에이전트도 같은 요약이 서고 칸은 꺼진다(각 칸이 `archived` 를 안다).
+ * ⚠ 공유받아 고용한 에이전트(2026-11-23)는 정의로 가는 링크 대신 공유한 에이전트의 이름 · 버전 · 「새 버전」 배지와 읽기 전용 안내가 선다.
  */
 function Value({ label, children }: { readonly label: string; readonly children: ReactNode })
 {
@@ -44,18 +45,31 @@ export function DeploymentConfigTab({ detail, computer, environments, memory, on
     readonly onChange: () => void;
 })
 {
-    const { deployment, agent } = detail;
+    const { deployment, agent, listing } = detail;
     const environment = environments.find((row) => row.id === deployment.environmentId) ?? (deployment.environmentId === undefined ? environments.find((row) => row.isDefault) : undefined);
     return (
         <div className="flex flex-col">
             <ConfigSection title="일반" description="이 고용한 에이전트가 무엇을 어디서 실행하는지예요.">
                 <Value label="에이전트">
-                    <span className="flex items-center gap-2">
-                        <Link href={paths.agent(agent.id)} className="text-primary hover:underline">{agent.name}</Link>
-                        <Badge variant="outline">{deployment.agentVersion === undefined ? "최신" : `v${deployment.agentVersion}`}</Badge>
-                        {deployment.agentVersion !== undefined && deployment.agentVersion === agent.version ? <Badge variant="outline">최신</Badge> : null}
-                        {agent.archived ? <Badge variant="secondary">보관됨</Badge> : null}
-                    </span>
+                    {agent === undefined
+                        ? (
+                            <span className="flex flex-col gap-2">
+                                <span className="flex items-center gap-2">
+                                    <span className="text-foreground">{listing?.name ?? "—"}</span>
+                                    {deployment.agentVersion === undefined ? null : <Badge variant="outline">v{deployment.agentVersion}</Badge>}
+                                    {listing?.newer === undefined ? null : <Badge>새 버전</Badge>}
+                                </span>
+                                <span>다른 사람이 공유한 에이전트예요. 구성은 공유한 사람만 고칠 수 있어요.</span>
+                            </span>
+                        )
+                        : (
+                            <span className="flex items-center gap-2">
+                                <Link href={paths.agent(agent.id)} className="text-primary hover:underline">{agent.name}</Link>
+                                <Badge variant="outline">{deployment.agentVersion === undefined ? "최신" : `v${deployment.agentVersion}`}</Badge>
+                                {deployment.agentVersion !== undefined && deployment.agentVersion === agent.version ? <Badge variant="outline">최신</Badge> : null}
+                                {agent.archived ? <Badge variant="secondary">보관됨</Badge> : null}
+                            </span>
+                        )}
                 </Value>
                 <Value label="환경">{environment === undefined ? "—" : environment.name}</Value>
                 <Value label="초기 메시지">

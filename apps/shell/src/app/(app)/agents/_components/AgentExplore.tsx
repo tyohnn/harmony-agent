@@ -15,7 +15,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { EXPLORE_TABS, exploreItems, exploreSections, featuredItems, matchesExplore, type ExploreItem, type ExploreTab } from "@/lib/agentExplore";
 import { createAgentAction } from "@/app/(app)/_lib/agentActions";
-import type { AgentRow } from "@/lib/agentsApi";
+import type { AgentRow, SharedAgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
 import { TEMPLATES } from "@/lib/agentTemplates";
@@ -24,23 +24,45 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  * 에이전트 탐색(2026-11-11). Grok 의 봇 마켓플레이스를 따른다: 머리 · 갈래 칩 · 검색 · 「추천」 카드 넷 · 갈래마다의 줄 묶음(「모두 보기」).
  * 에이전트는 API 로 호출하는 서비스가 아니라 개요 · 세션 · 상태를 모아 보지 않는다. 선택하고 고용하는 곳이다.
  *
- * ⚠ 내 에이전트 줄은 「고용하기」로 에이전트 고용하기에 가고, 이름을 누르면 그 에이전트 정의의 상세로 간다. 템플릿 줄은 「추가」로 내 에이전트를 만든 뒤 에이전트 고용하기에 간다.
+ * ⚠ 내 에이전트 줄은 「고용하기」로 에이전트 고용하기에 가고, 이름을 누르면 그 에이전트 정의의 상세로 간다. 「우리 조직」 줄(2026-11-23)은 이름 · 「고용하기」 모두
+ *    공유된 에이전트의 고용하기(`/agents/shared/[id]`)로 간다. 템플릿 줄은 「추가」로 내 에이전트를 만든 뒤 에이전트 고용하기에 간다.
  * ⚠ 고용한 에이전트는 여기서 모아 보지 않는다. 사이드바의 다이렉트 메시지와 채널에서 만난다.
  * ⚠ 내 에이전트를 읽는 동안에도 칩 · 검색 · 템플릿은 그대로 서고, 「내 에이전트」 묶음만 막대로 선다.
  */
 const TEMPLATE_ITEMS = exploreItems([], TEMPLATES);
 
-const subtitle = (item: ExploreItem): string => (item.kind === "agent" ? `고용한 에이전트 ${item.deployments}개` : "템플릿");
+const subtitle = (item: ExploreItem): string =>
+{
+    switch (item.kind)
+    {
+        case "agent":
+            return `고용한 에이전트 ${item.deployments}개`;
+        case "listing":
+            return item.mine ? "내가 공유함" : "우리 조직";
+        case "template":
+            return "템플릿";
+    }
+};
+
+/** 줄을 누르면 갈 곳. 템플릿은 가는 곳 없이 추가한다 */
+const hrefOf = (item: ExploreItem): string | undefined =>
+    (item.kind === "agent" ? paths.agent(item.id) : item.kind === "listing" ? paths.sharedAgent(item.id) : undefined);
 
 function ItemAction({ item, busy, onAdd }: { readonly item: ExploreItem; readonly busy: boolean; readonly onAdd: (item: ExploreItem) => void })
 {
-    return item.kind === "agent"
-        ? <Button variant="secondary" size="sm" className="rounded-full" nativeButton={false} render={<Link href={paths.deploy(item.id)} aria-label={`${item.name} 고용하기`} />}>고용하기</Button>
-        : <Button variant="secondary" size="sm" className="rounded-full" disabled={busy} aria-label={`${item.name} 추가`} onClick={() => onAdd(item)}>추가</Button>;
+    if (item.kind !== "template")
+    {
+        const href = item.kind === "agent" ? paths.deploy(item.id) : paths.sharedAgent(item.id);
+
+        return <Button variant="secondary" size="sm" className="rounded-full" nativeButton={false} render={<Link href={href} aria-label={`${item.name} 고용하기`} />}>고용하기</Button>;
+    }
+
+    return <Button variant="secondary" size="sm" className="rounded-full" disabled={busy} aria-label={`${item.name} 추가`} onClick={() => onAdd(item)}>추가</Button>;
 }
 
 function FeaturedCard({ item, busy, onAdd }: { readonly item: ExploreItem; readonly busy: boolean; readonly onAdd: (item: ExploreItem) => void })
 {
+    const href = hrefOf(item);
     const body = (
         <Card className="h-full items-center gap-3 px-4 py-6 text-center transition-colors hover:bg-muted/40">
             <AgentAvatar name={item.name} size={72} />
@@ -53,8 +75,8 @@ function FeaturedCard({ item, busy, onAdd }: { readonly item: ExploreItem; reado
 
     return (
         <li>
-            {item.kind === "agent"
-                ? <Link href={paths.agent(item.id)} className="block h-full">{body}</Link>
+            {href !== undefined
+                ? <Link href={href} className="block h-full">{body}</Link>
                 : <button type="button" className="block h-full w-full" disabled={busy} aria-label={`${item.name} 추가`} onClick={() => onAdd(item)}>{body}</button>}
         </li>
     );
@@ -83,7 +105,7 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
                 id: `${item.kind}-${item.id}`,
                 title: item.name,
                 ...(item.description === undefined ? {} : { description: item.description }),
-                ...(item.kind === "agent" ? { meta: subtitle(item) } : {}),
+                ...(item.kind === "template" ? {} : { meta: subtitle(item) }),
                 media: <AgentAvatar name={item.name} />,
                 actions: <ItemAction item={item} busy={busy} onAdd={onAdd} />,
             }))}
@@ -104,7 +126,7 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
  * ⚠ 내 에이전트 목록은 서버가 읽어 넘긴다(`agents`, `_lib/loadAgents.ts`). 오기 전(`null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는 템플릿 묶음이
  *    먼저 서고 내 에이전트 묶음만 기다리는 줄로 선다.
  */
-export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentRow> | null })
+export function AgentExplore({ agents, shared }: { readonly agents: ReadonlyArray<AgentRow> | null; readonly shared: ReadonlyArray<SharedAgentRow> })
 {
     const router = useRouter();
     const [tab, setTab] = useState<ExploreTab>("all");
@@ -114,12 +136,24 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
 
     const items = agents === null
         ? TEMPLATE_ITEMS
-        : exploreItems(agents.map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.config.description === undefined ? {} : { description: agent.config.description }), deployments: agent.instances, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), TEMPLATES);
+        : exploreItems(agents.map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.config.description === undefined ? {} : { description: agent.config.description }), deployments: agent.instances, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), TEMPLATES, shared);
     const searching = query.trim() !== "";
     const found = items.filter((item) => matchesExplore(item, query));
     const sections = exploreSections(items, tab);
 
-    const open = (item: ExploreItem): void => (item.kind === "agent" ? router.push(paths.agent(item.id)) : add(item));
+    const open = (item: ExploreItem): void =>
+    {
+        const href = hrefOf(item);
+
+        if (href === undefined)
+        {
+            add(item);
+
+            return;
+        }
+
+        router.push(href);
+    };
 
     const add = (item: ExploreItem): void =>
     {
@@ -195,12 +229,14 @@ export function AgentExplore({ agents }: { readonly agents: ReadonlyArray<AgentR
                                     busy={busy}
                                     onAdd={add}
                                     onOpen={open}
-                                    empty={(
-                                        <p className="py-4 text-muted-foreground">
-                                            아직 에이전트가 없어요.{" "}
-                                            <Link href={paths.newAgent()} className="text-primary underline-offset-4 hover:underline">에이전트 만들기</Link>
-                                        </p>
-                                    )}
+                                    empty={section.category === "org"
+                                        ? <p className="py-4 text-muted-foreground">아직 조직에 공유된 에이전트가 없어요. 내 에이전트의 ⋯ 에서 공유할 수 있어요.</p>
+                                        : (
+                                            <p className="py-4 text-muted-foreground">
+                                                아직 에이전트가 없어요.{" "}
+                                                <Link href={paths.newAgent()} className="text-primary underline-offset-4 hover:underline">에이전트 만들기</Link>
+                                            </p>
+                                        )}
                                 />
                             </section>
                         ))}
