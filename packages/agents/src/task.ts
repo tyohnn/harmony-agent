@@ -82,14 +82,21 @@ export type Task = typeof Task.Type;
 
 /**
  * 작업을 다루는 쪽. 하모니는 뿌리 작업을 만들고 푸는 자리가 있어 다른 에이전트와 가른다. 커널이 명부(`managedInstanceIds`)로 정한다.
+ *
+ * ⚠ **시스템(커널)은 담당 해제만 한다**(2026-11-23, 3단계). 담당한 세션이 실패하거나 사람이 멈추면 작업 감시자가 그 작업을 할 일로 돌린다.
+ *    담당자가 되지도, 일을 대신 끝내지도, 앞선 작업을 바꾸지도 않는다.
  */
 export type TaskActor =
     | { readonly kind: "person"; readonly userId: string }
     | { readonly kind: "harmony"; readonly instanceId: string }
-    | { readonly kind: "agent"; readonly instanceId: string };
+    | { readonly kind: "agent"; readonly instanceId: string }
+    | { readonly kind: "system" };
+
+/** 담당자가 될 수 있는 쪽. 시스템은 담당자가 되지 않는다 */
+export type AssigneeActor = Exclude<TaskActor, { readonly kind: "system" }>;
 
 /** 담당자 칸에 적는 모양 */
-export const actorOfTask = (actor: TaskActor): Actor =>
+export const actorOfTask = (actor: AssigneeActor): Actor =>
     (actor.kind === "person" ? { type: "user", userId: actor.userId } : { type: "instance", instanceId: actor.instanceId });
 
 /** 고침 하나. `null` 은 그 칸을 비운다. 두 DB 구현이 `applyTask` 로 같은 규칙을 쓴다 */
@@ -110,7 +117,7 @@ export interface TaskPatch
 
 export const isFinished = (status: TaskStatus): boolean => status === "done" || status === "failed" || status === "canceled";
 
-export const isAssignee = (task: Pick<Task, "assignee">, actor: TaskActor): boolean => task.assignee !== undefined && sameActor(task.assignee, actorOfTask(actor));
+export const isAssignee = (task: Pick<Task, "assignee">, actor: TaskActor): boolean => actor.kind !== "system" && task.assignee !== undefined && sameActor(task.assignee, actorOfTask(actor));
 
 export const byId = (tasks: ReadonlyArray<Task>, id: string | undefined): Task | undefined => (id === undefined ? undefined : tasks.find((each) => each.id === id));
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { actorOfTask, type Task, type TaskActor } from "./task";
+import { actorOfTask, type AssigneeActor, type Task, type TaskActor } from "./task";
 import { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
 
 /**
@@ -31,7 +31,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({
     ...extra,
 });
 
-const held = (id: string, by: TaskActor, extra: Partial<Task> = {}): Task => task(id, { status: "in_progress", assignee: actorOfTask(by), ...extra });
+const held = (id: string, by: AssigneeActor, extra: Partial<Task> = {}): Task => task(id, { status: "in_progress", assignee: actorOfTask(by), ...extra });
 
 describe("보고가 가는 곳", () =>
 {

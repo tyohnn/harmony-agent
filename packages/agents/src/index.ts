@@ -222,7 +222,7 @@ export {
     threadFits,
 } from "./task";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
-export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
+export type { ApplyOutcome, AssigneeActor, Readiness, TaskActor, TaskPatch } from "./task";
 export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
