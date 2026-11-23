@@ -22,8 +22,8 @@ import { sendMessage } from "./turns";
  * 규칙은 도메인의 `canControlProject` 이고 여기서는 창구가 부르는 커널의 관문을 잰다.
  *
  * 테이프 `recordings/project-approval` 로 진짜 턴을 실행한다(모델만 테이프가 답한다). 뜬 장면과 같게 「캠페인 팀」(팀 코디네이터 팀장, 팀원 리서처)으로
- * 「가을 캠페인」을 열고, 나(소유자)가 만든다. 사람 없이 채널 세션에 전한 말은 팀장이 직접 README 를 고치며 Edit 의 승인을 묻고, 리서처를 멘션한 말은
- * 그 스레드 세션이 같은 승인을 묻는다. 동료(구성원)는 그 프로젝트 채널에 들어와 있다. 들어와도 보기만 한다.
+ * 「가을 캠페인」을 열고, 나(소유자)가 만든다. 사람 없이 채널 세션에 전한 말은 하모니가 직접 README 를 고치며 고치는 도구(뜰 때마다 Edit 이나 Bash)의 승인을 묻고,
+ * 리서처를 멘션한 말은 그 스레드 세션이 Edit 의 승인을 묻는다. 동료(구성원)는 그 프로젝트 채널에 들어와 있다. 들어와도 보기만 한다.
  */
 const MENTION = "@리서처 README.md 첫 줄 끝에 마침표를 하나 붙여 줘. 다른 파일은 건드리지 마";
 
@@ -144,7 +144,8 @@ describe("프로젝트를 다루는 사람", () =>
     {
         const channel = await campaign();
 
-        // 사람 없이 시작한 턴(에이전트가 전한 말 · 일정 · 웹훅)도 그 세션을 보는 다른 조직원이 아니라 만든 사람이 승인한다. 테이프의 팀장이 직접 고치며 묻는다
+        // 사람 없이 시작한 턴(에이전트가 전한 말 · 일정 · 웹훅)도 그 세션을 보는 다른 조직원이 아니라 만든 사람이 승인한다. 테이프의 하모니가 직접 고치며 묻는다
+        // ⚠ 고치는 도구는 뜰 때마다 다르다(2026-11-23 의 테이프는 `printf … >> README.md` 의 Bash). 승인의 주인이 이 시험의 몫이라 도구는 둘 다 받는다
         const info = await channelInfo(channel, me);
         const sent = info === undefined ? undefined : await sendToChannel(info, { text: RELAYED }, me);
         const relayed = sent === undefined || sent.kind === "missing" ? "" : sent.sessionId;
@@ -154,7 +155,7 @@ describe("프로젝트를 다루는 사람", () =>
 
         const relayedAsk = pending(quiet.events);
 
-        expect(relayedAsk).toMatchObject({ toolName: "Edit" });
+        expect(["Edit", "Bash"]).toContain(relayedAsk?.toolName);
         expect(await answer(relayed, relayedAsk?.requestId ?? "", "allow", colleague)).toBe("view-only");
         expect(await answer(relayed, relayedAsk?.requestId ?? "", "allow", me)).toBe("answered");
         await finish(relayed);

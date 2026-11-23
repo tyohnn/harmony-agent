@@ -21,7 +21,7 @@ import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
  * ⚠ 여러 사람이 한 채널에서 턴을 시작하던 팀 채널의 장면은 팀과 함께 걷었다(2026-11-20). 프로젝트는 만든 사람 하나가 다룬다. 남이 시작한 턴이
  *    `not-starter` 인 장면은 지금 프로젝트 밖의 세션(맡은 프로젝트가 없는 고용한 에이전트를 「지금 실행」한 세션)에 남아 그 세션으로 잰다.
  *
- * 테이프 `recordings/project-approval` 로 진짜 턴을 실행한다(모델만 테이프가 답한다). 코디네이터의 채널 세션이 README 를 고치며 Edit 의 승인을 묻는다.
+ * 테이프 `recordings/project-approval` 로 진짜 턴을 실행한다(모델만 테이프가 답한다). 코디네이터의 채널 세션이 README 를 고치며 고치는 도구(Edit 이나 Bash)의 승인을 묻는다.
  */
 const DIRECT = "다른 팀원에게 맡기지 말고 네가 직접 README.md 맨 끝에 「끝」 한 줄을 더해 줘. 다른 파일은 건드리지 마";
 
