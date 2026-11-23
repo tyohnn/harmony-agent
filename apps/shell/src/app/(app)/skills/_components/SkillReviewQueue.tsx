@@ -64,8 +64,8 @@ export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefi
                             caption={row.description}
                             trailing={(
                                 <>
-                                    <Button size="sm" onClick={() => decide(row.id, "published")}>게시</Button>
-                                    <Button size="sm" variant="outline" onClick={() => setRejecting(row.id)}>거절</Button>
+                                    <Button size="sm" onClick={() => decide(row.id, "published")}>통과시키기</Button>
+                                    <Button size="sm" variant="outline" onClick={() => setRejecting(row.id)}>거절하기</Button>
                                 </>
                             )}
                         />
@@ -83,7 +83,7 @@ export function SkillReviewQueue({ rows }: { readonly rows: ReviewQueue | undefi
             </ul>
             <Dialog open={rejecting !== null} onOpenChange={(open) => { if (!open) { setRejecting(null); } }}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>거절 사유</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle>거절할까요?</DialogTitle></DialogHeader>
                     <Textarea aria-label="거절 사유" rows={4} value={reason} onChange={(event) => setReason(event.target.value)} />
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setRejecting(null)}>닫기</Button>

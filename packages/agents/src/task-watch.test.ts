@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Actor } from "./roster";
 import { actorOfTask, type AssigneeActor, type Task } from "./task";
-import { readyRuns, releasesOnStop, settledReport, type WatchPool } from "./task-watch";
+import { readyRuns, settledReport, stopVerdict, type WatchPool } from "./task-watch";
 
 /**
  * 작업 감시자의 판정(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「단계」 3). 준비된 할 일을 누구에게 맡기는지, 정리된 자식을 누구에게 보고하는지,
@@ -123,15 +123,38 @@ describe("정리된 자식의 보고", () =>
         expect(settledReport({ ...rootOnly(), status: "done" }, tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
         expect(settledReport(task("c", { parentId: "human", status: "done" }), tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
     });
+
+    it("하모니가 없는 프로젝트에서 하모니에게 갈 보고는 아무도 실행하지 않는다 — 빈 번호를 받는 이로 삼지 않게", () =>
+    {
+        const tasks = [rootOnly(), branch];
+
+        expect(settledReport(task("leaf", { status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "none" });
+        expect(settledReport(task("leaf", { status: "canceled" }), tasks, undefined, { type: "instance", instanceId: "" })).toEqual({ kind: "none" });
+        expect(settledReport(task("done", { parentId: "branch", status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "report", target: { kind: "lead", instanceId: "d-lead", threadId: "m-branch" } });
+    });
 });
 
 describe("멈춘 세션의 작업", () =>
 {
-    it("담당한 세션이 실패하거나 멈추면 그 에이전트가 진행 중인 그 작업만 할 일로 돌리고, 막힌 작업과 남이 담당한 작업은 그대로 둔다 — 막힘은 풀리면 같은 담당자가 잇는다", () =>
+    const failed = { stop: "failed", report: false } as const;
+
+    it("담당한 세션이 오류로 실패하면 진행 중인 그 작업만 할 일로 돌리고, 막힌 작업과 남이 담당한 작업은 그대로 둔다 — 막힘은 풀리면 같은 담당자가 잇는다", () =>
     {
-        expect(releasesOnStop(held("a", "d-copy"), "d-copy")).toBe(true);
-        expect(releasesOnStop(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy")).toBe(false);
-        expect(releasesOnStop(held("a", "d-design"), "d-copy")).toBe(false);
-        expect(releasesOnStop(task("a", { status: "done", assignee: { type: "instance", instanceId: "d-copy" } }), "d-copy")).toBe(false);
+        expect(stopVerdict(held("a", "d-copy"), "d-copy", failed)).toEqual({ kind: "release" });
+        expect(stopVerdict(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy", failed)).toEqual({ kind: "none" });
+        expect(stopVerdict(held("a", "d-design"), "d-copy", failed)).toEqual({ kind: "none" });
+        expect(stopVerdict(task("a", { status: "done", assignee: { type: "instance", instanceId: "d-copy" } }), "d-copy", failed)).toEqual({ kind: "none" });
+    });
+
+    it("사람이 담당자의 세션을 멈추면 작업은 담당자를 둔 채 사람의 확인을 기다리는 막힘이 된다 — 사람이 풀 때까지 다른 에이전트에게 맡기지 않게", () =>
+    {
+        expect(stopVerdict(held("a", "d-copy"), "d-copy", { stop: "interrupted", report: false })).toEqual({ kind: "block", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." } });
+        expect(stopVerdict(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy", { stop: "interrupted", report: false })).toEqual({ kind: "none" });
+    });
+
+    it("보고로 시작한 턴이 실패하거나 멈춰도 그 작업의 담당은 그대로다 — 작업을 하던 턴이 아니라서", () =>
+    {
+        expect(stopVerdict(held("branch", "d-lead"), "d-lead", { stop: "failed", report: true })).toEqual({ kind: "none" });
+        expect(stopVerdict(held("branch", "d-lead"), "d-lead", { stop: "interrupted", report: true })).toEqual({ kind: "none" });
     });
 });

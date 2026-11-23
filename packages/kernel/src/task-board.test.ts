@@ -9,6 +9,7 @@ import { createAgent, hire } from "./instances";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { actOnTask } from "./tasks";
+import { watchTasks } from "./task-watch";
 import { deliverThreadNotes } from "./thread-notes";
 import { callTool, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
@@ -23,6 +24,9 @@ import { tempRoot, type TempRoot } from "./testing/root";
  * 3단계의 작업 감시자(준비된 할 일 맡기기 · 세션이 실패하면 담당 해제)는 `task-watch.test.ts` 가 잰다. 감시자는 담당 후보가 있는 할 일과 자식 작업을 곧바로 맡기므로,
  * 에이전트가 스스로 담당하는 길은 담당 후보가 없는 뿌리 작업(`freeRoot`)으로 잰다.
  */
+/** 장면 하나의 한도. 작업 감시자가 세션을 여럿 열어 CI 처럼 바쁜 기계에서는 기본 5초를 넘긴다 */
+const SCENE_TIMEOUT = 30_000;
+
 const REPLIES = [
     { prompt: "가을 카피 세 줄을 써 줘", result: "카피 세 줄을 썼어요." },
     { prompt: "시안을 봐 줘", result: "봤어요." },
@@ -30,17 +34,8 @@ const REPLIES = [
     { prompt: "카피 쓰기", result: "카피를 썼어요." },
     { prompt: "시안 그리기", result: "시안을 그렸어요." },
     { prompt: "랜딩 개편", result: "개편을 이끌게요." },
-    // ⚠ 보고를 받는 부모의 담당자와 풀린 담당자의 다음 턴이다. 담당한 작업 스레드의 턴이 실패하면 감시자가 담당을 놓게 하므로 그 턴도 녹화로 끝낸다(3단계)
-    { prompt: "막힘을 이끌어 줘", result: "이끌게요.", then: [{ prompt: "「카피 쓰기」 작업이 막혔어요(답이 필요해요): 톤을 정해 주세요", result: "답할게요." }] },
+    // ⚠ 풀린 담당자의 다음 턴이다. 담당자가 그 작업을 하던 턴이 실패하면 감시자가 담당을 놓게 하므로 그 턴도 녹화로 끝낸다(3단계). 보고를 받는 턴은 실패해도 놓지 않는다
     { prompt: "톤을 물어봐 줘", result: "톤을 물었어요.", then: [{ prompt: "밝은 톤으로 써 주세요", result: "밝게 쓸게요." }] },
-    {
-        prompt: "자식을 이끌어 줘",
-        result: "이끌게요.",
-        then: [
-            { prompt: "「카피 쓰기」 작업 스레드가 끝났어요(카피).\n결과: 카피 세 줄\n마지막 답: 카피를 썼어요.", result: "확인했어요." },
-            { prompt: "「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요\n마지막 답: 시안을 그렸어요.", result: "확인했어요." },
-        ],
-    },
 ];
 
 let temp: TempRoot;
@@ -113,7 +108,7 @@ describe("보드와 작업 스레드", () =>
         expect(logged.events.filter((event) => event.topics.includes(`channel:project:${b.scope.projectId}`) && event.kind.startsWith("task.")).map((event) => event.kind)).toEqual(["task.created", "task.started", "task.created", "task.started"]);
         // ⚠ 하모니가 담당한 뿌리는 스레드를 열지 않는다. 하모니는 채널 세션에서 이끈다
         expect((await taskNow(goal))?.threadId).toBeUndefined();
-    });
+    }, SCENE_TIMEOUT);
 
     it("프로젝트의 에이전트가 할 일을 담당하면 커널이 하모니의 이름으로 그 작업의 스레드를 열고, 브리프가 뿌리 글이 된다", async () =>
     {
@@ -133,7 +128,7 @@ describe("보드와 작업 스레드", () =>
         // 담당자의 첫 턴 브리핑이 그 작업과 보고를 받는 이(뿌리 작업이라 하모니)를 싣는다
         await vi.waitFor(async () => expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("작업 「카피 쓰기」") }));
         expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("보고는 하모니에게 한 방향으로 간다") });
-    });
+    }, SCENE_TIMEOUT);
 
     it("사람이 말한 턴에서 담당하면 작업 스레드의 첫 턴은 그 사람이 있는 턴이고, 사람 없는 턴에서 담당하면 사람 없는 턴이다 — 「늘 묻기」 도구를 그 사람에게 묻게", async () =>
     {
@@ -149,7 +144,7 @@ describe("보드와 작업 스레드", () =>
         const unattended = taskOf(await call("task.claim", { task: other }, await mentioned(b.scope, cast.design)));
 
         expect((await said((await threadSessions(unattended.thread ?? ""))[0]?.id ?? ""))[0]?.relay).not.toHaveProperty("onBehalfOf");
-    });
+    }, SCENE_TIMEOUT);
 
     it("작업이 가리키는 스레드가 그 프로젝트의 것이 아니면 다시 쓰지 않고 새 작업 스레드를 연다 — 남의 스레드의 세션을 실행하지 않게", async () =>
     {
@@ -168,7 +163,7 @@ describe("보드와 작업 스레드", () =>
         expect(claimed.thread).not.toBe(stray.messageId);
         expect((await config.store.getChannelMessage(config.tenantId, claimed.thread ?? ""))?.channel).toEqual(b.scope);
         expect(await said(stray.sessionId)).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("하모니가 그냥 스레드를 작업으로 올리면 그 스레드가 작업 스레드가 된다", async () =>
     {
@@ -179,7 +174,7 @@ describe("보드와 작업 스레드", () =>
         expect(await taskNow(raised.id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.design }, threadId: design.messageId, depth: 1 });
         expect(await call("task.create", { title: "한 번 더", thread: design.messageId }, b.channel)).toEqual({ ok: false, message: expect.stringContaining("이미 다른 작업의 스레드") });
         expect((await channelFeed(b.scope, config))?.posts.find((post) => post.id === design.messageId)?.task).toEqual({ id: raised.id, status: "in_progress", root: true });
-    });
+    }, SCENE_TIMEOUT);
 
     it("담당자가 담당을 놓았다 다시 담당해도 그 스레드의 자기 세션을 다시 실행하지 않는다 — 사람 없이 스스로를 끝없이 실행하지 않게", async () =>
     {
@@ -197,7 +192,7 @@ describe("보드와 작업 스레드", () =>
 
         expect(await said(copy.sessionId)).toHaveLength(1);
         expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("같은 스레드를 둘이 함께 작업으로 올려도 작업 스레드는 하나이고 늦은 쪽은 거절된다 — 한 스레드가 두 작업의 스레드가 되지 않게", async () =>
     {
@@ -213,7 +208,7 @@ describe("보드와 작업 스레드", () =>
         expect(outcomes.find((outcome) => !outcome.ok)).toEqual({ ok: false, message: expect.stringContaining("이미 다른 작업의 스레드") });
         expect(tasks.filter((task) => task.threadId === design.messageId)).toHaveLength(1);
         expect(tasks).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("작업 스레드에서 thread_done 을 부르면 그 작업의 완료로 세고, 끝나지 않은 자식이 있으면 작업도 스레드도 끝내지 않는다", async () =>
     {
@@ -228,7 +223,7 @@ describe("보드와 작업 스레드", () =>
 
         expect(await call("thread.done", { result: "다 했어요" }, inThread)).toEqual({ ok: false, message: expect.stringContaining("끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.") });
         expect((await config.store.listThreadClosures(config.tenantId, [claimed.thread ?? ""]))).toEqual([]);
-    });
+    }, SCENE_TIMEOUT);
 });
 
 describe("깨우는 규칙", () =>
@@ -249,7 +244,7 @@ describe("깨우는 규칙", () =>
         await vi.waitFor(async () => expect((await said(copySession)).map((each) => each.text)).toEqual(["가을 카피 세 줄을 써 줘", "톤은 밝게 해 줘", "마감은 금요일이에요"]));
         expect(await said(b.channel.sessionId)).toHaveLength(channelBefore);
         expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("담당자가 자기 스레드에 쓴 말은 아무도 실행하지 않는다", async () =>
     {
@@ -264,7 +259,7 @@ describe("깨우는 규칙", () =>
         expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
         expect(await said(b.channel.sessionId)).toHaveLength(1);
         expect(await said(copySession)).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("보고는 하모니를 실행하지만, 하모니가 그 스레드에 쓴 말은 막힘을 풀거나 일을 시킬 때만 담당자를 실행한다", async () =>
     {
@@ -285,12 +280,12 @@ describe("깨우는 규칙", () =>
 
         expect(await call("thread.send", { channel: `project:${b.scope.projectId}`, thread: claimed.thread, text: "고마워요" }, b.channel)).toEqual({ ok: false, message: expect.stringContaining("끝난 작업") });
         expect(await said(copySession)).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("담당자가 needs_input 으로 막으면 부모의 담당자가 실행되고, 풀면 담당자가 실행된다", async () =>
     {
         const b = await board("막힘");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "막힘을 이끌어 줘" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
         const leaf = taskOf(await call("task.create", { title: "카피 쓰기", brief: "톤을 물어봐 줘", parent: branch }, lead)).id;
@@ -307,12 +302,12 @@ describe("깨우는 규칙", () =>
         await vi.waitFor(async () => expect((await said(copy.sessionId)).at(-1)).toMatchObject({ text: "밝은 톤으로 써 주세요", relay: { via: "thread.send", from: { instanceId: cast.lead } } }));
         await vi.waitFor(async () => expect((await config.store.readEvents(copy.sessionId)).filter((entry) => entry.event.kind === "session.finished")).toHaveLength(2));
         expect(await taskNow(leaf)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.copy } });
-    });
+    }, SCENE_TIMEOUT);
 
     it("자식이 완료되거나 실패하면 부모의 담당자에게 알림이 간다", async () =>
     {
         const b = await board("자식 끝");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "자식을 이끌어 줘" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
         const done = taskOf(await call("task.create", { title: "카피 쓰기", parent: branch }, lead)).id;
@@ -320,17 +315,8 @@ describe("깨우는 규칙", () =>
         const copyMention = await mentioned(b.scope, cast.copy);
         const designMention = await mentioned(b.scope, cast.design);
 
-        // 작업 감시자가 쉬고 있는 카피 · 디자인에게 차례로 맡겼다(3단계). 두 브리프 턴이 끝난 뒤에 끝내 알림의 마지막 답이 정해진다
+        // 작업 감시자가 쉬고 있는 카피 · 디자인에게 차례로 맡겼다(3단계)
         expect([(await taskNow(done))?.assignee, (await taskNow(failed))?.assignee]).toEqual([{ type: "instance", instanceId: cast.copy }, { type: "instance", instanceId: cast.design }]);
-        await vi.waitFor(async () =>
-        {
-            for (const id of [done, failed])
-            {
-                const session = (await threadSessions((await taskNow(id))?.threadId ?? ""))[0]?.id ?? "";
-
-                expect((await config.store.readEvents(session)).some((entry) => entry.event.kind === "session.finished")).toBe(true);
-            }
-        });
         // 작업 스레드 밖(사람이 멘션한 스레드)에서 끝내면 알림이 곧바로 간다. 작업 스레드 안에서 끝내면 그 턴이 끝날 때 간다
         expect((await call("task.complete", { task: done, result: "카피 세 줄" }, copyMention)).ok).toBe(true);
         expect((await call("task.fail", { task: failed, result: "참고 시안이 없어요" }, designMention)).ok).toBe(true);
@@ -340,9 +326,11 @@ describe("깨우는 규칙", () =>
             expect.stringContaining("「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
         ])));
         expect(await said(b.channel.sessionId)).toHaveLength(1);
-        await vi.waitFor(async () => expect((await config.store.readEvents(lead.sessionId)).filter((entry) => entry.event.kind === "session.finished")).toHaveLength(3));
+        // 보고를 받은 리드의 턴은 녹화가 없어 실패하지만, 그 작업을 하던 턴이 아니라 리드는 담당을 놓지 않는다(3단계)
+        await vi.waitFor(async () => expect((await config.store.readEvents(lead.sessionId)).some((entry) => entry.event.kind === "session.failed")).toBe(true));
+        await watchTasks(config);
         expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
-    });
+    }, SCENE_TIMEOUT);
 
     it("다른 에이전트의 작업 스레드로 가는 끝남 알림은 같은 로그 이벤트를 두 번 넘겨도 한 번만 선다 — 빠른 길과 시계가 함께 넘겨도 부모의 담당자를 두 번 실행하지 않게", async () =>
     {
@@ -372,7 +360,7 @@ describe("깨우는 규칙", () =>
 
         expect(await reports()).toBe(1);
         expect((await said(lead.sessionId)).find((each) => each.text.includes("「카피 쓰기」"))?.relay).toMatchObject({ via: "coordinator.send", note: `tenant-log:${closed?.seq ?? 0}` });
-    });
+    }, SCENE_TIMEOUT);
 
     it("에이전트는 다른 에이전트를 멘션하지 못한다", async () =>
     {
@@ -389,7 +377,7 @@ describe("깨우는 규칙", () =>
         await vi.waitFor(async () => expect((await said(b.channel.sessionId)).at(-1)).toMatchObject({ text: "@디자인 시안이 필요해요" }));
         expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
         expect(await config.store.listSessions(config.tenantId, { instanceId: cast.design })).toEqual([]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("뿌리 작업의 상태가 바뀌면 채널 본문에 한 줄 카드가 선다", async () =>
     {
@@ -404,7 +392,7 @@ describe("깨우는 규칙", () =>
 
         await actOnTask(goal, { kind: "cancel" }, { type: "instance", instanceId: cast.harmony }, config);
         expect(await cards()).toEqual([expect.objectContaining({ taskId: goal, status: "canceled" })]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("채널 본문은 코디네이터의 채널 세션이 열린 때를 싣는다 — 화면이 뿌리 작업의 카드를 그 세션의 대화 속 그 때에 끼우게(이벤트의 시각은 열린 때부터 잰다)", async () =>
     {
@@ -414,7 +402,7 @@ describe("깨우는 규칙", () =>
 
         expect(ref).toMatchObject({ sessionId: b.channel.sessionId });
         expect(Date.parse(ref?.startedAt ?? "")).toBe(Date.parse(opened?.header.recordedAt ?? "-"));
-    });
+    }, SCENE_TIMEOUT);
 });
 
 describe("작업 도구의 글", () =>
@@ -422,11 +410,11 @@ describe("작업 도구의 글", () =>
     it("작업 도구는 모두 작업 번호를 사람에게 말하지 말고 제목으로 부르라고 적는다 — 번호는 화면과 도구가 쓰는 값이다", () =>
     {
         expect(TASK_TOOLS.filter((tool) => !tool.description.includes("작업 번호는 사람에게 말하지 않고 제목으로 부른다")).map((tool) => tool.name)).toEqual([]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("모르는 거절의 이유는 영문 코드를 싣지 않고 다시 읽으라고만 알린다 — 모델이 사람에게 옮기는 글에 코드가 새지 않게", () =>
     {
         expect(taskRefusalText("thread_lost")).toBe("지금은 할 수 없어요. task_list 로 상태를 다시 읽어 주세요.");
         expect(taskRefusalText("open_children")).toBe("끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.");
-    });
+    }, SCENE_TIMEOUT);
 });

@@ -38,6 +38,19 @@ describe("프로젝트의 트리거", () =>
         ]);
     });
 
+    it("게시본으로 고용한 에이전트의 트리거는 스케줄러 · 웹훅도 꺼진 줄로 옮겨지고 받은 사람이 켠다", () =>
+    {
+        const ids = ["t4", "t5"];
+        const made = triggersFromTemplates(
+            [{ kind: "schedule", cron: "0 9 * * *", timezone: "Asia/Seoul", message: "아침 정리" }, { kind: "webhook", message: "PR 을 봐 줘" }],
+            { projectId: "p", instanceId: "i" },
+            { id: () => ids.shift() ?? "", now: "2026-11-23T00:00:00.000Z" },
+            "listing",
+        );
+
+        expect(made.map((trigger) => [trigger.kind, trigger.enabled])).toEqual([["schedule", false], ["webhook", false]]);
+    });
+
     it("켜진 스케줄러 줄만 유예 안의 마지막 시각에 실행되고, 고친 뒤에는 그다음 시각부터다", () =>
     {
         const nine = new Date("2026-11-05T00:00:12.000Z");

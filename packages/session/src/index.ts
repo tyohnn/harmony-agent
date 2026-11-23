@@ -12,6 +12,7 @@ export type { RequestKeys } from "./tape";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { objectOf, personName, subjectOf } from "./names";
 export { fold, initialView, isBusy, pendingApproval, pendingQuestion, reduce } from "./view";
+export { taskStopNotice } from "./view-notices";
 export { Answers, joinAnswer, Question, QuestionOption, QUESTION_TOOL, questionsOf, withAnswers } from "./questions";
 export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, RelayedBy, SessionResult, SessionStatus, SessionView, Turn } from "./view";
 export { backgroundRows } from "./background";

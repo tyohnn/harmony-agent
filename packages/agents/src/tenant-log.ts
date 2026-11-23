@@ -11,7 +11,7 @@ import type { Task, TaskStatus } from "./task";
  *
  * ⚠ **이벤트에는 번호 · 때 · 종류 · 토픽만 싣는다.** 글 · 제목 · 사람 이름은 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 DB 를 다시 읽는다.
  * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `task:<작업>` · `shell`.
- *    작업 쓰기에는 그 쓰기를 한 쪽(`by:user:<번호>` · `by:instance:<번호>`)도 단다. 주소가 아니라 작업 감시자가 읽는 표시다.
+ *    작업 쓰기에는 그 쓰기를 한 쪽(`by:user:<번호>` · `by:instance:<번호>`)과 시킨 사람(`for:user:<번호>`)도 단다. 주소가 아니라 작업 감시자가 읽는 표시다.
  *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). `thread:` 는 스레드 끝 알림의 소비자가 끝난 스레드를 찾는 주소다.
  * ⚠ 이 파일은 순수 함수와 표만 둔다. 쓰기의 인자만으로 토픽을 다 짓지 못하는 쓰기(세션 · 스레드 · 공간 · 계획 · 댓글 스레드의 번호만 받는 쓰기)는
  *    가리키는 것(`LogRef`)만 내고, 커널(`packages/kernel/src/changes.ts` 의 `loggingStore`)이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다.
@@ -96,6 +96,28 @@ export const taskTopic = (id: string): string => `task:${id}`;
  * 그 쓰기를 한 쪽(2026-11-23, 3단계). 주소가 아니라 작업 감시자가 읽는 표시라서 어느 흐름도 이 토픽을 지켜보지 않는다. 번호만 싣는다
  */
 export const actorTopic = (actor: Actor): string => (actor.type === "user" ? `by:user:${actor.userId}` : `by:instance:${actor.instanceId}`);
+
+/**
+ * 그 작업 쓰기를 시킨 사람(2026-11-23, 3단계 리뷰). 사람이 행위자이거나, 에이전트가 사람이 말한 턴에서 쓴 것이면 그 사람이다. 작업 감시자가 그 쓰기로 준비된 할 일을 맡길 때
+ * 작업 스레드의 첫 턴을 그 사람이 있는 턴(꼬리표의 `onBehalfOf`)으로 연다. 사람 없는 쓰기(시계 · 사람 없는 턴)에는 없다. `by:` 처럼 주소가 아닌 표시다
+ */
+export const onBehalfTopic = (userId: string): string => `for:user:${userId}`;
+
+/** 토픽에서 그 쓰기를 시킨 사람의 번호를 꺼낸다. 없으면 `undefined` 다 */
+export const onBehalfOfTopics = (topics: ReadonlyArray<string>): string | undefined =>
+    topics.map((topic) => (topic.startsWith("for:user:") ? topic.slice("for:user:".length) : "")).find((id) => id !== "");
+
+/** 담당한 세션의 턴이 어떻게 멈췄나. `failed` 는 오류(`session.failed`), `interrupted` 는 사람의 멈추기(`turn.interrupted`)다 */
+export type TurnStop = "failed" | "interrupted";
+
+/**
+ * `turn.stopped` 에 싣는 멈춘 모양(2026-11-23, 3단계 리뷰). 커널이 그 턴의 이벤트에서 정해 싣고, 감시자는 세션 전체를 다시 읽지 않고 이 토픽으로 판정한다. `by:` 처럼 주소가 아닌 표시다
+ */
+export const stopTopic = (stop: TurnStop): string => `stop:${stop}`;
+
+/** 토픽에서 멈춘 모양을 꺼낸다. 없거나 모르는 모양이면 `undefined` 다 */
+export const stopOfTopics = (topics: ReadonlyArray<string>): TurnStop | undefined =>
+    topics.includes(stopTopic("failed")) ? "failed" : topics.includes(stopTopic("interrupted")) ? "interrupted" : undefined;
 
 /** 이벤트의 토픽에서 그 쓰기를 한 쪽을 꺼낸다. 없으면 `undefined` 다 */
 export const actorOfTopics = (topics: ReadonlyArray<string>): Actor | undefined =>
@@ -270,10 +292,15 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     setWidgetThreadResolved: widgetThreadWrite(),
     deleteWidgetThread: widgetThreadWrite(),
     // ⚠ 같은 멱등 키로 다시 만든 것도 한 번 더 남긴다. 받는 쪽이 다시 읽어 견주므로 넉넉히 남겨도 틀리지 않는다
-    createTask: { kind: (_args, task) => (task === undefined ? undefined : "task.created"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
+    createTask: {
+        kind: (_args, task) => (task === undefined ? undefined : "task.created"),
+        topics: ([, draft], task) => (task === undefined ? [] : [...taskTopics(task), ...(draft.onBehalfOf === undefined ? [] : [onBehalfTopic(draft.onBehalfOf)])]),
+    },
     updateTask: {
         kind: (_args, update) => (update?.kind === "updated" ? taskEventKind(update.from, update.task.status) : undefined),
-        topics: ([, , , patch], update) => (update?.kind === "updated" ? [...taskTopics(update.task), ...(patch.by === undefined ? [] : [actorTopic(patch.by)])] : []),
+        topics: ([, , , patch], update) => (update?.kind === "updated"
+            ? [...taskTopics(update.task), ...(patch.by === undefined ? [] : [actorTopic(patch.by)]), ...(patch.onBehalfOf === undefined ? [] : [onBehalfTopic(patch.onBehalfOf)])]
+            : []),
     },
     claimNextTask: { kind: (_args, task) => (task === undefined ? undefined : "task.started"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
     // ⚠ 앞선 작업을 바꿔 준비된 할 일이 된 것만 남긴다. 기다림이 된 것은 담당할 일이 생긴 것이 아니다

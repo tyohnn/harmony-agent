@@ -133,10 +133,10 @@ const allowed = (task: Task, action: TaskAction, actor: TaskActor, tasks: Readon
         return true;
     }
 
-    // ⚠ 커널은 담당한 세션이 실패하거나 멈췄을 때 담당을 놓게만 한다(3단계, 작업 감시자)
+    // ⚠ 커널은 담당한 세션이 실패하면 담당을 놓게 하고, 사람이 멈추면 사람을 기다리는 막힘으로 둔다(3단계, 작업 감시자의 `stopVerdict`)
     if (actor.kind === "system")
     {
-        return action.kind === "release";
+        return action.kind === "release" || action.kind === "block";
     }
 
     switch (action.kind)

@@ -87,7 +87,12 @@ export { canControlProject } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
+export { canHireMarketListing, hasUnmarketedVersion, MARKET_CATEGORIES, MARKET_REVIEWS, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket } from "./agent-market";
+export { OPERATOR_AGENTS } from "./operator-agents";
+export type { OperatorAgent } from "./operator-agents";
+export type { MarketAppsVerdict, MarketCategory, MarketListing, MarketListingVersion, MarketPublisher, MarketReview, SourceKind, UnlistedApp } from "./agent-market";
 export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
+export type { AgentMarketStore, MarketDecision, MarketListingFilter, NewMarketVersion, OperatorMarketListing } from "./store-agent-market";
 export { withOwnedAgents } from "./agent-legacy";
 export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
@@ -185,12 +190,16 @@ export {
     LOG_RETENTION_DAYS,
     LOGGED_SESSION_EVENTS,
     LOGGED_WRITES,
+    onBehalfOfTopics,
+    onBehalfTopic,
     personTopic,
     refsOfWrite,
     sessionTopic,
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    stopOfTopics,
+    stopTopic,
     taskEventKind,
     taskTopic,
     taskTopics,
@@ -201,7 +210,7 @@ export {
     touches,
     watchedWrite,
 } from "./tenant-log";
-export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, TurnStop, WatchedName, WatchedWrite } from "./tenant-log";
 export {
     activeCount,
     actorOfTask,
@@ -230,8 +239,8 @@ export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
 export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
-export { readyRuns, releasesOnStop, settledReport, TASK_WATCH_CONSUMER } from "./task-watch";
-export type { SettledReport, WatchPool, WatchRun } from "./task-watch";
+export { readyRuns, settledReport, stopVerdict, STOPPED_BY_PERSON, TASK_WATCH_CONSUMER } from "./task-watch";
+export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
 export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

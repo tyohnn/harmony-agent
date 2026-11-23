@@ -196,6 +196,7 @@ export const taskCreate = defineTool({
             ...(input.needs === undefined ? {} : { needs: input.needs }),
             ...(candidate === undefined ? {} : { candidateId: candidate.instanceId }),
             ...(input.thread === undefined ? {} : { threadId: input.thread }),
+            sessionId: caller.sessionId,
         }, { type: "instance", instanceId: caller.instanceId }, config);
 
         return answer(outcome, info, config);

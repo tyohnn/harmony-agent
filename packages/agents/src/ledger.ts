@@ -10,6 +10,8 @@ import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { AgentListing, AgentListingVersion } from "./agent-listing";
+import type { MarketListingVersion } from "./agent-market";
+import type { StoredMarketListing } from "./memory-agent-market";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
@@ -67,6 +69,9 @@ export interface LedgerState
     /** 번호마다 에이전트의 게시본과, 게시본 번호마다 쌓인 버전(2026-11-23). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
     agentListings: Record<string, AgentListing>;
     agentListingVersions: Record<string, Array<AgentListingVersion>>;
+    /** 번호마다 마켓 게시본과, 게시본 번호마다 쌓인 버전(2026-11-23). 전역 표라 조직으로 나누지 않는다. 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    marketListings: Record<string, StoredMarketListing>;
+    marketVersions: Record<string, Array<MarketListingVersion>>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
@@ -226,6 +231,8 @@ export const emptyLedger = (): LedgerState => ({
     agentInstances: {},
     agentListings: {},
     agentListingVersions: {},
+    marketListings: {},
+    marketVersions: {},
     memoryStores: {},
     memories: {},
     memoryLog: {},
