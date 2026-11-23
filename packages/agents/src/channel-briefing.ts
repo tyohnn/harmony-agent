@@ -1,5 +1,4 @@
 import { clipTokens, localDay, localTime, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
-import { RELAY_LIMIT } from "./channel-relay";
 import type { ShareAccess } from "./drive-share";
 import { composeMemory, type PlacedMemory } from "./memory-folder";
 
@@ -10,8 +9,8 @@ import { composeMemory, type PlacedMemory } from "./memory-folder";
  * - **첫 턴**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
  *   코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내 보는 도구.
  * - **다음 턴**: 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
- * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
- * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 메모리 · 사슬)을 함께 쓴다.
+ * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 보고하는 길을 더한다. 사슬의 남은 횟수는 `RELAY_LIMIT` 와 함께 걷었다(2026-11-23).
+ * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 메모리 · 도구)을 함께 쓴다.
  *
  * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 목적은 200자로 짧고(`channel-purpose.ts`), 메모리는 자리를 합쳐 정한 몫(`MEMORY_SHARE`, 걷은 채널 요약의 몫)
  *    안에서 짓고(`composeMemory`), 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
@@ -46,7 +45,7 @@ export interface BriefingChannel
     readonly coordinator?: string;
 }
 
-/** 에이전트가 전한 말(10c-4). 그 말로 시작한 턴의 브리핑이 누가 어디서 보냈는지와 사슬을 적는다 */
+/** 에이전트가 전한 말(10c-4). 그 말로 시작한 턴의 브리핑이 누가 어디서 보냈는지 적는다 */
 export interface ReceivedRelay
 {
     /** 보낸 에이전트의 이름 */
@@ -55,8 +54,6 @@ export interface ReceivedRelay
     readonly via: "thread.open" | "thread.send" | "coordinator.send" | "dm.thread";
     /** 스레드에서 보냈으면 그 스레드(코디네이터에게 보낸 메시지) */
     readonly thread?: { readonly messageId: string; readonly title: string };
-    /** 사람의 메시지 뒤 몇 번째로 전한 말인지 */
-    readonly hops: number;
 }
 
 export interface BriefingInput
@@ -349,14 +346,6 @@ export const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): 
         "</channel-briefing>",
     ].join("\n\n");
 
-/** 사슬의 한 줄. 몇 번째로 전한 말이고 이 말에서 몇 번 더 전할 수 있는지다 */
-export const chainLine = (hops: number): string =>
-{
-    const left = RELAY_LIMIT - hops;
-
-    return `- 사슬: 사람의 메시지 뒤 에이전트끼리 ${hops}번째로 전한 말이다. ${left > 0 ? `${RELAY_LIMIT}번까지 전할 수 있어 이 말에서 ${left}번 더 전할 수 있다.` : `${RELAY_LIMIT}번까지라 이 말에서는 더 전하지 못한다. 필요하면 사람에게 보고한다.`}`;
-};
-
 /** 스레드의 턴이 코디네이터가 전한 말로 시작했을 때 붙이는 단락 */
 const relayedSection = (relayed: ReceivedRelay | undefined): string =>
     relayed === undefined
@@ -365,7 +354,6 @@ const relayedSection = (relayed: ReceivedRelay | undefined): string =>
             "## 전한 말",
             `- 보낸 이: ${relayed.from}(코디네이터, ${relayed.via === "thread.open" ? "mcp__os__thread_open 의 위임장" : "채널 세션에서 mcp__os__thread_send"})`,
             "- 돌려주기: 답은 이 스레드에 남긴다. 코디네이터에게 따로 전할 말은 mcp__os__coordinator_send 로 보낸다.",
-            chainLine(relayed.hops),
         ].join("\n");
 
 const firstBriefing = (input: BriefingInput): Briefing =>

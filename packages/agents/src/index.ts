@@ -47,8 +47,6 @@ export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
 export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
 export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
-export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
-export type { RelayChain, RelayVerdict } from "./channel-relay";
 export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, threadTitle } from "./channel-memory";
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";

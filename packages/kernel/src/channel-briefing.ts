@@ -14,7 +14,7 @@ import { spaceId } from "./system-tools/drive";
  * DB 와 채널 공간에서 재료를 읽어 넘긴다.
  *
  * - **스레드 세션**: 채널(목적 포함) · 메모리 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 턴이면
- *   누가 전했는지와 사슬을 더한다(10c-4).
+ *   누가 전했는지를 더한다(10c-4).
  * - **코디네이터의 채널 세션(10c-5)**: 첫 턴과 압축 뒤 첫 턴은 채널(목적 포함) · 메모리를 싣고, 턴마다 받은 말(사람이 채널에
  *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
  * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 걷은 자리다. 프로젝트 → 에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의
@@ -71,7 +71,6 @@ const receivedOf = async (relay: Relay, info: ChannelInfo, config: KernelConfig)
     return {
         from: relay.from.name,
         via: relay.via,
-        hops: relay.hops,
         ...(root === undefined ? {} : { thread: { messageId: root.id, title: threadTitle(root.text, info.roster.map((member) => member.name)) } }),
     };
 };
@@ -167,7 +166,7 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
         ...(memory.length === 0 ? {} : { memory }),
         ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(delegator === undefined ? {} : { delegatedBy: delegator.name }),
-        ...(relay === undefined || relay.via === "coordinator.send" ? {} : { relayed: { from: relay.from.name, via: relay.via, hops: relay.hops } }),
+        ...(relay === undefined || relay.via === "coordinator.send" ? {} : { relayed: { from: relay.from.name, via: relay.via } }),
         tools,
         timezone: rhythm.timezone,
         ...(previous === undefined ? {} : { since: new Date(session.startedAt + previous).toISOString() }),

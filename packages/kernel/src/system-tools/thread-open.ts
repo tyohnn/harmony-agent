@@ -1,4 +1,4 @@
-import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, RELAY_LIMIT, threadOpenPlan } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, threadOpenPlan } from "@os-playground/agents";
 import { speakerOf, type SpeakerRef } from "@os-playground/session";
 import { Schema } from "effect";
 
@@ -7,7 +7,7 @@ import type { KernelConfig } from "../config";
 import { liveIn } from "../registry";
 import { channel, fail, NO_CHANNEL, notCoordinator, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type ToolCaller } from "./registry";
-import { relayMark, relayOrStop, turnChain } from "./relay-chain";
+import { relayMark, turnOptions } from "./relay-chain";
 
 /**
  * 스레드를 여는 시스템 도구 `thread.open`(`docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
@@ -20,8 +20,8 @@ import { relayMark, relayOrStop, turnChain } from "./relay-chain";
  * - 사람이 말한 턴에서 연 스레드(맡기기와 자기 스레드 모두)는 위임장의 꼬리표에 그 사람(`onBehalfOf`)을 싣는다(2026-11-19, 사람의 결정). 사람이
  *   하모니에게 부탁해서 생긴 일이라 그 스레드의 첫 턴은 사람이 있는 턴이고(도메인의 `unattendedTurn`) 「늘 묻기」는 그 사람에게 묻는다.
  *   사람이 없는 턴(트리거 · 전한 말 · 스레드 끝 알림 · 재실행)에서 맡긴 스레드는 싣지 않아 사람이 없는 턴 그대로다.
- * - `thread.open` 이 구성원 에이전트에게 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드는 세지 않고 연 턴의 사슬을 그대로 싣는다.
- *   다른 에이전트에게 넘긴 것이 아니기 때문이다. 자기 스레드의 고리는 사슬이 아니라 「사람이 말한 턴에서만 연다」가 막는다. 전한 말 · 알림으로 실행한 턴은 열지 못한다.
+ * - 위임장을 세던 사슬(`RELAY_LIMIT`)은 걷었다(2026-11-23). 자기 스레드의 고리는 「사람이 말한 턴에서만 연다」가 막고, 맡긴 스레드의 끝은 한 방향의 보고라
+ *   코디네이터의 답이 그 스레드를 다시 실행하지 않는다.
  */
 
 /**
@@ -64,7 +64,7 @@ const openOwn = async (seat: { readonly channel?: string }, caller: ToolCaller, 
 
 export const threadOpen = defineTool({
     name: "thread.open",
-    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 세션과 따로 실행할 때 쓰고, 짧은 질문에는 쓰지 않고 이 세션에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. 채널 세션의 본문에 제목을 남기고 그 아래 이 에이전트의 스레드 세션을 brief 를 첫 메시지로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 턴에서만 열 수 있고, 끝나지 않은 자기 스레드는 세션마다 ${OWN_THREAD_LIMIT}개까지다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 본문에 \`@구성원 제목\` 메시지를 남기고 그 아래 스레드에서 그 구성원의 세션을 연다. 스레드가 끝나면 결과와 마지막 답이 이 세션에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 에이전트끼리 전하는 말은 사람의 메시지 하나 뒤에 ${RELAY_LIMIT}번까지이고 자기 스레드는 세지 않는다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다.`,
+    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 세션과 따로 실행할 때 쓰고, 짧은 질문에는 쓰지 않고 이 세션에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. 채널 세션의 본문에 제목을 남기고 그 아래 이 에이전트의 스레드 세션을 brief 를 첫 메시지로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 턴에서만 열 수 있고, 끝나지 않은 자기 스레드는 세션마다 ${OWN_THREAD_LIMIT}개까지다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 본문에 \`@구성원 제목\` 메시지를 남기고 그 아래 스레드에서 그 구성원의 세션을 연다. 스레드가 끝나면 결과와 마지막 답이 이 세션에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다.`,
     input: Schema.Struct({
         title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({ description: "스레드의 한 줄 제목. 채널에서는 본문에 남는다" }),
         brief: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "위임장. 무엇을 왜 하는지, 끝난 모양, 참고할 파일을 적는다" }),
@@ -135,20 +135,14 @@ export const threadOpen = defineTool({
             return fail("자기에게는 일을 넘길 수 없어요. 자기 스레드를 열려면 member 를 비워 주세요.");
         }
 
-        // 자기 스레드는 사슬을 세지 않고 지금 턴의 사슬을 그대로 싣는다. 다른 에이전트에게 넘긴 것이 아니기 때문이다. 맡기기만 한 번을 센다
-        const relay = plan.kind === "own" ? { ok: true as const, ...await turnChain(caller.sessionId, config) } : await relayOrStop(caller, config);
-
-        if (!relay.ok)
-        {
-            return fail(relay.message);
-        }
+        const options = await turnOptions(caller.sessionId, config);
 
         const opened = await openThreadFor(info, info.coordinator, member, {
             title: input.title,
             brief: input.brief,
             // 사람이 부탁한 턴에서 연 스레드면 그 사람을 꼬리표에 싣는다(2026-11-19). 맡은 스레드의 첫 턴이 그 사람이 있는 턴이 되고 승인도 그 사람이 한다
-            relay: { ...relayMark("thread.open", info.coordinator, caller, relay.chain), ...(person === undefined ? {} : { onBehalfOf: person }) },
-            ...(relay.options === undefined ? {} : { options: relay.options }),
+            relay: { ...relayMark("thread.open", info.coordinator, caller), ...(person === undefined ? {} : { onBehalfOf: person }) },
+            ...(options === undefined ? {} : { options }),
         }, config);
 
         if (opened === undefined || opened.replied.kind === "missing" || opened.replied.kind === "nobody")

@@ -1,4 +1,4 @@
-import { BRIEFING_TOKEN_LIMIT, chainLine, channelSection, memorySection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
+import { BRIEFING_TOKEN_LIMIT, channelSection, memorySection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
 import { roughTokens } from "./channel-memory";
 import type { PlacedMemory } from "./memory-folder";
 
@@ -92,7 +92,6 @@ const fromSection = (input: ChannelBriefingInput): string =>
         "## 받은 말",
         `- 보낸 이: ${relay.from}(${thread === undefined ? "" : `스레드 「${thread.title}」, thread=${thread.messageId}, `}mcp__os__coordinator_send)`,
         ...(thread === undefined ? [] : [`- 이어 맡기기: mcp__os__thread_send 에 channel=${input.channel.key}, thread=${thread.messageId}, member=${relay.from} 를 준다`]),
-        chainLine(relay.hops),
         answerLine(input.replyThread),
     ].join("\n");
 };

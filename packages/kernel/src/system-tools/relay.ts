@@ -1,4 +1,4 @@
-import { CHANNEL_MESSAGE_LIMIT, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession, threadSessions } from "../channel-context";
@@ -6,7 +6,7 @@ import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
 import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, reach, roleOf, roleWith, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
-import { relayMark, relayOrStop } from "./relay-chain";
+import { relayMark, turnOptions } from "./relay-chain";
 
 /**
  * 말을 전하는 시스템 도구 둘(10c-4). 코디네이터는 세션 사이에서 말을 전한다. 클로드 데스크탑의 프로젝트에서 코디네이터가 하는 일과 같다
@@ -18,7 +18,8 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *   없으면 열고, 실행되는 중이면 대기열에 선다. 코디네이터의 답은 보낸 스레드에 코디네이터의 말로 선다. 보낸 스레드에는 「코디네이터에게 전했어요」 한 줄도
  *   선다(화면이 도구의 답으로 세운다).
  *
- * ⚠ **사람이 끼지 않은 전하기는 사람의 메시지 하나 뒤에 세 번까지다**(`relay-chain.ts`). 넘으면 보내지 않고 해요체로 거절한다.
+ * ⚠ **사람의 메시지 뒤 세 번의 상한은 걷었다(2026-11-23).** 고리는 깨우는 규칙이 막는다: 위로 가는 `coordinator.send` 는 보고이고, 그 보고에
+ *    코디네이터가 답한 말은 보낸 스레드에 서기만 하며 아무도 실행하지 않는다. 아래로 가는 `thread.send` 만 그 스레드의 에이전트를 실행한다.
  * ⚠ `thread.send` 는 지금 대화의 청중보다 넓은 채널의 스레드에 말을 전하지 않는다(12b 의 쓰기 쪽, `widerThanAudience`). `coordinator.send` 는
  *    늘 그 스레드의 채널로 가므로 넓어지지 않는다.
  * ⚠ **전한 말의 글은 모델이 쓴 그대로 간다.** 보낸 이 · 스레드 · 사슬은 꼬리표에 싣고 받는 턴의 브리핑이 알린다. 글에 이름이나 번호를
@@ -34,7 +35,7 @@ const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefi
 
 export const threadSend = defineTool({
     name: "thread.send",
-    description: `코디네이터가 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 전한다. 그 (스레드, 에이전트) 세션이 이 말로 이어지고, 실행되는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. member 를 비우면 그 스레드에서 마지막으로 답한 다른 에이전트에게 간다. 새 일은 thread_open 으로 연다. 사람이 끼지 않은 채 에이전트끼리 전하는 말은 사람의 메시지 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)과 세션을 돌려준다.`,
+    description: `코디네이터가 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 전한다. 그 (스레드, 에이전트) 세션이 이 말로 이어지고, 실행되는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. member 를 비우면 그 스레드에서 마지막으로 답한 다른 에이전트에게 간다. 새 일은 thread_open 으로 연다. 받는 이의 이름(to)과 세션을 돌려준다.`,
     input: Schema.Struct({
         channel,
         thread: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호. 받은 말의 브리핑과 일지의 링크(thread=…)에 있다" }),
@@ -85,24 +86,18 @@ export const threadSend = defineTool({
             return fail("다른 구성원을 선택해 주세요. 자기에게는 말을 전할 수 없어요.");
         }
 
-        const relay = await relayOrStop(caller, config);
-
-        if (!relay.ok)
-        {
-            return fail(relay.message);
-        }
-
+        const options = await turnOptions(caller.sessionId, config);
         const sent = await callIntoThread(root.id, member.instanceId, {
             text: input.text,
-            relay: relayMark("thread.send", info.coordinator, caller, relay.chain),
-            ...(relay.options === undefined ? {} : { options: relay.options }),
+            relay: relayMark("thread.send", info.coordinator, caller),
+            ...(options === undefined ? {} : { options }),
         }, config);
 
         switch (sent.kind)
         {
             case "continued":
             case "started":
-                return ok({ channel: info.key, thread: root.id, to: member.name, sessionId: sent.sessionId, left: RELAY_LIMIT - relay.chain.hops });
+                return ok({ channel: info.key, thread: root.id, to: member.name, sessionId: sent.sessionId });
             case "invalid":
                 return fail("전할 말이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
             default:
@@ -113,7 +108,7 @@ export const threadSend = defineTool({
 
 export const coordinatorSend = defineTool({
     name: "coordinator.send",
-    description: `채널 스레드의 에이전트가 그 프로젝트의 코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿고(없으면 열고, 실행되는 중이면 대기열), 코디네이터의 답은 이 스레드에 코디네이터의 말로 선다. 코디네이터는 다른 스레드에 전하거나 사람에게 보고하기도 한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 코디네이터 자신은 이 도구를 쓰지 않고 다른 스레드의 에이전트에게 thread_send 로 전한다. 에이전트끼리 전하는 말은 사람의 메시지 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
+    description: `채널 스레드의 에이전트가 그 프로젝트의 코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿고(없으면 열고, 실행되는 중이면 대기열), 코디네이터의 답은 이 스레드에 코디네이터의 말로 선다. 코디네이터는 다른 스레드에 전하거나 사람에게 보고하기도 한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 코디네이터 자신은 이 도구를 쓰지 않고 다른 스레드의 에이전트에게 thread_send 로 전한다. 받는 이의 이름(to)을 돌려준다.`,
     input: Schema.Struct({ text }),
     access: "deployment",
     readOnly: false,
@@ -143,22 +138,16 @@ export const coordinatorSend = defineTool({
         }
 
         const from = info.roster.find((member) => member.instanceId === caller.instanceId) ?? { instanceId: caller.instanceId, name: info.names.get(caller.instanceId) ?? "에이전트" };
-        const relay = await relayOrStop(caller, config);
-
-        if (!relay.ok)
-        {
-            return fail(relay.message);
-        }
-
+        const options = await turnOptions(caller.sessionId, config);
         const sent = await sendToChannel(info, {
             text: input.text,
-            relay: relayMark("coordinator.send", from, caller, relay.chain, root.id),
-            ...(relay.options === undefined ? {} : { options: relay.options }),
+            relay: relayMark("coordinator.send", from, caller, root.id),
+            ...(options === undefined ? {} : { options }),
         }, config);
 
         return sent.kind === "missing"
             ? fail(`${role}에게 전하지 못했어요. ${role}인 고용한 에이전트가 남아 있는지 확인해 주세요.`)
-            : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued", left: RELAY_LIMIT - relay.chain.hops });
+            : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued" });
     },
 });
 

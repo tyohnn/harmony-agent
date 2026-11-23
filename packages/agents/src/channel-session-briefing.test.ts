@@ -83,16 +83,15 @@ describe("받은 말과 답이 설 곳", () =>
         expect(text).toContain("- 답: 이 턴의 마지막 답이 스레드 「이번 주 정리」(thread=m9)에 너의 메시지로 선다.");
     });
 
-    it("스레드의 에이전트가 보낸 메시지이면 보낸 이와 스레드, 이어 맡길 때 줄 값, 사슬의 남은 횟수와 답이 설 스레드를 적는다", () =>
+    it("스레드의 에이전트가 보낸 메시지이면 보낸 이와 스레드, 이어 맡길 때 줄 값과 답이 설 스레드를 적는다", () =>
     {
         const text = composeChannelBriefing(input({
-            from: { kind: "relay", relay: { from: "카피", via: "coordinator.send", thread: { messageId: "m1", title: "가을 카피 초안" }, hops: 1 } },
+            from: { kind: "relay", relay: { from: "카피", via: "coordinator.send", thread: { messageId: "m1", title: "가을 카피 초안" } } },
             replyThread: { messageId: "m1", title: "가을 카피 초안" },
         })).text;
 
         expect(text).toContain("- 보낸 이: 카피(스레드 「가을 카피 초안」, thread=m1, mcp__os__coordinator_send)");
         expect(text).toContain("- 이어 맡기기: mcp__os__thread_send 에 channel=project:p1, thread=m1, member=카피 를 준다");
-        expect(text).toContain("사람의 메시지 뒤 에이전트끼리 1번째로 전한 말이다");
         expect(text).toContain("- 답: 이 턴의 마지막 답이 스레드 「가을 카피 초안」(thread=m1)에 너의 메시지로 선다.");
     });
 });
