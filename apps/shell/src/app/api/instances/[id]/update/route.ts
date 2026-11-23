@@ -17,11 +17,11 @@ export const POST = asPerson(async (_request, { params }: Params, kernel): Promi
     switch (updated)
     {
         case undefined:
-            return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
+            return Response.json({ error: "고용한 에이전트를 찾을 수 없어요." }, { status: 404 });
         case "current":
             return Response.json({ error: "이미 새 버전이에요." }, { status: 409 });
         case "archived":
-            return Response.json({ error: "보관한 에이전트는 업데이트할 수 없어요." }, { status: 409 });
+            return Response.json({ error: "보관한 에이전트예요." }, { status: 409 });
         default:
             return Response.json(instanceRow(updated));
     }

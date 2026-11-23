@@ -40,7 +40,7 @@ import type { AgentTabView } from "../_lib/loadTabs";
  *
  * ⚠ 「세션 시작」은 고용한 에이전트를 선택해 그 고용한 에이전트의 새 세션을 연다. 고용한 에이전트가 없으면 고용한 에이전트 탭으로 보낸다(세션은 고용한 에이전트의 홈과 메모리에서 실행된다).
  * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
- * ⚠ 「…」의 「조직에 공유」 · 「새 버전 공유」 · 「공유 거두기」(2026-11-23, `lib/agentShare.ts` 의 `shareMenu`)는 지금 버전을 같은 조직에 공유하고 거둔다. 공유 중이면 제목 옆에
+ * ⚠ 「…」의 「조직에 공유하기」 · 「새 버전 공유하기」 · 「공유 끝내기」(2026-11-23, `lib/agentShare.ts` 의 `shareMenu`)는 지금 버전을 같은 조직에 공유하고 거둔다. 공유 중이면 제목 옆에
  *    「조직에 공유 중 · v{버전}」이 선다. 원본을 고쳐도 공유한 버전은 바뀌지 않고, 「새 버전 공유」를 눌러야 새 버전이 선다.
  * ⚠ 저장 · 복제 · 보관 · 공유의 결과는 토스트로 알린다.
  * ⚠ 세션 탭은 기간 · 버전 · 고용한 에이전트 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
@@ -112,7 +112,7 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
         {
             const done = action === "withdraw" && listing !== undefined ? await withdrawShareAction(listing.id) : await shareAgentAction(agent.id);
 
-            toast.add(done.ok ? { title: shareToast(action, done.value.version), type: "success" } : { title: "공유를 바꾸지 못했어요", description: done.error, type: "error" });
+            toast.add(done.ok ? { title: shareToast(action).done, type: "success" } : { title: shareToast(action).failed, description: done.error, type: "error" });
         });
 
     return (

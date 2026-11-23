@@ -17,9 +17,9 @@ export const POST = asPerson(async (_request, { params }: Params, kernel): Promi
     switch (published)
     {
         case "missing":
-            return Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 });
+            return Response.json({ error: "에이전트를 찾을 수 없어요." }, { status: 404 });
         case "archived":
-            return Response.json({ error: "보관한 에이전트는 공유할 수 없어요." }, { status: 409 });
+            return Response.json({ error: "보관한 에이전트예요." }, { status: 409 });
         case "current":
             return Response.json({ error: "이 버전은 이미 공유했어요." }, { status: 409 });
         default:

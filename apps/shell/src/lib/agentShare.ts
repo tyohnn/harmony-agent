@@ -1,10 +1,12 @@
 import { hasUnsharedVersion, type AgentListingStatus } from "@os-playground/agents";
 
+import { hasFinal } from "./josa";
+
 /**
  * 에이전트의 조직 공유가 화면에 세우는 것(2026-11-23, `docs/decisions/2026-11-23-에이전트는-게시본으로-조직에-공유하고-그대로-고용한다.md`). 판정은 도메인의
  * `agent-listing.ts` 이고, 여기서는 화면의 단추 · 배지 · 글을 고른다.
  *
- * ⚠ 단추 이름과 글은 `ux-writing` 을 따른다. 「게시본」은 코드의 말이고 화면에서는 「공유」라 부른다.
+ * ⚠ 단추 이름과 글은 `ux-writing` 을 따른다. 「게시본」은 코드의 말이고 화면에서는 「공유」라 부른다. 거두기는 화면에서 앱 화면의 공유와 같은 「공유 끝내기」다.
  */
 export type ShareAction = "share" | "republish" | "withdraw";
 
@@ -35,26 +37,26 @@ export const shareMenu = (agent: { readonly version: number; readonly archived?:
 
     if (listing === undefined || listing.status !== "published")
     {
-        return [{ action: "share", label: "조직에 공유" }];
+        return [{ action: "share", label: "조직에 공유하기" }];
     }
 
     return [
-        ...(hasUnsharedVersion(agent, listing) ? [{ action: "republish" as const, label: "새 버전 공유" }] : []),
-        { action: "withdraw", label: "공유 거두기" },
+        ...(hasUnsharedVersion(agent, listing) ? [{ action: "republish" as const, label: "새 버전 공유하기" }] : []),
+        { action: "withdraw", label: "공유 끝내기" },
     ];
 };
 
-/** 공유 항목을 누른 뒤의 알림 */
-export const shareToast = (action: ShareAction, version: number): string =>
+/** 공유 항목을 누른 뒤의 알림. 성공과 실패의 제목이다 */
+export const shareToast = (action: ShareAction): { readonly done: string; readonly failed: string } =>
 {
     switch (action)
     {
         case "share":
-            return `조직에 공유했어요(v${version})`;
+            return { done: "조직에 공유했어요", failed: "공유하지 못했어요" };
         case "republish":
-            return `새 버전을 공유했어요(v${version})`;
+            return { done: "새 버전을 공유했어요", failed: "공유하지 못했어요" };
         case "withdraw":
-            return "공유를 거뒀어요";
+            return { done: "공유를 끝냈어요", failed: "공유를 끝내지 못했어요" };
     }
 };
 
@@ -67,3 +69,11 @@ export interface ListingAppRow
 
 /** 고용 화면의 「이 에이전트가 쓰는 앱」 가운데 내게 없는 앱. 없으면 그 앱은 대화에 실리지 않는다 */
 export const missingApps = (apps: ReadonlyArray<ListingAppRow>): ReadonlyArray<ListingAppRow> => apps.filter((app) => !app.added);
+
+/** 내게 없는 앱의 안내. 마지막 앱 이름의 끝소리로 「을」 · 「를」을 고른다 */
+export const missingAppsNote = (apps: ReadonlyArray<Pick<ListingAppRow, "name">>): string =>
+{
+    const names = apps.map((app) => app.name).join(", ");
+
+    return `${names}${hasFinal(names) ? "을" : "를"} 추가하면 이 에이전트가 쓸 수 있어요.`;
+};

@@ -20,7 +20,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     if (view === undefined)
     {
-        return Response.json({ error: "공유된 에이전트가 없어요." }, { status: 404 });
+        return Response.json({ error: "공유가 끝난 에이전트예요. 목록에서 다시 골라 주세요." }, { status: 404 });
     }
 
     const { listing } = view;
@@ -44,5 +44,5 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
 {
     const withdrawn = await withdrawAgentListing((await params).id, kernel);
 
-    return withdrawn === undefined ? Response.json({ error: "공유된 에이전트가 없어요." }, { status: 404 }) : Response.json(withdrawn);
+    return withdrawn === undefined ? Response.json({ error: "공유가 끝난 에이전트예요. 목록에서 다시 골라 주세요." }, { status: 404 }) : Response.json(withdrawn);
 });

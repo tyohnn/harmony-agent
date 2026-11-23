@@ -16,7 +16,7 @@ import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import type { SharedAgent } from "@/lib/agentsApi";
-import { missingApps } from "@/lib/agentShare";
+import { missingApps, missingAppsNote } from "@/lib/agentShare";
 import { initialEnvironment } from "@/lib/environmentPicker";
 import type { EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
@@ -47,7 +47,7 @@ function Field({ label, optional, hint, children }: { readonly label: string; re
 {
     return (
         <div className="flex flex-col gap-1.5">
-            <span className="font-medium">{label}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택 사항)</span> : null}</span>
+            <span className="font-medium">{label}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택)</span> : null}</span>
             {children}
             {hint === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{hint}</p>}
         </div>
@@ -56,7 +56,7 @@ function Field({ label, optional, hint, children }: { readonly label: string; re
 
 export function SharedHireFormPending()
 {
-    return <FormScreenPending crumbs={[undefined, "고용하기"]} title="공유된 에이전트 고용하기" />;
+    return <FormScreenPending crumbs={[undefined, "고용하기"]} title="에이전트 고용하기" />;
 }
 
 export function SharedHireForm({ shared, environments }: {
@@ -78,7 +78,7 @@ export function SharedHireForm({ shared, environments }: {
 
     if (shared === undefined)
     {
-        return <EmptyState className="h-full" title="공유된 에이전트가 없어요" description="공유를 거뒀거나 볼 수 없는 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
+        return <EmptyState className="h-full" title="공유된 에이전트를 찾을 수 없어요" action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 보기</Button>} />;
     }
 
     const { listing, config, apps } = shared;
@@ -128,42 +128,42 @@ export function SharedHireForm({ shared, environments }: {
                     <h1 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold">{listing.name}<Badge variant="outline">v{listing.version}</Badge>{shared.mine ? <Badge variant="secondary">내가 공유함</Badge> : null}</h1>
                     {listing.description === undefined ? null : <p className="pt-1 text-muted-foreground">{listing.description}</p>}
 
-                    <Section title="일반" description="사본 없이 공유된 버전 그대로 고용해요. 새 버전이 공유되면 고용한 에이전트에서 업데이트할 수 있어요.">
+                    <Section title="일반">
                         <Field label="이름">
                             <Input aria-label="고용한 에이전트 이름" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("shared-name-error", nameError)} />
                             {nameError === undefined ? null : <FieldError id="shared-name-error">{nameError}</FieldError>}
                         </Field>
-                        <Field label="환경" hint="에이전트가 실행되는 컴퓨터의 설정이에요.">
+                        <Field label="환경">
                             <EnvironmentPicker environments={environments} value={environmentId} onValueChange={setEnvironmentId} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
-                        <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 메시지를 직접 적어요.">
+                        <Field label="초기 메시지" optional hint="실행할 때마다 보내요. 비우면 실행한 뒤 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} value={message} onChange={(event) => setMessage(event.target.value)} />
                         </Field>
-                        <Field label="예산" optional hint="공개 가격으로 셈한 비용이 이 금액에 닿으면 세션을 멈춰요. 한도를 두지 않으려면 비워 두세요.">
+                        <Field label="예산" optional hint="이 금액에 닿으면 세션을 멈춰요. 한도가 없으면 비워 두세요.">
                             <Input aria-label="예산" inputMode="decimal" placeholder="US$" value={budget} onChange={(event) => setBudget(event.target.value)} {...invalidProps("shared-budget-error", budgetError)} />
                             {budgetError === undefined ? null : <FieldError id="shared-budget-error">{budgetError}</FieldError>}
                         </Field>
                     </Section>
 
-                    <Section title="이 에이전트가 쓰는 앱" description="대화에는 내가 추가한 앱만 실려요.">
+                    <Section title="이 에이전트가 쓰는 앱">
                         {apps.length === 0
-                            ? <p className="text-muted-foreground">따로 정한 앱이 없어요. 내가 추가한 앱을 모두 써요.</p>
+                            ? <p className="text-muted-foreground">내가 추가한 앱을 모두 써요.</p>
                             : (
                                 <ul aria-label="이 에이전트가 쓰는 앱" className="flex flex-wrap gap-2">
-                                    {apps.map((app) => <li key={app.id}><Badge variant={app.added ? "outline" : "secondary"}>{app.name}{app.added ? "" : " · 내게 없음"}</Badge></li>)}
+                                    {apps.map((app) => <li key={app.id}><Badge variant={app.added ? "outline" : "secondary"}>{app.name}{app.added ? "" : " · 추가 안 함"}</Badge></li>)}
                                 </ul>
                             )}
                         {missing.length === 0
                             ? null
                             : (
                                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                    {missing.map((app) => app.name).join(", ")}은 아직 추가하지 않아 이 에이전트가 쓰지 못해요.{" "}
+                                    {missingAppsNote(missing)}{" "}
                                     <Link href={paths.store()} className="text-primary underline-offset-4 hover:underline">앱 추가하기</Link>
                                 </p>
                             )}
                     </Section>
 
-                    <Section title="구성" description="공유한 사람만 고칠 수 있어요.">
+                    <Section title="구성">
                         <Field label="모델"><span className="text-muted-foreground">{config.model.id}</span></Field>
                         {config.system === undefined || config.system.trim() === ""
                             ? null

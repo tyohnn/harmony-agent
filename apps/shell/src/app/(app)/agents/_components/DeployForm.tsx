@@ -57,7 +57,7 @@ function Field({ label, optional, aside, hint, error, errorId, children }: { rea
     return (
         <div className="flex flex-col gap-1.5">
             <div className="flex items-center">
-                <span className="font-medium">{label}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택 사항)</span> : null}</span>
+                <span className="font-medium">{label}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택)</span> : null}</span>
                 <span className="ml-auto">{aside}</span>
             </div>
             {children}
@@ -208,13 +208,13 @@ export function DeployForm({ initial, agents, environments }: {
                                 {chosenVersion === latest ? <Badge variant="outline">최신</Badge> : null}
                             </div>
                         </Field>
-                        <Field label="환경" hint="에이전트가 실행되는 컴퓨터의 설정이에요.">
+                        <Field label="환경">
                             <EnvironmentPicker environments={environments} value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
-                        <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 메시지를 직접 적어요.">
+                        <Field label="초기 메시지" optional hint="실행할 때마다 보내요. 비우면 실행한 뒤 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />
                         </Field>
-                        <Field label="예산" optional error={budgetError} errorId="deploy-budget-error" hint="공개 가격으로 셈한 비용이 이 금액에 닿으면 세션을 멈춰요. 한도를 두지 않으려면 비워 두세요.">
+                        <Field label="예산" optional error={budgetError} errorId="deploy-budget-error" hint="이 금액에 닿으면 세션을 멈춰요. 한도가 없으면 비워 두세요.">
                             <Input aria-label="예산" inputMode="decimal" placeholder="US$" value={budget} onChange={(event) => setBudget(event.target.value)} {...invalidProps("deploy-budget-error", budgetError)} />
                         </Field>
                     </Section>

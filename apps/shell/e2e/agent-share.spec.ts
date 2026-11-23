@@ -48,7 +48,7 @@ test.describe("에이전트의 조직 공유", () =>
 
         const agentId = ((await created.json()) as { readonly id: string }).id;
 
-        await shareFromMenu(page, agentId, "조직에 공유");
+        await shareFromMenu(page, agentId, "조직에 공유하기");
         await expect(page.getByText("조직에 공유 중 · v1")).toBeVisible();
 
         const colleague = await signedIn(browser, COLLEAGUE.email);
@@ -60,12 +60,12 @@ test.describe("에이전트의 조직 공유", () =>
         await expect(colleague.getByRole("heading", { name })).toBeVisible();
         await colleague.getByRole("button", { name: "고용하기", exact: true }).click();
         await expect(colleague).toHaveURL(/\/agents\/hired\/[0-9a-f-]{36}$/);
-        await expect(colleague.getByText("다른 사람이 공유한 에이전트예요. 구성은 공유한 사람만 고칠 수 있어요.")).toBeVisible();
+        await expect(colleague.getByText("구성은 공유한 사람만 고칠 수 있어요.")).toBeVisible();
         await expect(colleague.getByRole("button", { name: "업데이트" })).toHaveCount(0);
 
         // 원본을 고치고 새 버전을 공유한다
         expect((await page.request.patch(`/api/agents/${agentId}`, { data: { config: { ...BLANK, name, system: "새 지침" }, version: 1 } })).ok()).toBe(true);
-        await shareFromMenu(page, agentId, "새 버전 공유");
+        await shareFromMenu(page, agentId, "새 버전 공유하기");
         await expect(page.getByText("조직에 공유 중 · v2")).toBeVisible();
 
         await colleague.reload();

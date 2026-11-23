@@ -22,7 +22,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     if (deployment === undefined)
     {
-        return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
+        return Response.json({ error: "고용한 에이전트를 찾을 수 없어요." }, { status: 404 });
     }
 
     if (deployment.listingId !== undefined)
@@ -30,7 +30,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
         const hired = await hiredListing(deployment, kernel);
 
         return hired === undefined
-            ? Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 })
+            ? Response.json({ error: "고용한 에이전트를 찾을 수 없어요." }, { status: 404 })
             : Response.json({
                 deployment: instanceRow(deployment),
                 listing: { id: hired.listing.id, name: hired.listing.name, version: hired.listing.version, status: hired.listing.status, ...(hired.newer === undefined ? {} : { newer: hired.newer }) },
@@ -41,7 +41,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     if (agent === undefined || isManaged(agent.config))
     {
-        return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
+        return Response.json({ error: "고용한 에이전트를 찾을 수 없어요." }, { status: 404 });
     }
 
     const versions = await agentVersions(agent.id, kernel);

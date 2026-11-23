@@ -31,10 +31,10 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (environment.kind !== "usable")
     {
-        return environment.kind === "missing" ? Response.json({ error: "환경이 없어요." }, { status: 404 }) : Response.json({ error: "보관한 환경은 선택할 수 없어요." }, { status: 409 });
+        return environment.kind === "missing" ? Response.json({ error: "환경을 찾을 수 없어요. 다른 환경을 골라 주세요." }, { status: 404 }) : Response.json({ error: "보관한 환경이에요. 다른 환경을 골라 주세요." }, { status: 409 });
     }
 
     const instance = await hireListing((await params).id, spec, kernel);
 
-    return instance === undefined ? Response.json({ error: "공유된 에이전트가 없어요." }, { status: 404 }) : Response.json(instance, { status: 201 });
+    return instance === undefined ? Response.json({ error: "공유가 끝난 에이전트예요. 목록에서 다시 골라 주세요." }, { status: 404 }) : Response.json(instance, { status: 201 });
 });

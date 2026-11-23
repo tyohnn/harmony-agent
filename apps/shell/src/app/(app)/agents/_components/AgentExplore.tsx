@@ -31,14 +31,15 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  */
 const TEMPLATE_ITEMS = exploreItems([], TEMPLATES);
 
-const subtitle = (item: ExploreItem): string =>
+/** 줄의 부제. 남이 공유한 줄은 갈래 이름과 겹쳐 비운다 */
+const subtitle = (item: ExploreItem): string | undefined =>
 {
     switch (item.kind)
     {
         case "agent":
             return `고용한 에이전트 ${item.deployments}개`;
         case "listing":
-            return item.mine ? "내가 공유함" : "우리 조직";
+            return item.mine ? "내가 공유함" : undefined;
         case "template":
             return "템플릿";
     }
@@ -68,7 +69,7 @@ function FeaturedCard({ item, busy, onAdd }: { readonly item: ExploreItem; reado
             <AgentAvatar name={item.name} size={72} />
             <span className="flex flex-col gap-0.5">
                 <span className="font-medium">{item.name}</span>
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{subtitle(item)}</span>
+                {subtitle(item) === undefined ? null : <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{subtitle(item)}</span>}
             </span>
         </Card>
     );
@@ -105,7 +106,7 @@ function ItemRows({ items, loading = false, busy, onAdd, onOpen, empty }: {
                 id: `${item.kind}-${item.id}`,
                 title: item.name,
                 ...(item.description === undefined ? {} : { description: item.description }),
-                ...(item.kind === "template" ? {} : { meta: subtitle(item) }),
+                ...(item.kind === "template" || subtitle(item) === undefined ? {} : { meta: subtitle(item) }),
                 media: <AgentAvatar name={item.name} />,
                 actions: <ItemAction item={item} busy={busy} onAdd={onAdd} />,
             }))}
@@ -230,7 +231,7 @@ export function AgentExplore({ agents, shared }: { readonly agents: ReadonlyArra
                                     onAdd={add}
                                     onOpen={open}
                                     empty={section.category === "org"
-                                        ? <p className="py-4 text-muted-foreground">아직 조직에 공유된 에이전트가 없어요. 내 에이전트의 ⋯ 에서 공유할 수 있어요.</p>
+                                        ? <p className="py-4 text-muted-foreground">아직 공유된 에이전트가 없어요. 에이전트를 열고 ⋯ 에서 공유해 보세요.</p>
                                         : (
                                             <p className="py-4 text-muted-foreground">
                                                 아직 에이전트가 없어요.{" "}

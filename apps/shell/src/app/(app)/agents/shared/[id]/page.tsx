@@ -6,7 +6,7 @@ import { PageTransition } from "@/components/screen/PageTransition";
 import { SharedHireForm, SharedHireFormPending } from "../_components/SharedHireForm";
 import { loadEnvironmentList, loadSharedAgent } from "../../_lib/loadAgents";
 
-export const metadata: Metadata = { title: "공유된 에이전트 고용하기" };
+export const metadata: Metadata = { title: "에이전트 고용하기" };
 
 /**
  * 조직에 공유된 에이전트 고용하기(2026-11-23). 주소의 번호는 정의가 아니라 게시본이다. 공유된 에이전트와 내 환경은 서버가 함께 읽어 넘긴다.

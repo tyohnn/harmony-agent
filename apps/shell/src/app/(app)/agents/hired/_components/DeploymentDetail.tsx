@@ -126,7 +126,7 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
 
             if (updated.ok)
             {
-                toast.add({ title: "새 버전으로 업데이트했어요", type: "success" });
+                toast.add({ title: "업데이트했어요", type: "success" });
             }
             else
             {
