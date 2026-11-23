@@ -22,6 +22,8 @@ const DeploymentListing = Schema.Struct({
     version: Schema.Number,
     status: Schema.String,
     newer: Schema.optionalKey(Schema.Number),
+    /** 마켓에서 고용했으면 올린 쪽의 이름(조직 이름이나 「기본 제공」, 2026-11-23) */
+    publisherName: Schema.optionalKey(Schema.String),
 });
 
 /** 내 정의로 고용했으면 `agent`, 공유받아 고용했으면 `listing` 이 선다 */

@@ -4,7 +4,7 @@ import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres DB 의 고용한 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`) · 게시본으로 고용하기와 그 버전 옮기기(2026-11-23, `listing_id`)가 여기 있다. 실행 기록(`os.deployment_run`)은 `20261119008000` 이 지웠다.
+ * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`) · 게시본으로 고용하기와 그 버전 옮기기(2026-11-23, `listing_id`, 마켓은 조직을 가리지 않는 `market_listing_id` 와 심사를 통과한 버전)가 여기 있다. 실행 기록(`os.deployment_run`)은 `20261119008000` 이 지웠다.
  * 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18). 고용한 에이전트의 옛 칸 · 표는 `20261119004000` 이 지웠다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
@@ -16,6 +16,7 @@ interface AgentInstanceRow
     tenant_id: string;
     agent_id: string | null;
     listing_id: string | null;
+    market_listing_id: string | null;
     agent_version: number | null;
     initial_message: string | null;
     budget_usd: string | null;
@@ -36,6 +37,7 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     tenantId: row.tenant_id,
     ...(row.agent_id === null ? {} : { agentId: row.agent_id }),
     ...(row.listing_id === null ? {} : { listingId: row.listing_id }),
+    ...(row.market_listing_id === null ? {} : { marketListingId: row.market_listing_id }),
     name: row.name,
     home: row.home,
     memoryStoreId: row.memory_store_id,
@@ -59,15 +61,16 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-             where ($3::uuid is null) <> ($13::uuid is null)
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id, market_listing_id)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+             where num_nonnulls($3::uuid, $13::uuid, $14::uuid) = 1
                and ($3::uuid is null or exists (select 1 from os.agent where tenant_id = $2 and id = $3))
                and ($13::uuid is null or exists (select 1 from os.agent_listing_version where tenant_id = $2 and listing_id = $13 and version = $8))
+               and ($14::uuid is null or exists (select 1 from os.agent_market_version where listing_id = $14 and version = $8 and review = 'approved'))
                and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
              returning *`,
-            [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null],
+            [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null, instance.marketListingId ?? null],
         );
 
         return row === undefined ? undefined : toAgentInstance(row);
@@ -96,7 +99,9 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
                  agent_version = coalesce($9::integer, agent_version)
              where tenant_id = $1 and id = $2 and status <> 'archived'
                and ($7::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $7 and archived_at is null))
-               and ($9::integer is null or (listing_id is not null and exists (select 1 from os.agent_listing_version v where v.tenant_id = $1 and v.listing_id = agent_instance.listing_id and v.version = $9)))
+               and ($9::integer is null
+                    or (listing_id is not null and exists (select 1 from os.agent_listing_version v where v.tenant_id = $1 and v.listing_id = agent_instance.listing_id and v.version = $9))
+                    or (market_listing_id is not null and exists (select 1 from os.agent_market_version m where m.listing_id = agent_instance.market_listing_id and m.version = $9 and m.review = 'approved')))
              returning *`,
             [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null, patch.toolPermissions === undefined ? null : JSON.stringify(patch.toolPermissions), patch.agentVersion ?? null],
         );

@@ -74,11 +74,14 @@ export interface ProjectTriggerPatch
  * 에이전트를 프로젝트에 더할 때 에이전트 정의의 트리거를 줄로 옮긴다. 트리거 하나가 한 줄이다.
  *
  * ⚠ 스케줄러 · 웹훅은 켜진 채로 서고, 앱 이벤트는 꺼진 채로 선다. 앱 이벤트를 켜는 일은 앱에 구독을 신청하는 일이라 사람이 프로젝트 설정에서 켠다.
+ * ⚠ 게시본(조직 공유 · 마켓)으로 고용한 에이전트의 트리거는 모두 꺼진 채로 선다(`origin: "listing"`, 2026-11-23 보안 리뷰). 게시한 사람이 적은 일정과 말이
+ *    받은 사람의 앱과 연결로 저절로 돌면 안 되므로 받은 사람이 프로젝트 설정에서 보고 켠다.
  */
 export const triggersFromTemplates = (
     templates: ReadonlyArray<TriggerTemplate>,
     seat: { readonly projectId: string; readonly instanceId: string },
     make: { readonly id: () => string; readonly now: string },
+    origin: "own" | "listing" = "own",
 ): ReadonlyArray<NewProjectTrigger> =>
     templates.map((template) => ({
         id: make.id(),
@@ -88,7 +91,7 @@ export const triggersFromTemplates = (
         message: template.message.trim(),
         ...(template.kind === "schedule" ? { cron: template.cron.trim(), timezone: template.timezone.trim() } : {}),
         ...(template.kind === "app_event" ? { appId: template.app_id.trim(), eventName: template.event.trim() } : {}),
-        enabled: template.kind !== "app_event",
+        enabled: origin === "own" && template.kind !== "app_event",
         fromTemplate: true,
         createdAt: make.now,
     }));

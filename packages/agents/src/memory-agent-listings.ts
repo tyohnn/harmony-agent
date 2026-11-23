@@ -1,13 +1,22 @@
 import type { AgentListing, AgentListingVersion } from "./agent-listing";
 import { ofTenant, type LedgerState } from "./ledger";
+import { approvedMarketVersion } from "./memory-agent-market";
 import type { AgentListingStore } from "./store-agent-listings";
 import type { AgentInstance } from "./store-deployments";
 
 const copyVersion = (version: AgentListingVersion): AgentListingVersion => structuredClone(version);
 
-/** 고용한 에이전트가 가리킬 것이 그 테넌트에 있는가. 정의와 게시본 가운데 하나만 가리키고, 게시본이면 그 버전이 있어야 한다(`agent_instance_source_check`) */
-export const sourceOk = (state: LedgerState, tenantId: string, instance: Pick<AgentInstance, "agentId" | "listingId" | "agentVersion">): boolean =>
+/**
+ * 고용한 에이전트가 가리킬 것이 있는가. 정의 · 조직 공유 게시본 · 마켓 게시본 가운데 하나만 가리킨다(`agent_instance_source_check`). 정의와 조직 공유 게시본은
+ * 그 테넌트의 것이어야 하고 게시본이면 그 버전이 있어야 한다. 마켓 게시본은 조직을 가리지 않고 그 버전이 심사를 통과했어야 한다(2026-11-23)
+ */
+export const sourceOk = (state: LedgerState, tenantId: string, instance: Pick<AgentInstance, "agentId" | "listingId" | "marketListingId" | "agentVersion">): boolean =>
 {
+    if (instance.marketListingId !== undefined)
+    {
+        return instance.agentId === undefined && instance.listingId === undefined && approvedMarketVersion(state, instance.marketListingId, instance.agentVersion);
+    }
+
     if (instance.listingId !== undefined)
     {
         return instance.agentId === undefined && ofTenant(state.agentListings, tenantId, instance.listingId) !== undefined

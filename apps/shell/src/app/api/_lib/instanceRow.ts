@@ -13,6 +13,7 @@ export const instanceRow = (instance: AgentInstance) => ({
     status: instance.status,
     ...(instance.agentId === undefined ? {} : { agentId: instance.agentId }),
     ...(instance.listingId === undefined ? {} : { listingId: instance.listingId }),
+    ...(instance.marketListingId === undefined ? {} : { marketListingId: instance.marketListingId }),
     ...(instance.agentVersion === undefined ? {} : { agentVersion: instance.agentVersion }),
     ...(instance.initialMessage === undefined ? {} : { initialMessage: instance.initialMessage }),
     ...(instance.budgetUsd === undefined ? {} : { budgetUsd: instance.budgetUsd }),
