@@ -9,6 +9,7 @@ import { createAgent, hire } from "./instances";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { actOnTask } from "./tasks";
+import { watchTasks } from "./task-watch";
 import { deliverThreadNotes } from "./thread-notes";
 import { callTool, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
@@ -30,17 +31,8 @@ const REPLIES = [
     { prompt: "카피 쓰기", result: "카피를 썼어요." },
     { prompt: "시안 그리기", result: "시안을 그렸어요." },
     { prompt: "랜딩 개편", result: "개편을 이끌게요." },
-    // ⚠ 보고를 받는 부모의 담당자와 풀린 담당자의 다음 턴이다. 담당한 작업 스레드의 턴이 실패하면 감시자가 담당을 놓게 하므로 그 턴도 녹화로 끝낸다(3단계)
-    { prompt: "막힘을 이끌어 줘", result: "이끌게요.", then: [{ prompt: "「카피 쓰기」 작업이 막혔어요(답이 필요해요): 톤을 정해 주세요", result: "답할게요." }] },
+    // ⚠ 풀린 담당자의 다음 턴이다. 담당자가 그 작업을 하던 턴이 실패하면 감시자가 담당을 놓게 하므로 그 턴도 녹화로 끝낸다(3단계). 보고를 받는 턴은 실패해도 놓지 않는다
     { prompt: "톤을 물어봐 줘", result: "톤을 물었어요.", then: [{ prompt: "밝은 톤으로 써 주세요", result: "밝게 쓸게요." }] },
-    {
-        prompt: "자식을 이끌어 줘",
-        result: "이끌게요.",
-        then: [
-            { prompt: "「카피 쓰기」 작업 스레드가 끝났어요(카피).\n결과: 카피 세 줄\n마지막 답: 카피를 썼어요.", result: "확인했어요." },
-            { prompt: "「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요\n마지막 답: 시안을 그렸어요.", result: "확인했어요." },
-        ],
-    },
 ];
 
 let temp: TempRoot;
@@ -290,7 +282,7 @@ describe("깨우는 규칙", () =>
     it("담당자가 needs_input 으로 막으면 부모의 담당자가 실행되고, 풀면 담당자가 실행된다", async () =>
     {
         const b = await board("막힘");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "막힘을 이끌어 줘" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
         const leaf = taskOf(await call("task.create", { title: "카피 쓰기", brief: "톤을 물어봐 줘", parent: branch }, lead)).id;
@@ -312,7 +304,7 @@ describe("깨우는 규칙", () =>
     it("자식이 완료되거나 실패하면 부모의 담당자에게 알림이 간다", async () =>
     {
         const b = await board("자식 끝");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "자식을 이끌어 줘" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
         const done = taskOf(await call("task.create", { title: "카피 쓰기", parent: branch }, lead)).id;
@@ -320,17 +312,8 @@ describe("깨우는 규칙", () =>
         const copyMention = await mentioned(b.scope, cast.copy);
         const designMention = await mentioned(b.scope, cast.design);
 
-        // 작업 감시자가 쉬고 있는 카피 · 디자인에게 차례로 맡겼다(3단계). 두 브리프 턴이 끝난 뒤에 끝내 알림의 마지막 답이 정해진다
+        // 작업 감시자가 쉬고 있는 카피 · 디자인에게 차례로 맡겼다(3단계)
         expect([(await taskNow(done))?.assignee, (await taskNow(failed))?.assignee]).toEqual([{ type: "instance", instanceId: cast.copy }, { type: "instance", instanceId: cast.design }]);
-        await vi.waitFor(async () =>
-        {
-            for (const id of [done, failed])
-            {
-                const session = (await threadSessions((await taskNow(id))?.threadId ?? ""))[0]?.id ?? "";
-
-                expect((await config.store.readEvents(session)).some((entry) => entry.event.kind === "session.finished")).toBe(true);
-            }
-        });
         // 작업 스레드 밖(사람이 멘션한 스레드)에서 끝내면 알림이 곧바로 간다. 작업 스레드 안에서 끝내면 그 턴이 끝날 때 간다
         expect((await call("task.complete", { task: done, result: "카피 세 줄" }, copyMention)).ok).toBe(true);
         expect((await call("task.fail", { task: failed, result: "참고 시안이 없어요" }, designMention)).ok).toBe(true);
@@ -340,7 +323,9 @@ describe("깨우는 규칙", () =>
             expect.stringContaining("「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
         ])));
         expect(await said(b.channel.sessionId)).toHaveLength(1);
-        await vi.waitFor(async () => expect((await config.store.readEvents(lead.sessionId)).filter((entry) => entry.event.kind === "session.finished")).toHaveLength(3));
+        // 보고를 받은 리드의 턴은 녹화가 없어 실패하지만, 그 작업을 하던 턴이 아니라 리드는 담당을 놓지 않는다(3단계)
+        await vi.waitFor(async () => expect((await config.store.readEvents(lead.sessionId)).some((entry) => entry.event.kind === "session.failed")).toBe(true));
+        await watchTasks(config);
         expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
     });
 

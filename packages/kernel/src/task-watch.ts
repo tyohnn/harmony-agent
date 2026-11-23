@@ -25,7 +25,7 @@ import { noteIdOf } from "./thread-notes";
 
 /**
  * 작업 감시자(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「단계」 3 · 「조직 로그와의 연결」). 스레드 끝 알림의 소비자(`thread-notes.ts`)처럼 조직의 로그를
- * 저장된 커서(`task-watch`)로 따라가며, 작업 이벤트마다 아래 일을 한다. 누구를 고르는지는 도메인(`task-watch.ts` 의 `readyRuns` · `settledReport` · `releasesOnStop`)이 정한다.
+ * 저장된 커서(`task-watch`)로 따라가며, 작업 이벤트마다 아래 일을 한다. 누구를 고르는지는 도메인(`task-watch.ts` 의 `readyRuns` · `settledReport` · `stopVerdict`)이 정한다.
  *
  * - **준비된 할 일 맡기기**: 작업 이벤트가 오면 그 프로젝트의 준비된 할 일을 다시 읽어 담당 후보나 쉬고 있는 에이전트로 담당하게 한다. 담당하기는 그 에이전트의
  *   이름으로 커널이 하고(`actOnTask`), 하모니의 이름으로 작업 스레드가 열려 그 에이전트의 세션이 브리프로 실행된다. 앞선 작업이 완료되어 기다림이 풀린 것은 로그에

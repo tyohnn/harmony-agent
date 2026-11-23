@@ -1,4 +1,4 @@
-import { channelTopic, releasesOnStop, sessionTopic, stopOfTopics, stopTopic, threadTopic, topicId, transition, type Task, type TenantEvent, type TurnStop } from "@os-playground/agents";
+import { channelTopic, sessionTopic, stopOfTopics, stopTopic, stopVerdict, threadTopic, topicId, transition, type Task, type TenantEvent, type TurnStop } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
@@ -14,7 +14,7 @@ import { watchAfterWrite } from "./task-watch";
  * - 작업 감시자(`task-watch.ts`)가 그 이벤트를 받아 그 작업을 시스템의 이름으로 할 일로 돌리고(도메인의 `transition` 에서 시스템은 담당 해제만 한다),
  *   그 세션에 이유(`task.released`)를 남긴다. 작업 스레드를 여는 사람은 그 세션의 대화에서 이유를 본다(`releaseStoppedTask`).
  *
- * ⚠ 막힌 작업은 그대로 둔다(도메인의 `releasesOnStop`). 풀리면 같은 담당자가 그 작업 스레드에서 잇는다.
+ * ⚠ 막힌 작업과 보고로 시작한 턴의 멈춤은 그대로 둔다(도메인의 `stopVerdict`). 막힘은 풀리면 같은 담당자가 그 작업 스레드에서 잇고, 보고를 받던 턴은 그 작업을 하던 턴이 아니다.
  * ⚠ 놓게 한 에이전트는 그 작업 스레드에 세션이 있어 감시자가 같은 할 일로 다시 고르지 않는다. 사람 없이 실패하는 턴이 같은 일을 끝없이 다시 실행하지 않는다.
  */
 
@@ -52,8 +52,8 @@ const reasonOf = (stop: TurnStop | undefined): string =>
     }
 };
 
-/** 그 세션이 담당한 작업 스레드의 작업. 작업 스레드의 세션이 아니거나 그 세션의 에이전트가 진행 중인 작업이 아니면 `undefined` 다 */
-const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{ readonly task: Task; readonly tasks: ReadonlyArray<Task>; readonly threadId: string; readonly projectId: string } | undefined> =>
+/** 그 세션이 선 작업 스레드의 작업과 그 세션의 에이전트. 작업 스레드의 세션이 아니면 `undefined` 다. 바꿀지는 도메인의 `stopVerdict` 가 정한다 */
+const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{ readonly task: Task; readonly tasks: ReadonlyArray<Task>; readonly threadId: string; readonly projectId: string; readonly instanceId: string } | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
     const threadId = record?.threadId;
@@ -67,7 +67,7 @@ const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{
     const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
     const task = tasks.find((each) => each.threadId === threadId);
 
-    return task === undefined || !releasesOnStop(task, record.instanceId) ? undefined : { task, tasks, threadId, projectId: root.channel.projectId };
+    return task === undefined ? undefined : { task, tasks, threadId, projectId: root.channel.projectId, instanceId: record.instanceId };
 };
 
 /**
@@ -78,8 +78,11 @@ export const recordStoppedTurn = async (sessionId: string, turn: ReadonlyArray<S
 {
     const stop = stopOf(turn);
     const found = stop === undefined ? undefined : await stoppedTaskOf(sessionId, config);
+    // ⚠ 보고(`coordinator.send` 꼬리표)로 시작한 턴은 그 작업을 하던 턴이 아니다. 부모의 담당자가 보고를 받다 멈춰도 그 작업은 그대로다(사람의 결정)
+    const opener = turn.find((event) => event.kind === "user.said");
+    const report = opener?.kind === "user.said" && opener.relay?.via === "coordinator.send";
 
-    if (stop === undefined || found === undefined)
+    if (stop === undefined || found === undefined || stopVerdict(found.task, found.instanceId, { stop: stop.kind, report }).kind === "none")
     {
         return undefined;
     }
@@ -107,7 +110,10 @@ export const releaseStoppedTask = async (event: TenantEvent, config: KernelConfi
 {
     const sessionId = event.topics.map((topic) => topicId(topic, "session")).find((id) => id !== undefined);
     const found = sessionId === undefined ? undefined : await stoppedTaskOf(sessionId, config);
-    const verdict = found === undefined ? undefined : transition(found.task, { kind: "release" }, { kind: "system" }, { tasks: found.tasks });
+    const stop = stopOfTopics(event.topics);
+    // ⚠ 보고로 시작한 턴은 덧붙일 때 이미 걸렀다. 그사이 바뀐 작업(풀림 · 다시 담당하기 · 끝남)이면 아무것도 하지 않는다
+    const decided = found === undefined || stop === undefined ? undefined : stopVerdict(found.task, found.instanceId, { stop, report: false });
+    const verdict = found === undefined || decided?.kind !== "release" ? undefined : transition(found.task, { kind: "release" }, { kind: "system" }, { tasks: found.tasks });
 
     if (sessionId === undefined || found === undefined || verdict?.kind !== "ok")
     {
@@ -123,7 +129,7 @@ export const releaseStoppedTask = async (event: TenantEvent, config: KernelConfi
 
     const session = await loadSession(sessionId, config);
     // ⚠ 멈춘 모양은 그 턴이 끝날 때 커널이 이벤트에 실은 것이다. 세션 전체의 마지막 끝을 다시 읽지 않는다(그 뒤 다른 턴이 이어졌을 수 있다)
-    const reason = reasonOf(stopOfTopics(event.topics));
+    const reason = reasonOf(stop);
 
     // ⚠ 녹화 파일에는 적지 않는다. 턴 밖에서 커널이 덧붙인 알림이다
     if (session !== undefined)

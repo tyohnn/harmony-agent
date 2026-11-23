@@ -277,6 +277,21 @@ describe("멈춘 세션", () =>
         expect(await taskNow(id)).toMatchObject({ status: "todo" });
     });
 
+    it("보고를 받은 부모 담당자의 턴이 실패해도 그 부모 작업의 담당은 그대로다 — 작업을 하던 턴이 아니라서", async () =>
+    {
+        const b = await board("보고 실패");
+        const { branch, lead } = await ledBranch(b);
+        const child = taskOf(await call("task.create", { title: "배너 만들기", parent: branch, candidate: "카피" }, lead)).id;
+
+        // 작업 스레드 밖에서 끝내 끝남 알림이 리드의 작업 스레드 세션에 보고로 간다. 그 턴은 녹화가 없어 실패한다
+        expect((await actOnTask(child, { kind: "complete", result: "배너 하나" }, { type: "instance", instanceId: cast.copy }, config)).kind).toBe("ok");
+        await vi.waitFor(async () => expect((await eventsIn(config, lead.sessionId)).some((event) => event.kind === "session.failed")).toBe(true), { timeout: 10_000 });
+        await watchTasks(config);
+
+        expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
+        expect((await eventsIn(config, lead.sessionId)).some((event) => event.kind === "task.released")).toBe(false);
+    });
+
     it("사람이 담당한 세션을 멈추면 작업은 할 일로 돌아가고, 쉬고 있는 다른 에이전트에게 다시 맡겨진다 — 멈춘 담당자가 진행 중으로 남지 않게", async () =>
     {
         const b = await board("멈추기");

@@ -114,10 +114,24 @@ export const settledReport = (task: Task, tasks: ReadonlyArray<Task>, coordinato
     return { kind: "report", target };
 };
 
+/** 멈춘 턴 하나 */
+export interface StoppedTurn
+{
+    /** `failed`: 세션이 오류로 실패했다(`session.failed`). `interrupted`: 사람이 멈췄다(`turn.interrupted`) */
+    readonly stop: "failed" | "interrupted";
+    /** 그 턴이 부모의 담당자에게 온 보고(`coordinator.send` 꼬리표)로 시작했다. 그 작업을 하던 턴이 아니다 */
+    readonly report: boolean;
+}
+
+export type StopVerdict =
+    | { readonly kind: "none" }
+    /** 할 일로 돌린다. 감시자가 다른 에이전트에게 다시 맡길 수 있다 */
+    | { readonly kind: "release" };
+
 /**
- * 담당한 세션이 실패하거나 멈췄을 때 그 작업을 할 일로 돌리는가. 그 에이전트가 진행 중인 작업만이다.
+ * 담당한 작업 스레드의 세션(`instanceId`)의 턴이 멈췄을 때 그 작업을 어떻게 하나(2026-11-23, 3단계 리뷰). 그 에이전트가 진행 중인 작업이고 그 작업을 하던 턴일 때만 바꾼다.
  *
- * ⚠ 막힌 작업은 그대로 둔다. 막혀도 담당자를 놓지 않고, 풀리면 같은 담당자가 그 작업 스레드에서 잇는다(계획의 「담당」).
+ * ⚠ 보고를 받은 부모의 담당자의 턴이 멈춰도 그 부모 작업은 그대로다(사람의 결정). 막힌 작업도 그대로다. 풀리면 같은 담당자가 그 작업 스레드에서 잇는다.
  */
-export const releasesOnStop = (task: Pick<Task, "status" | "assignee">, instanceId: string): boolean =>
-    task.status === "in_progress" && task.assignee?.type === "instance" && task.assignee.instanceId === instanceId;
+export const stopVerdict = (task: Pick<Task, "status" | "assignee">, instanceId: string, turn: StoppedTurn): StopVerdict =>
+    (task.status === "in_progress" && task.assignee?.type === "instance" && task.assignee.instanceId === instanceId && !turn.report ? { kind: "release" } : { kind: "none" });

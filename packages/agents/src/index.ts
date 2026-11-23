@@ -232,8 +232,8 @@ export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
 export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
-export { readyRuns, releasesOnStop, settledReport, TASK_WATCH_CONSUMER } from "./task-watch";
-export type { SettledReport, WatchPool, WatchRun } from "./task-watch";
+export { readyRuns, settledReport, stopVerdict, TASK_WATCH_CONSUMER } from "./task-watch";
+export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
 export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

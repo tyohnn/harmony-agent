@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Actor } from "./roster";
 import { actorOfTask, type AssigneeActor, type Task } from "./task";
-import { readyRuns, releasesOnStop, settledReport, type WatchPool } from "./task-watch";
+import { readyRuns, settledReport, stopVerdict, type WatchPool } from "./task-watch";
 
 /**
  * 작업 감시자의 판정(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「단계」 3). 준비된 할 일을 누구에게 맡기는지, 정리된 자식을 누구에게 보고하는지,
@@ -136,11 +136,19 @@ describe("정리된 자식의 보고", () =>
 
 describe("멈춘 세션의 작업", () =>
 {
-    it("담당한 세션이 실패하거나 멈추면 그 에이전트가 진행 중인 그 작업만 할 일로 돌리고, 막힌 작업과 남이 담당한 작업은 그대로 둔다 — 막힘은 풀리면 같은 담당자가 잇는다", () =>
+    const failed = { stop: "failed", report: false } as const;
+
+    it("담당한 세션이 오류로 실패하면 진행 중인 그 작업만 할 일로 돌리고, 막힌 작업과 남이 담당한 작업은 그대로 둔다 — 막힘은 풀리면 같은 담당자가 잇는다", () =>
     {
-        expect(releasesOnStop(held("a", "d-copy"), "d-copy")).toBe(true);
-        expect(releasesOnStop(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy")).toBe(false);
-        expect(releasesOnStop(held("a", "d-design"), "d-copy")).toBe(false);
-        expect(releasesOnStop(task("a", { status: "done", assignee: { type: "instance", instanceId: "d-copy" } }), "d-copy")).toBe(false);
+        expect(stopVerdict(held("a", "d-copy"), "d-copy", failed)).toEqual({ kind: "release" });
+        expect(stopVerdict(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy", failed)).toEqual({ kind: "none" });
+        expect(stopVerdict(held("a", "d-design"), "d-copy", failed)).toEqual({ kind: "none" });
+        expect(stopVerdict(task("a", { status: "done", assignee: { type: "instance", instanceId: "d-copy" } }), "d-copy", failed)).toEqual({ kind: "none" });
+    });
+
+    it("보고로 시작한 턴이 실패하거나 멈춰도 그 작업의 담당은 그대로다 — 작업을 하던 턴이 아니라서", () =>
+    {
+        expect(stopVerdict(held("branch", "d-lead"), "d-lead", { stop: "failed", report: true })).toEqual({ kind: "none" });
+        expect(stopVerdict(held("branch", "d-lead"), "d-lead", { stop: "interrupted", report: true })).toEqual({ kind: "none" });
     });
 });
