@@ -19,6 +19,7 @@ import {
 import type { KernelConfig } from "./config";
 import { raisedThreadAgent, type TaskThread } from "./task-thread-open";
 import { afterTaskChange } from "./task-threads";
+import { watchAfterWrite } from "./task-watch";
 
 /**
  * 프로젝트 보드의 작업을 다루는 커널의 길(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 에이전트의 작업 도구(`system-tools/task.ts`)와
@@ -104,7 +105,17 @@ const inLine = async <T>(key: string, work: () => Promise<T>): Promise<T> =>
  * 스레드이고 다른 작업이 가리키지 않아야 하며, 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다.
  */
 export const createProjectTask = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date = new Date()): Promise<TaskOutcome> =>
-    (draft.threadId === undefined ? createIn(projectId, draft, by, config, now) : inLine(`${config.tenantId}/${draft.threadId}`, () => createIn(projectId, draft, by, config, now)));
+{
+    const outcome = await (draft.threadId === undefined ? createIn(projectId, draft, by, config, now) : inLine(`${config.tenantId}/${draft.threadId}`, () => createIn(projectId, draft, by, config, now)));
+
+    // ⚠ 준비된 할 일이 생겼을 수 있다. 작업 감시자를 곧바로 부른다(빠른 길, 3단계)
+    if (outcome.kind === "ok")
+    {
+        await watchAfterWrite(config);
+    }
+
+    return outcome;
+};
 
 const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date): Promise<TaskOutcome> =>
 {
@@ -174,11 +185,13 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
     return { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } };
 };
 
-/** 동작에 실을 것. 막힘을 풀 때의 답, 그 동작을 부른 세션(작업 도구) */
+/** 동작에 실을 것. 막힘을 풀 때의 답, 그 동작을 부른 세션(작업 도구), 작업 감시자가 부른 것인지 */
 export interface TaskActExtra
 {
     readonly answer?: string;
     readonly sessionId?: string;
+    /** 작업 감시자 안에서 부른 동작이다. 감시자를 다시 부르지 않는다(같은 줄에서 저 자신을 기다리게 된다) */
+    readonly watched?: boolean;
 }
 
 /**
@@ -206,13 +219,19 @@ export const actOnTask = async (taskId: string, action: TaskAction, by: Actor, c
         return verdict;
     }
 
-    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString() });
+    // ⚠ 바꾼 쪽(`by`)은 로그의 토픽에만 실린다. 작업 감시자가 스스로 한 정리를 스스로에게 보고하지 않으려고 읽는다
+    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), by });
 
     switch (updated.kind)
     {
         case "updated":
         {
             const thread = await afterTaskChange({ task: updated.task, from: updated.from, action, actor, by, project }, config, extra, now);
+
+            if (extra.watched !== true)
+            {
+                await watchAfterWrite(config);
+            }
 
             return { kind: "ok", task: thread?.task ?? updated.task, ...(thread?.thread === undefined ? {} : { thread: thread.thread }) };
         }

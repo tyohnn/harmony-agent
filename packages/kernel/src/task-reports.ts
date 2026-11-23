@@ -69,7 +69,7 @@ const deliverReport = async (
     }
 };
 
-/** 작업의 보고(막힘 · 스레드 없이 끝냄)를 부모의 담당자에게 보낸다 */
+/** 작업의 보고(막힘)를 부모의 담당자에게 보낸다 */
 export const reportUp = async (task: Task, text: string, instanceId: string, sessionId: string | undefined, config: KernelConfig): Promise<void> =>
 {
     const info = await channelInfo(scopeOf(task), config);
@@ -99,18 +99,37 @@ export const taskNoteTarget = async (info: ChannelInfo, rootId: string, config: 
 export const noteToLead = async (info: ChannelInfo, target: Extract<ReportTarget, { kind: "lead" }>, note: { readonly text: string; readonly agentId?: string; readonly threadId: string; readonly noteId: string }, config: KernelConfig): Promise<string | undefined> =>
     deliverReport(info, target, { text: note.text, from: callableOf(info, note.agentId ?? info.coordinator?.instanceId ?? ""), threadId: note.threadId, noteId: note.noteId }, config);
 
-/** 끝낸 작업을 스레드에 적는다. 그 스레드 안의 세션이 끝냈으면 알림은 그 턴이 끝날 때 가고(`recordThreadTurn`), 밖에서 끝냈으면 지금 덧붙인다 */
+const SETTLED: Readonly<Record<"done" | "failed", string>> = { done: "완료했어요", failed: "실패로 끝냈어요" };
+
+/**
+ * 정리된(완료 · 실패 · 취소) 자식 작업을 부모의 담당자에게 보고한다(작업 감시자, 3단계). 보낸 이는 그 작업의 담당자이고 없으면 하모니다. 받은 세션을 돌려준다.
+ * 알림 번호가 이미 선 세션에는 다시 보내지 않는다.
+ */
+export const reportSettled = async (info: ChannelInfo, task: Task, target: Exclude<ReportTarget, { kind: "person" }>, noteId: string, config: KernelConfig): Promise<string | undefined> =>
+{
+    const status = task.status === "done" || task.status === "failed" || task.status === "canceled" ? task.status : undefined;
+
+    if (status === undefined)
+    {
+        return undefined;
+    }
+
+    const from = task.assignee?.type === "instance" ? task.assignee.instanceId : info.coordinator?.instanceId ?? "";
+    const text = status === "canceled" ? `「${task.title}」 작업이 취소됐어요.` : `「${task.title}」 작업을 ${SETTLED[status]}${task.result === undefined ? "." : `: ${task.result}`}`;
+
+    return deliverReport(info, target, { text, from: callableOf(info, from), noteId, ...(task.threadId === undefined ? {} : { threadId: task.threadId }) }, config);
+};
+
+/**
+ * 끝낸 작업을 스레드에 적는다. 그 스레드 안의 세션이 끝냈으면 알림은 그 턴이 끝날 때 가고(`recordThreadTurn`), 밖에서 끝냈으면 지금 덧붙인다.
+ * 스레드가 없는 작업의 보고는 작업 감시자가 로그의 `task.done` · `task.failed` 에서 보낸다(`task-watch.ts`, 3단계).
+ */
 export const settleThread = async (task: Task, by: Actor, sessionId: string | undefined, config: KernelConfig, now: Date): Promise<void> =>
 {
     const failed = task.status === "failed";
 
     if (task.threadId === undefined)
     {
-        if (by.type === "instance")
-        {
-            await reportUp(task, `「${task.title}」 작업을 ${failed ? "실패로 끝냈어요" : "완료했어요"}${task.result === undefined ? "." : `: ${task.result}`}`, by.instanceId, sessionId, config);
-        }
-
         return;
     }
 

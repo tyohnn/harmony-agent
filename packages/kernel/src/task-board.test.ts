@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, THREAD_NOTES_CONSUMER, type ChannelScope, type Task } from "@os-playground/agents";
@@ -8,14 +6,11 @@ import type { SessionEvent } from "@os-playground/session";
 import { channelFeed, replyInThread } from "./channels";
 import type { KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
-import { live } from "./registry";
-import { RELAY_TOOLS } from "./system-tools/relay";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
-import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
-import { THREAD_TOOLS } from "./system-tools/thread";
+import { taskRefusalText } from "./system-tools/task";
 import { actOnTask } from "./tasks";
 import { deliverThreadNotes } from "./thread-notes";
-import { ledProjectInLedger } from "./testing/fixtures";
+import { callTool, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
@@ -25,11 +20,27 @@ import { tempRoot, type TempRoot } from "./testing/root";
  * 프로젝트마다 코디네이터(하모니 자리) · 카피 · 디자인 · 리드가 있다. 「실행됐다」는 그 세션에 그 말이 사람의 메시지(`user.said`)로 섰다는 뜻이다.
  * 세션의 턴은 녹화가 없으면 곧 멈추고, 녹화가 있는 말(아래 `REPLIES`)은 그 답으로 끝난다.
  *
- * 3단계로 넘긴 둘(세션이 실패하면 담당 해제 · 준비된 할 일이 생기면 에이전트 실행)은 여기에 없다.
+ * 3단계의 작업 감시자(준비된 할 일 맡기기 · 세션이 실패하면 담당 해제)는 `task-watch.test.ts` 가 잰다. 감시자는 담당 후보가 있는 할 일과 자식 작업을 곧바로 맡기므로,
+ * 에이전트가 스스로 담당하는 길은 담당 후보가 없는 뿌리 작업(`freeRoot`)으로 잰다.
  */
 const REPLIES = [
     { prompt: "가을 카피 세 줄을 써 줘", result: "카피 세 줄을 썼어요." },
     { prompt: "시안을 봐 줘", result: "봤어요." },
+    // ⚠ 작업 감시자가 맡기거나 담당하기로 실행되는 브리프(제목뿐이면 제목)다. 녹화가 없으면 턴이 실패해 담당이 풀린다(3단계)
+    { prompt: "카피 쓰기", result: "카피를 썼어요." },
+    { prompt: "시안 그리기", result: "시안을 그렸어요." },
+    { prompt: "랜딩 개편", result: "개편을 이끌게요." },
+    // ⚠ 보고를 받는 부모의 담당자와 풀린 담당자의 다음 턴이다. 담당한 작업 스레드의 턴이 실패하면 감시자가 담당을 놓게 하므로 그 턴도 녹화로 끝낸다(3단계)
+    { prompt: "막힘을 이끌어 줘", result: "이끌게요.", then: [{ prompt: "「카피 쓰기」 작업이 막혔어요(답이 필요해요): 톤을 정해 주세요", result: "답할게요." }] },
+    { prompt: "톤을 물어봐 줘", result: "톤을 물었어요.", then: [{ prompt: "밝은 톤으로 써 주세요", result: "밝게 쓸게요." }] },
+    {
+        prompt: "자식을 이끌어 줘",
+        result: "이끌게요.",
+        then: [
+            { prompt: "「카피 쓰기」 작업 스레드가 끝났어요(카피).\n결과: 카피 세 줄\n마지막 답: 카피를 썼어요.", result: "확인했어요." },
+            { prompt: "「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요\n마지막 답: 시안을 그렸어요.", result: "확인했어요." },
+        ],
+    },
 ];
 
 let temp: TempRoot;
@@ -38,86 +49,23 @@ const cast = { harmony: "", copy: "", design: "", lead: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
-const tools = [...TASK_TOOLS, ...RELAY_TOOLS, ...THREAD_TOOLS];
+const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> => callTool(config, name, input, caller);
 
-const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
-{
-    const found = tools.find((candidate) => candidate.name === name);
+const said = async (sessionId: string): Promise<ReadonlyArray<Extract<SessionEvent, { kind: "user.said" }>>> => saidIn(config, sessionId);
 
-    if (found === undefined)
-    {
-        throw new Error(`도구가 없다: ${name}`);
-    }
+const threadSessions = async (threadId: string): Promise<ReadonlyArray<{ readonly id: string; readonly instanceId?: string }>> => threadSessionsOf(config, threadId);
 
-    return found.call(input, caller, config);
-};
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null;
-
-/** 도구가 돌려준 작업. 실패면 던진다 */
-const taskOf = (outcome: ToolOutcome): { readonly id: string; readonly thread?: string } =>
-{
-    const task = outcome.ok ? outcome.data.task : undefined;
-
-    if (!outcome.ok || !isRecord(task) || typeof task.id !== "string")
-    {
-        throw new Error(`작업을 돌려주지 않았다: ${outcome.ok ? JSON.stringify(outcome.data) : outcome.message}`);
-    }
-
-    return { id: task.id, ...(typeof outcome.data.thread === "string" ? { thread: outcome.data.thread } : typeof task.thread === "string" ? { thread: task.thread } : {}) };
-};
-
-/** 그 세션에 선 사람의 메시지(실행된 말). 메모리에 없으면 DB 에서 읽는다 */
-const said = async (sessionId: string): Promise<ReadonlyArray<Extract<SessionEvent, { kind: "user.said" }>>> =>
-{
-    const running = live().get(sessionId)?.events.map((timed) => timed.event);
-    const events = running ?? (await config.store.readEvents(sessionId)).map((entry) => entry.event);
-
-    return events.filter((event): event is Extract<SessionEvent, { kind: "user.said" }> => event.kind === "user.said");
-};
-
-const threadSessions = async (threadId: string): Promise<ReadonlyArray<{ readonly id: string; readonly instanceId?: string }>> =>
-    config.store.listSessions(config.tenantId, { threadIds: [threadId] });
-
-interface Board
-{
-    readonly scope: ChannelScope;
-    /** 코디네이터(하모니 자리)의 채널 세션 */
-    readonly channel: ToolCaller;
-}
-
-/** 새 프로젝트와 그 코디네이터의 채널 세션. 장면마다 따로 세워 서로의 작업 · 세션이 섞이지 않게 한다. 에이전트도 장면마다 새로 고용한다(동시 진행 3개가 장면을 넘어 쌓이지 않게) */
+/** 새 프로젝트와 그 코디네이터의 채널 세션. 에이전트도 장면마다 새로 고용한다(동시 진행 3개가 장면을 넘어 쌓이지 않게) */
 const board = async (name: string): Promise<Board> =>
 {
     cast.copy = await deploy("카피");
     cast.design = await deploy("디자인");
     cast.lead = await deploy("리드");
 
-    const projectId = await ledProjectInLedger(config, name, { coordinator: cast.harmony, invitees: [cast.copy, cast.design, cast.lead] });
-    const scope: ChannelScope = { kind: "project", projectId };
-    const sessionId = randomUUID();
-    const at = new Date().toISOString();
-
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 짜 줘", model: "m", recordedAt: at, sdkVersion: "0", channel: { key: `project:${projectId}` } }, createdAt: at, instanceId: cast.harmony });
-    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 짜 줘" } }, at);
-
-    return { scope, channel: { sessionId, instanceId: cast.harmony } };
+    return openBoard(config, name, { coordinator: cast.harmony, invitees: [cast.copy, cast.design, cast.lead] });
 };
 
-/** 그 에이전트가 그 프로젝트에서 사람이 멘션해 연 스레드 세션. 작업 도구를 부르는 자리다. `by` 를 주면 그 사람이 말한 턴이다 */
-const mentioned = async (scope: ChannelScope, instanceId: string, by?: { readonly userId: string; readonly name: string }): Promise<ToolCaller & { readonly messageId: string }> =>
-{
-    const messageId = randomUUID();
-    const sessionId = randomUUID();
-    const at = new Date().toISOString();
-    const userId = (await config.store.listMembers(config.tenantId))[0]?.userId ?? "";
-
-    await config.store.addChannelMessage(config.tenantId, { id: messageId, channel: scope, author: { type: "user", userId }, text: "보드를 봐 줘", at });
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, threadId: messageId, instanceId });
-    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 봐 줘", ...(by === undefined ? {} : { by }) } }, at);
-
-    return { sessionId, instanceId, messageId };
-};
+const mentioned = async (scope: ChannelScope, instanceId: string, by?: { readonly userId: string; readonly name: string }): Promise<ToolCaller & { readonly messageId: string }> => mentionedIn(config, scope, instanceId, by);
 
 /** 코디네이터가 뿌리를 만들어 담당하고, 그 아래 자식 하나를 만든다. 자식의 담당 후보는 카피다 */
 const goalWithLeaf = async (b: Board, leaf: { readonly title?: string; readonly brief?: string; readonly candidate?: string } = {}): Promise<{ readonly goal: string; readonly leaf: string }> =>
@@ -130,6 +78,11 @@ const goalWithLeaf = async (b: Board, leaf: { readonly title?: string; readonly 
 
     return { goal, leaf: child };
 };
+
+/**
+ * 하모니가 만들고 담당하지 않은 뿌리 작업(담당 후보 없음). 작업 감시자는 담당 후보가 없는 뿌리를 맡기지 않으므로(3단계) 에이전트가 스스로 담당하는 길을 잰다
+ */
+const freeRoot = async (b: Board, title = "카피 쓰기", brief = "가을 카피 세 줄을 써 줘"): Promise<string> => taskOf(await call("task.create", { title, brief }, b.channel)).id;
 
 const taskNow = async (id: string): Promise<Task | undefined> => config.store.getTask(config.tenantId, id);
 
@@ -152,11 +105,12 @@ describe("보드와 작업 스레드", () =>
         const listed = await call("task.list", {}, b.channel);
         const logged = await config.store.readTenantEvents(config.tenantId, before, 1000);
 
+        // ⚠ 담당 후보가 있는 자식은 작업 감시자가 곧바로 그 후보에게 맡긴다(3단계)
         expect(listed.ok && Array.isArray(listed.data.tasks) ? listed.data.tasks : []).toEqual([
             expect.objectContaining({ id: goal, title: "가을 캠페인", status: "in_progress", assignee: "하모니", depth: 1 }),
-            expect.objectContaining({ id: leaf, title: "카피 쓰기", status: "todo", parent: goal, candidate: "카피", depth: 2 }),
+            expect.objectContaining({ id: leaf, title: "카피 쓰기", status: "in_progress", assignee: "카피", parent: goal, candidate: "카피", depth: 2 }),
         ]);
-        expect(logged.events.filter((event) => event.topics.includes(`channel:project:${b.scope.projectId}`)).map((event) => event.kind)).toEqual(["task.created", "task.started", "task.created"]);
+        expect(logged.events.filter((event) => event.topics.includes(`channel:project:${b.scope.projectId}`) && event.kind.startsWith("task.")).map((event) => event.kind)).toEqual(["task.created", "task.started", "task.created", "task.started"]);
         // ⚠ 하모니가 담당한 뿌리는 스레드를 열지 않는다. 하모니는 채널 세션에서 이끈다
         expect((await taskNow(goal))?.threadId).toBeUndefined();
     });
@@ -164,7 +118,7 @@ describe("보드와 작업 스레드", () =>
     it("프로젝트의 에이전트가 할 일을 담당하면 커널이 하모니의 이름으로 그 작업의 스레드를 열고, 브리프가 뿌리 글이 된다", async () =>
     {
         const b = await board("담당");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const copy = await mentioned(b.scope, cast.copy);
         const claimed = taskOf(await call("task.claim", { task: leaf }, copy));
         const root = await config.store.getChannelMessage(config.tenantId, claimed.thread ?? "");
@@ -176,7 +130,7 @@ describe("보드와 작업 스레드", () =>
         expect((await said(sessions[0]?.id ?? ""))[0]).toMatchObject({ text: "가을 카피 세 줄을 써 줘", relay: { via: "task.claim", from: { instanceId: cast.harmony } } });
         // ⚠ 담당하기를 부른 세션(사람이 멘션한 스레드)에는 아무것도 서지 않는다. 일은 작업 스레드의 세션이 한다
         expect(await said(copy.sessionId)).toHaveLength(1);
-        // 담당자의 첫 턴 브리핑이 그 작업과 보고를 받는 이(뿌리를 담당한 하모니)를 싣는다
+        // 담당자의 첫 턴 브리핑이 그 작업과 보고를 받는 이(뿌리 작업이라 하모니)를 싣는다
         await vi.waitFor(async () => expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("작업 「카피 쓰기」") }));
         expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("보고는 하모니에게 한 방향으로 간다") });
     });
@@ -184,14 +138,14 @@ describe("보드와 작업 스레드", () =>
     it("사람이 말한 턴에서 담당하면 작업 스레드의 첫 턴은 그 사람이 있는 턴이고, 사람 없는 턴에서 담당하면 사람 없는 턴이다 — 「늘 묻기」 도구를 그 사람에게 묻게", async () =>
     {
         const b = await board("맡긴 사람");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const person = { userId: (await config.store.listMembers(config.tenantId))[0]?.userId ?? "", name: "나" };
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy, person)));
         const first = (await said((await threadSessions(claimed.thread ?? ""))[0]?.id ?? ""))[0];
 
         expect(first?.relay).toMatchObject({ via: "task.claim", onBehalfOf: person });
 
-        const other = taskOf(await call("task.create", { title: "시안 그리기", parent: (await taskNow(leaf))?.parentId }, b.channel)).id;
+        const other = await freeRoot(b, "시안 그리기", "시안을 봐 줘");
         const unattended = taskOf(await call("task.claim", { task: other }, await mentioned(b.scope, cast.design)));
 
         expect((await said((await threadSessions(unattended.thread ?? ""))[0]?.id ?? ""))[0]?.relay).not.toHaveProperty("onBehalfOf");
@@ -203,7 +157,7 @@ describe("보드와 작업 스레드", () =>
         const elsewhere = await board("남의 프로젝트");
         const stray = await mentioned(elsewhere.scope, cast.copy);
         const b = await board("어긋난 스레드");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const before = await taskNow(leaf);
 
         // 옮긴 계획 줄처럼 다른 프로젝트의 스레드를 가리키는 작업
@@ -230,7 +184,7 @@ describe("보드와 작업 스레드", () =>
     it("담당자가 담당을 놓았다 다시 담당해도 그 스레드의 자기 세션을 다시 실행하지 않는다 — 사람 없이 스스로를 끝없이 실행하지 않게", async () =>
     {
         const b = await board("다시 담당");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
         const copy = { sessionId: (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "", instanceId: cast.copy };
 
@@ -282,7 +236,7 @@ describe("깨우는 규칙", () =>
     it("스레드에 쓴 말은 그 스레드의 에이전트만 실행하고, 쓴 이는 실행하지 않는다 — 말이 오가는 고리가 서지 않게", async () =>
     {
         const b = await board("쓴 말");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
         const copySession = (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "";
         const channelBefore = (await said(b.channel.sessionId)).length;
@@ -300,7 +254,7 @@ describe("깨우는 규칙", () =>
     it("담당자가 자기 스레드에 쓴 말은 아무도 실행하지 않는다", async () =>
     {
         const b = await board("자기 말");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
         const copySession = (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "";
 
@@ -315,7 +269,7 @@ describe("깨우는 규칙", () =>
     it("보고는 하모니를 실행하지만, 하모니가 그 스레드에 쓴 말은 막힘을 풀거나 일을 시킬 때만 담당자를 실행한다", async () =>
     {
         const b = await board("보고");
-        const { leaf } = await goalWithLeaf(b, { brief: "시안을 봐 줘" });
+        const leaf = await freeRoot(b, "카피 쓰기", "시안을 봐 줘");
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
         const copySession = (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "";
         const copy = { sessionId: copySession, instanceId: cast.copy };
@@ -336,11 +290,12 @@ describe("깨우는 규칙", () =>
     it("담당자가 needs_input 으로 막으면 부모의 담당자가 실행되고, 풀면 담당자가 실행된다", async () =>
     {
         const b = await board("막힘");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "막힘을 이끌어 줘" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
-        const leaf = taskOf(await call("task.create", { title: "카피 쓰기", brief: "가을 카피 세 줄을 써 줘", parent: branch }, lead)).id;
-        const leafThread = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy))).thread ?? "";
+        const leaf = taskOf(await call("task.create", { title: "카피 쓰기", brief: "톤을 물어봐 줘", parent: branch }, lead)).id;
+        // 작업 감시자가 쉬고 있는 카피에게 맡겼다(3단계)
+        const leafThread = (await taskNow(leaf))?.threadId ?? "";
         const copy = { sessionId: (await threadSessions(leafThread))[0]?.id ?? "", instanceId: cast.copy };
 
         expect((await call("task.block", { task: leaf, kind: "needs_input", reason: "톤을 정해 주세요" }, copy)).ok).toBe(true);
@@ -350,13 +305,14 @@ describe("깨우는 규칙", () =>
 
         expect((await call("task.unblock", { task: leaf, answer: "밝은 톤으로 써 주세요" }, lead)).ok).toBe(true);
         await vi.waitFor(async () => expect((await said(copy.sessionId)).at(-1)).toMatchObject({ text: "밝은 톤으로 써 주세요", relay: { via: "thread.send", from: { instanceId: cast.lead } } }));
+        await vi.waitFor(async () => expect((await config.store.readEvents(copy.sessionId)).filter((entry) => entry.event.kind === "session.finished")).toHaveLength(2));
         expect(await taskNow(leaf)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.copy } });
     });
 
     it("자식이 완료되거나 실패하면 부모의 담당자에게 알림이 간다", async () =>
     {
         const b = await board("자식 끝");
-        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편", brief: "자식을 이끌어 줘" }, b.channel)).id;
         const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
         const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
         const done = taskOf(await call("task.create", { title: "카피 쓰기", parent: branch }, lead)).id;
@@ -364,8 +320,17 @@ describe("깨우는 규칙", () =>
         const copyMention = await mentioned(b.scope, cast.copy);
         const designMention = await mentioned(b.scope, cast.design);
 
-        taskOf(await call("task.claim", { task: done }, copyMention));
-        taskOf(await call("task.claim", { task: failed }, designMention));
+        // 작업 감시자가 쉬고 있는 카피 · 디자인에게 차례로 맡겼다(3단계). 두 브리프 턴이 끝난 뒤에 끝내 알림의 마지막 답이 정해진다
+        expect([(await taskNow(done))?.assignee, (await taskNow(failed))?.assignee]).toEqual([{ type: "instance", instanceId: cast.copy }, { type: "instance", instanceId: cast.design }]);
+        await vi.waitFor(async () =>
+        {
+            for (const id of [done, failed])
+            {
+                const session = (await threadSessions((await taskNow(id))?.threadId ?? ""))[0]?.id ?? "";
+
+                expect((await config.store.readEvents(session)).some((entry) => entry.event.kind === "session.finished")).toBe(true);
+            }
+        });
         // 작업 스레드 밖(사람이 멘션한 스레드)에서 끝내면 알림이 곧바로 간다. 작업 스레드 안에서 끝내면 그 턴이 끝날 때 간다
         expect((await call("task.complete", { task: done, result: "카피 세 줄" }, copyMention)).ok).toBe(true);
         expect((await call("task.fail", { task: failed, result: "참고 시안이 없어요" }, designMention)).ok).toBe(true);
@@ -375,6 +340,8 @@ describe("깨우는 규칙", () =>
             expect.stringContaining("「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
         ])));
         expect(await said(b.channel.sessionId)).toHaveLength(1);
+        await vi.waitFor(async () => expect((await config.store.readEvents(lead.sessionId)).filter((entry) => entry.event.kind === "session.finished")).toHaveLength(3));
+        expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
     });
 
     it("다른 에이전트의 작업 스레드로 가는 끝남 알림은 같은 로그 이벤트를 두 번 넘겨도 한 번만 선다 — 빠른 길과 시계가 함께 넘겨도 부모의 담당자를 두 번 실행하지 않게", async () =>
@@ -410,7 +377,7 @@ describe("깨우는 규칙", () =>
     it("에이전트는 다른 에이전트를 멘션하지 못한다", async () =>
     {
         const b = await board("멘션");
-        const { leaf } = await goalWithLeaf(b);
+        const leaf = await freeRoot(b);
         const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
         const copy = { sessionId: (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "", instanceId: cast.copy };
 
@@ -442,6 +409,7 @@ describe("깨우는 규칙", () =>
 
 describe("작업 도구의 글", () =>
 {
+
     it("모르는 거절의 이유는 영문 코드를 싣지 않고 다시 읽으라고만 알린다 — 모델이 사람에게 옮기는 글에 코드가 새지 않게", () =>
     {
         expect(taskRefusalText("thread_lost")).toBe("지금은 할 수 없어요. task_list 로 상태를 다시 읽어 주세요.");

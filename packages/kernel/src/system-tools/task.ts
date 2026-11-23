@@ -104,8 +104,10 @@ const answer = async (outcome: TaskOutcome, info: ChannelInfo, config: KernelCon
         case "ok":
         {
             const tasks = await projectTasks(outcome.task.projectId, config);
+            // ⚠ 작업 감시자가 그사이 그 할 일을 맡겼을 수 있다. 지금의 작업으로 답한다(3단계)
+            const now = tasks.find((task) => task.id === outcome.task.id) ?? outcome.task;
 
-            return ok({ task: line(outcome.task, info, tasks), ...(outcome.thread === undefined ? {} : { thread: outcome.thread.messageId }) });
+            return ok({ task: line(now, info, tasks), ...(outcome.thread === undefined ? {} : { thread: outcome.thread.messageId }) });
         }
         case "refused":
             return fail(taskRefusalText(outcome.reason));
@@ -151,7 +153,7 @@ const writable = async (id: string, caller: ToolCaller, config: KernelConfig): P
 
 export const taskCreate = defineTool({
     name: "task.create",
-    description: `프로젝트의 보드에 작업을 만든다. parent 를 비우면 뿌리 작업(목표)이고 하모니만 만든다. parent 를 주면 그 아래 자식 작업이고 부모의 담당자만 만든다. 새 작업은 할 일(todo)로 선다. needs 는 이 작업이 기다리는 같은 프로젝트의 작업이고, candidate 는 담당 후보(그 에이전트와 사람만 담당한다)다. thread 를 주면 이미 있는 스레드를 작업으로 올린다: 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다. 트리는 4단계, 자식은 15개, 프로젝트의 작업은 300개까지다. 만든 작업을 돌려준다.`,
+    description: `프로젝트의 보드에 작업을 만든다. parent 를 비우면 뿌리 작업(목표)이고 하모니만 만든다. parent 를 주면 그 아래 자식 작업이고 부모의 담당자만 만든다. 새 작업은 할 일(todo)로 선다. needs 는 이 작업이 기다리는 같은 프로젝트의 작업이고, candidate 는 담당 후보(그 에이전트와 사람만 담당한다)다. thread 를 주면 이미 있는 스레드를 작업으로 올린다: 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다. 트리는 4단계, 자식은 15개, 프로젝트의 작업은 300개까지다. 담당 후보가 있거나 자식 작업인 할 일은 앞선 작업이 끝나 준비되면 커널이 그 후보나 쉬고 있는 에이전트에게 맡긴다. 만든 작업을 돌려준다.`,
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
         title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(TASK_TEXT_LIMITS.title)).annotate({ description: "작업 한 줄. 명령형으로 적는다(「카피 쓰기」)" }),

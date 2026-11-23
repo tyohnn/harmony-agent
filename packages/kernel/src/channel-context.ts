@@ -187,6 +187,12 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
             return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
         }
 
+        // ⚠ 담당한 세션이 멈춰 커널이 담당을 놓게 했다는 알림은 그 이유와 함께 스레드에 선다(2026-11-23, 3단계)
+        if (event.kind === "task.released")
+        {
+            return [{ at: iso(timeline, at), who: "보드", role: "notice", text: `「${event.title}」 작업을 할 일로 돌렸어요. ${event.reason}`, sessionId: timeline.record.id }];
+        }
+
         const reply = event.kind === "session.finished" ? turnReply(turn, event.result ?? "") : "";
 
         return reply === "" ? [] : [{ at: iso(timeline, at), who: agent, role: "agent", text: reply, sessionId: timeline.record.id }];

@@ -1,4 +1,5 @@
 import {
+    actorOfTask,
     transition,
     type Actor,
     type ChannelScope,
@@ -12,6 +13,7 @@ import type { KernelConfig } from "./config";
 import { reportUp, settleThread } from "./task-reports";
 import { openTaskThread, type TaskThread } from "./task-thread-open";
 import { runAssignee } from "./task-unblock";
+import { watchAfterWrite } from "./task-watch";
 
 /**
  * 작업이 바뀐 뒤의 일(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「스레드와 작업」 · 「소통」). 판정은 끝났고 여기서는 스레드와 세션을 움직인다.
@@ -97,7 +99,15 @@ export const completeThreadTask = async (root: { readonly id: string; readonly c
         return verdict;
     }
 
-    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString() });
+    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), ...(actor.kind === "system" ? {} : { by: actorOfTask(actor) }) });
 
-    return updated.kind === "updated" ? { kind: "done", task: updated.task } : { kind: "refused", reason: "conflict" };
+    if (updated.kind !== "updated")
+    {
+        return { kind: "refused", reason: "conflict" };
+    }
+
+    // ⚠ 기다리던 할 일이 준비됐을 수 있다. 작업 감시자를 곧바로 부른다(빠른 길, 3단계)
+    await watchAfterWrite(config);
+
+    return { kind: "done", task: updated.task };
 };
