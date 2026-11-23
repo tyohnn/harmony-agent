@@ -113,6 +113,11 @@ export interface TaskPatch
     readonly threadId?: string | null;
     readonly ordinal?: number;
     readonly now: string;
+    /**
+     * 이 고침을 한 쪽(2026-11-23, 3단계). 작업 줄에는 적지 않고 조직의 로그에만 토픽(`actorTopic`)으로 싣는다. 작업 감시자가 그 쪽이 스스로 한 정리를
+     * 그 쪽에게 다시 보고하지 않으려고 읽는다
+     */
+    readonly by?: Actor;
 }
 
 export const isFinished = (status: TaskStatus): boolean => status === "done" || status === "failed" || status === "canceled";

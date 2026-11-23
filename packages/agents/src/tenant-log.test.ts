@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { eventOfWrite, LOGGED_SESSION_EVENTS, refsOfWrite, sessionTopics, touches, type TenantEvent } from "./tenant-log";
+import { applyTask } from "./task";
+import { actorOfTopics, eventOfWrite, LOGGED_SESSION_EVENTS, refsOfWrite, sessionTopics, touches, type TenantEvent } from "./tenant-log";
 
 /**
  * 조직마다 하나인 순서 있는 이벤트 로그의 규칙(2026-11-19). 쓰기마다 남길 이벤트의 종류와 토픽, 흐름을 깨우는지를 잰다.
@@ -83,6 +84,21 @@ describe("조직의 이벤트 로그", () =>
         expect(update(updated("done", "todo"))).toBe("task.ready");
         expect(eventOfWrite("setTaskNeeds", ["tenant", "k2", [], NOW], { kind: "set", ready: true, task: { ...task, status: "todo" } })).toEqual({ kind: "task.ready", topics });
         expect(JSON.stringify(eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], updated("todo", "in_progress")))).not.toMatch(/비밀/);
+    });
+
+    it("작업을 바꾼 쪽은 그 이벤트의 토픽에 싣고 작업 줄에는 적지 않는다 — 작업 감시자가 스스로 한 정리를 스스로에게 보고하지 않게", () =>
+    {
+        const task = { id: "k2", tenantId: "tenant", projectId: "p1", parentId: "k1", depth: 2, title: "카피", brief: "", status: "canceled", needs: [], ordinal: 1, revision: 2, createdBy: { type: "user", userId: "u1" }, createdAt: NOW, updatedAt: NOW } as const;
+        const byLead = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW, by: { type: "instance", instanceId: "d-lead" } }], { kind: "updated", from: "todo", task });
+        const byPerson = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW, by: { type: "user", userId: "u1" } }], { kind: "updated", from: "todo", task });
+        const unknown = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW }], { kind: "updated", from: "todo", task });
+
+        expect(byLead).toEqual({ kind: "task.canceled", topics: ["channel:project:p1", "task:k2", "task:k1", "by:instance:d-lead"] });
+        expect(actorOfTopics(byLead?.topics ?? [])).toEqual({ type: "instance", instanceId: "d-lead" });
+        expect(actorOfTopics(byPerson?.topics ?? [])).toEqual({ type: "user", userId: "u1" });
+        expect(actorOfTopics(unknown?.topics ?? [])).toBeUndefined();
+        expect(actorOfTopics(["by:robot:x", "by:instance:"])).toBeUndefined();
+        expect(applyTask(task, 2, { status: "todo", now: NOW, by: { type: "user", userId: "u1" } })).toMatchObject({ kind: "updated", task: expect.not.objectContaining({ by: expect.anything() }) });
     });
 
     it("충돌하거나 없는 작업에 쓴 것과 상태가 바뀌지 않은 고침은 로그에 남지 않는다", () =>

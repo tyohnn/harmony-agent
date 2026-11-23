@@ -1,6 +1,7 @@
 import type { ChannelScope } from "./channel";
 import { channelOfKey } from "./channel-memory";
 import type { SpaceScope } from "./drive";
+import type { Actor } from "./roster";
 import type { Store } from "./store";
 import type { Task, TaskStatus } from "./task";
 
@@ -10,6 +11,7 @@ import type { Task, TaskStatus } from "./task";
  *
  * ⚠ **이벤트에는 번호 · 때 · 종류 · 토픽만 싣는다.** 글 · 제목 · 사람 이름은 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 DB 를 다시 읽는다.
  * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `task:<작업>` · `shell`.
+ *    작업 쓰기에는 그 쓰기를 한 쪽(`by:user:<번호>` · `by:instance:<번호>`)도 단다. 주소가 아니라 작업 감시자가 읽는 표시다.
  *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). `thread:` 는 스레드 끝 알림의 소비자가 끝난 스레드를 찾는 주소다.
  * ⚠ 이 파일은 순수 함수와 표만 둔다. 쓰기의 인자만으로 토픽을 다 짓지 못하는 쓰기(세션 · 스레드 · 공간 · 계획 · 댓글 스레드의 번호만 받는 쓰기)는
  *    가리키는 것(`LogRef`)만 내고, 커널(`packages/kernel/src/changes.ts` 의 `loggingStore`)이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다.
@@ -45,6 +47,8 @@ export const TENANT_EVENT_KINDS = [
     "task.failed",
     "task.canceled",
     "task.released",
+    // ⚠ 채널 스레드의 세션의 턴이 실패하거나 사람이 멈췄다(2026-11-23, 3단계). 작업 감시자가 그 작업의 담당을 놓게 한다. 커널이 턴이 끝날 때 덧붙인다
+    "turn.stopped",
 ] as const;
 
 export type TenantEventKind = typeof TENANT_EVENT_KINDS[number];
@@ -87,6 +91,27 @@ export const personTopic = (userId: string): string => `person:${userId}`;
 export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 
 export const taskTopic = (id: string): string => `task:${id}`;
+
+/**
+ * 그 쓰기를 한 쪽(2026-11-23, 3단계). 주소가 아니라 작업 감시자가 읽는 표시라서 어느 흐름도 이 토픽을 지켜보지 않는다. 번호만 싣는다
+ */
+export const actorTopic = (actor: Actor): string => (actor.type === "user" ? `by:user:${actor.userId}` : `by:instance:${actor.instanceId}`);
+
+/** 이벤트의 토픽에서 그 쓰기를 한 쪽을 꺼낸다. 없으면 `undefined` 다 */
+export const actorOfTopics = (topics: ReadonlyArray<string>): Actor | undefined =>
+{
+    for (const topic of topics)
+    {
+        const [head, type, id] = topic.split(":");
+
+        if (head === "by" && id !== undefined && id !== "" && (type === "user" || type === "instance"))
+        {
+            return type === "user" ? { type: "user", userId: id } : { type: "instance", instanceId: id };
+        }
+    }
+
+    return undefined;
+};
 
 /** 작업 하나에 닿는 토픽: 그 프로젝트 채널 · 그 작업 · 부모 작업. 부모의 담당자가 자식의 바뀜을 따라간다 */
 export const taskTopics = (task: Pick<Task, "id" | "projectId" | "parentId">): ReadonlyArray<string> =>
@@ -248,7 +273,7 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     createTask: { kind: (_args, task) => (task === undefined ? undefined : "task.created"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
     updateTask: {
         kind: (_args, update) => (update?.kind === "updated" ? taskEventKind(update.from, update.task.status) : undefined),
-        topics: (_args, update) => (update?.kind === "updated" ? taskTopics(update.task) : []),
+        topics: ([, , , patch], update) => (update?.kind === "updated" ? [...taskTopics(update.task), ...(patch.by === undefined ? [] : [actorTopic(patch.by)])] : []),
     },
     claimNextTask: { kind: (_args, task) => (task === undefined ? undefined : "task.started"), topics: (_args, task) => (task === undefined ? [] : taskTopics(task)) },
     // ⚠ 앞선 작업을 바꿔 준비된 할 일이 된 것만 남긴다. 기다림이 된 것은 담당할 일이 생긴 것이 아니다
