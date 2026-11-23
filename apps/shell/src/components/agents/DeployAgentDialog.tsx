@@ -6,31 +6,20 @@ import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
 
-import type { AgentConfig } from "@os-playground/agents";
-
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { AgentPicker } from "./AgentPicker";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { TEMPLATES } from "@/lib/agentTemplates";
 import { createDeploymentAction } from "@/app/(app)/_lib/deploymentActions";
-import { createAgentAction } from "@/app/(app)/_lib/agentActions";
-import { listAgents, type AgentRow } from "@/lib/agentsApi";
+import { hireMarketAction } from "@/app/(app)/_lib/agentMarketActions";
+import { listAgents, listMarketAgents, type AgentRow, type MarketAgentRow } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { choiceValue, deployChoices, deploymentName } from "@/lib/deployChoice";
-
-/** 템플릿으로 조직의 에이전트를 만들고 그 번호를 돌려준다. 만들지 못하면 `undefined` 다 */
-const madeAgent = async (config: AgentConfig): Promise<string | undefined> =>
-{
-    const created = await createAgentAction(config);
-
-    return created.ok ? created.value.id : undefined;
-};
 
 /**
  * 「에이전트 고용하기」 대화 상자(2026-11-11). 고용한 에이전트는 따로 모아 보지 않고 쓰는 자리에서 만든다: 프로젝트의 「초대하기」가
  * 이 대화 상자를 열고, 만든 고용한 에이전트를 호출한 쪽이 받아 그 자리에 잇는다(`onDeployed`).
  *
- * ⚠ 선택지은 조직의 에이전트와 템플릿이다. 템플릿을 선택하면 먼저 조직의 에이전트로 만든 뒤 그 최신 버전을 고용한다.
+ * ⚠ 선택지는 내 에이전트와 마켓플레이스의 에이전트다(2026-11-23). 마켓의 것을 고르면 사본 없이 그 게시본의 서 있는 버전으로 고용한다.
  * ⚠ 일정 · 초기 메시지 · 예산은 여기서 묻지 않는다. 그런 고용한 에이전트는 에이전트 상세의 「에이전트 고용하기」에서 만든다.
  */
 export function DeployAgentDialog({ open, onOpenChange, title, description, submitLabel, onDeployed }: {
@@ -43,12 +32,11 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
 })
 {
     const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
+    const [market, setMarket] = useState<ReadonlyArray<MarketAgentRow>>([]);
     const [picked, setPicked] = useState("");
     const [typed, setTyped] = useState<string | undefined>(undefined);
     const [environmentId, setEnvironmentId] = useState("");
     const [busy, setBusy] = useState(false);
-    // 템플릿으로 만든 에이전트. 고용한 에이전트가 실패해 다시 누르면 새로 만들지 않고 이것을 고용한다
-    const [madeFrom, setMadeFrom] = useState<{ readonly template: string; readonly agentId: string } | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null>(null);
 
@@ -61,18 +49,18 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
 
         setPicked("");
         setTyped(undefined);
-        setMadeFrom(undefined);
         setEnvironmentId("");
         setError(null);
         // 대화 상자를 열 때 읽는다. 화면을 처음 그릴 값이 아니라 사람이 연 뒤에 쓰는 값이다(`.claude/rules/data-fetching.md`)
-        void Promise.all([listAgents(), listEnvironments()]).then(([listed, rows]) =>
+        void Promise.all([listAgents(), listMarketAgents(), listEnvironments()]).then(([listed, offered, rows]) =>
         {
             setAgents(listed);
+            setMarket(offered);
             setEnvironments(rows ?? []);
         });
     }, [open]);
 
-    const choices = deployChoices((agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), TEMPLATES);
+    const choices = deployChoices((agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })), market);
     const choice = choices.find((entry) => choiceValue(entry) === picked) ?? choices[0];
     const name = deploymentName(typed, choice);
     const chooseEnvironment = useCallback((next: string) => setEnvironmentId(next), []);
@@ -89,22 +77,14 @@ export function DeployAgentDialog({ open, onOpenChange, title, description, subm
         setBusy(true);
         setError(null);
 
-        const template = choice.kind === "template" ? TEMPLATES.find((entry) => entry.key === choice.id) : undefined;
-        const reused = template !== undefined && madeFrom?.template === template.key ? madeFrom.agentId : undefined;
-        const agentId = template === undefined ? choice.id : reused ?? await madeAgent(template.config);
-
-        if (template !== undefined && agentId !== undefined)
-        {
-            setMadeFrom({ template: template.key, agentId });
-        }
-
-        const created = agentId === undefined ? undefined : await createDeploymentAction(agentId, { name: name.trim(), ...(environmentId === "" ? {} : { environmentId }) });
+        const draft = { name: name.trim(), ...(environmentId === "" ? {} : { environmentId }) };
+        const created = choice.kind === "market" ? await hireMarketAction(choice.id, draft) : await createDeploymentAction(choice.id, draft);
 
         setBusy(false);
 
-        if (created === undefined || !created.ok)
+        if (!created.ok)
         {
-            setError(created?.error ?? "고용하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+            setError(created.error);
 
             return;
         }

@@ -1,5 +1,6 @@
 import type { AgendaStore } from "./store-agenda";
 import type { AgentListingStore } from "./store-agent-listings";
+import type { AgentMarketStore } from "./store-agent-market";
 import type { AppLedgerStore } from "./store-apps";
 import type { OrgSkillStore } from "./store-org-skills";
 import type { BrowserStore } from "./store-browser";
@@ -58,6 +59,7 @@ export interface Store extends
     GithubInstallationStore,
     DeploymentStore,
     AgentListingStore,
+    AgentMarketStore,
     AppLedgerStore,
     InboxStore,
     MemoryLedgerStore,
