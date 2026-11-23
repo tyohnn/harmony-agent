@@ -24,7 +24,8 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  *    저장소에 비밀 키를 두지 않으려고 고정값으로 두지 않는다. 본보기 앱은 그 공개 키를 창의 `/oauth/jwks.json` 에서 가져간다.
  * ⚠ 가짜 브라우저 스트림(`e2e/browser-stream.mjs`)을 함께 띄우고 커널이 그 주소를 자리의 브라우저로 돌려주게 한다(13b).
  * ⚠ 깃허브 앱은 가짜 깃허브(`packages/kernel/src/testing/fake-github-server.ts`)를 가리킨다(2026-11-08). 앱의 키 쌍을 띄울 때마다 지어 비밀 키는 창에,
- *    공개 키는 가짜 깃허브에 넘긴다. 진짜 깃허브는 호출하지 않는다.
+ *    공개 키는 가짜 깃허브에 넘긴다. 진짜 깃허브는 호출하지 않는다. 그래서 가짜 깃허브는 지난 실행의 것을 다시 쓰지 않는다(`reuseExistingServer: false`).
+ *    남은 서버는 지난 키를 들어 창의 앱 JWT 를 거절하고 저장소 목록이 빈다(2026-11-23). 그 포트에 서버가 남아 있으면 Playwright 가 시작하지 않고 알린다.
  * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
  * ⚠ **로그인한 상태로 실행된다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
  *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 실행된다.
@@ -94,7 +95,8 @@ export default defineConfig({
         {
             command: "npx tsx ../../packages/kernel/src/testing/fake-github-server.ts",
             url: `${FAKE_GITHUB_URL}/health`,
-            reuseExistingServer: !process.env.CI,
+            // ⚠ 키 쌍을 실행마다 지으므로 지난 실행의 서버를 다시 쓰면 키가 어긋난다
+            reuseExistingServer: false,
             timeout: 30_000,
             env: { FAKE_GITHUB_PORT: String(FAKE_GITHUB_PORT), FAKE_GITHUB_CALLBACK: `${URL}/api/github/callback`, FAKE_GITHUB_INSTALLATION: String(FAKE_GITHUB_INSTALLATION), FAKE_GITHUB_PUBLIC_KEY: E2E_GITHUB_PUBLIC_KEY },
         },
