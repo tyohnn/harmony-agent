@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { GET as memoryGet } from "@/app/api/instances/[id]/memory/route";
 import { GET as browserGet } from "@/app/api/sessions/[id]/browser/route";
+import { GET as desktopGet } from "@/app/api/sessions/[id]/desktop/route";
 import { GET as sessionGet } from "@/app/api/sessions/[id]/route";
 import { MemoryView } from "@/lib/agentsApi";
 import { Availability } from "@/lib/browserApi";
@@ -28,6 +29,8 @@ export interface SessionPage
     readonly id: string;
     readonly summary: SessionSummaryView;
     readonly browser: boolean;
+    /** 이 컴퓨터에 데스크톱 화면이 있는지(2026-11-23). 없으면 머리의 「데스크톱」 단추를 세우지 않는다 */
+    readonly desktop: boolean;
     readonly memory: MemoryView | undefined;
     /** 앱 화면의 댓글. 무대(`WidgetStage`)가 받아 화면마다 핀과 목록을 그린다 */
     readonly comments: CommentsSnapshot;
@@ -35,9 +38,10 @@ export interface SessionPage
 
 export const loadSession = async (id: string): Promise<SessionPage> =>
 {
-    const [summaryBody, available, comments] = await Promise.all([
+    const [summaryBody, available, desktop, comments] = await Promise.all([
         readRoute(Schema.Unknown, sessionGet, paths.sessionApi(id), { params: { id } }),
         readRoute(Availability, browserGet, paths.browserApi(id), { params: { id } }),
+        readRoute(Availability, desktopGet, paths.desktopApi(id), { params: { id } }),
         loadComments(id),
     ]);
     const summary = summaryBody.ok ? sessionSummaryOf(summaryBody.value) : EMPTY_SUMMARY;
@@ -48,6 +52,7 @@ export const loadSession = async (id: string): Promise<SessionPage> =>
         id,
         summary,
         browser: available.ok && available.value.available,
+        desktop: desktop.ok && desktop.value.available,
         memory: memory?.ok === true ? memory.value : undefined,
         comments,
     };

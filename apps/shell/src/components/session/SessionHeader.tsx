@@ -28,7 +28,7 @@ import {
     DropdownMenuTrigger,
 } from "@os-playground/ui/components/dropdown-menu";
 import { Input } from "@os-playground/ui/components/input";
-import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
+import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, Monitor, MoreHorizontal, Share } from "@os-playground/ui/icons";
 import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
 
 /**
@@ -44,7 +44,7 @@ import { MobileSidebarTrigger } from "@/components/screen/MobileSidebarTrigger";
  * ⚠ 이벤트 사이드 패널은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
-export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events";
+export type PanelKey = "changes" | "files" | "browser" | "desktop" | "background" | "plan" | "events";
 
 export interface SessionHeaderProps
 {
@@ -58,6 +58,8 @@ export interface SessionHeaderProps
     readonly backgroundCount: number;
     /** 이 컴퓨터에 브라우저가 있는가(13b). 없으면 「브라우저」 단추를 세우지 않는다 */
     readonly browser?: boolean;
+    /** 이 컴퓨터에 데스크톱 화면이 있는가(2026-11-23). 없으면 「데스크톱」 단추를 세우지 않는다 */
+    readonly desktop?: boolean;
     readonly onToggle: (panel: PanelKey) => void;
     /** 세션 레일을 켜고 끈다. 디버그 모드가 아니면 주지 않고, 그때는 「세션 정보」 단추가 서지 않는다 */
     readonly onToggleRail?: () => void;
@@ -147,6 +149,7 @@ export function SessionHeader(props: SessionHeaderProps)
                 <IconToggle label="변경 사항" active={props.open.has("changes")} onClick={() => props.onToggle("changes")}><FileText aria-hidden /></IconToggle>
                 <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
                 {props.browser === true ? <IconToggle label="브라우저" active={props.open.has("browser")} onClick={() => props.onToggle("browser")}><Globe aria-hidden /></IconToggle> : null}
+                {props.desktop === true ? <IconToggle label="데스크톱" active={props.open.has("desktop")} onClick={() => props.onToggle("desktop")}><Monitor aria-hidden /></IconToggle> : null}
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
