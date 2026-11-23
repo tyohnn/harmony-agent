@@ -48,7 +48,7 @@ export const taskActorOf = (project: Pick<Project, "coordinator" | "invitees">, 
 };
 
 const projectOf = async (projectId: string, config: KernelConfig): Promise<Project | undefined> =>
-    (await config.store.listProjects(config.tenantId)).find((project) => project.id === projectId);
+    config.store.getProject(config.tenantId, projectId);
 
 /** 그 프로젝트의 작업 모두(보드). 없는 프로젝트면 빈 목록이다 */
 export const projectTasks = async (projectId: string, config: KernelConfig): Promise<ReadonlyArray<Task>> => config.store.listTasks(config.tenantId, { projectId });

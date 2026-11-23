@@ -83,7 +83,7 @@ export const threadSend = defineTool({
 
         const tasks = await projectTasks(info.scope.projectId, config);
         const task = tasks.find((each) => each.threadId === root.id);
-        const project = task === undefined ? undefined : (await config.store.listProjects(config.tenantId)).find((each) => each.id === task.projectId);
+        const project = task === undefined ? undefined : await config.store.getProject(config.tenantId, task.projectId);
 
         if (task !== undefined && project !== undefined)
         {

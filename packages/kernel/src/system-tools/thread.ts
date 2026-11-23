@@ -42,7 +42,7 @@ export const threadDone = defineTool({
         }
 
         const { root, info } = thread;
-        const project = (await config.store.listProjects(config.tenantId)).find((each) => each.id === root.channel.projectId);
+        const project = await config.store.getProject(config.tenantId, root.channel.projectId);
         const task = project === undefined ? { kind: "none" as const } : await completeThreadTask(root, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), input.result.trim(), config);
 
         if (task.kind === "refused")
