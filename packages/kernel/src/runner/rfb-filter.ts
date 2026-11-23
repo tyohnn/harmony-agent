@@ -22,6 +22,9 @@ const HANDSHAKE_BYTES = VERSION.length + 2;
 const handshakeByteOk = (at: number, byte: number): boolean =>
     at < VERSION.length ? VERSION[at] === byte : at === VERSION.length ? byte === SECURITY_NONE : true;
 
+/** 클립보드 글의 상한. 다 올 때까지 들고 있는 메시지라 상한이 없으면 문지기의 메모리를 채울 수 있다(규약 리뷰 2026-11-23) */
+const MAX_CUT_TEXT = 1024 * 1024;
+
 /** 키보드(4) · 마우스(5) · 클립보드(6) */
 const INPUT_TYPES: ReadonlySet<number> = new Set([4, 5, 6]);
 
@@ -45,8 +48,12 @@ const messageLength = (buffer: Buffer): number | undefined | null =>
             return 8;
         case 5: // PointerEvent
             return 6;
-        case 6: // ClientCutText
-            return buffer.length < 8 ? undefined : 8 + buffer.readUInt32BE(4);
+        case 6: // ClientCutText. 길이를 다 받을 때까지 들고 있으므로 상한을 넘으면 닫는다
+        {
+            const length = buffer.length < 8 ? undefined : buffer.readUInt32BE(4);
+
+            return length === undefined ? undefined : length > MAX_CUT_TEXT ? null : 8 + length;
+        }
         case 150: // EnableContinuousUpdates
             return 10;
         case 248: // ClientFence

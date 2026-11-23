@@ -7,7 +7,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Spinner } from "@os-playground/ui/components/spinner";
 import { RefreshCw } from "@os-playground/ui/icons";
 
-import { desktopHello, openDesktop } from "@/lib/desktopApi";
+import { desktopClosedReason, desktopHello, openDesktop } from "@/lib/desktopApi";
 
 /**
  * 「데스크톱」 사이드 패널(2026-11-23). 세션의 자리(고용한 에이전트 × 자리)의 샌드박스에 뜬 가상 화면을 VNC(noVNC)로 비춘다.
@@ -22,8 +22,6 @@ type Phase =
     | { readonly kind: "live"; readonly control: boolean }
     | { readonly kind: "closed"; readonly reason: string }
     | { readonly kind: "unavailable"; readonly reason: string };
-
-const CLOSED_REASON = "화면 연결이 끊겼어요.";
 
 export function DesktopPanel({ sessionId }: { readonly sessionId: string })
 {
@@ -67,6 +65,13 @@ export function DesktopPanel({ sessionId }: { readonly sessionId: string })
 
             const { url, token, control } = opened.value;
             const socket = new WebSocket(url);
+            // 문지기가 닫은 코드. noVNC 의 끊김 알림에는 실리지 않아 소켓에서 받는다
+            let closedWith: number | undefined;
+
+            socket.addEventListener("close", (event) =>
+            {
+                closedWith = event.code;
+            });
 
             socket.binaryType = "arraybuffer";
             socket.addEventListener("open", () =>
@@ -83,12 +88,19 @@ export function DesktopPanel({ sessionId }: { readonly sessionId: string })
                 {
                     if (!stopped)
                     {
-                        setPhase({ kind: "closed", reason: CLOSED_REASON });
+                        setPhase({ kind: "closed", reason: desktopClosedReason(closedWith) });
                     }
                 });
                 release = () => rfb.disconnect();
             }, { once: true });
-            socket.addEventListener("error", () => setPhase({ kind: "closed", reason: CLOSED_REASON }), { once: true });
+            // ⚠ 다시 연결한 뒤 지난 소켓의 오류가 늦게 와도 새 연결을 덮지 않는다
+            socket.addEventListener("error", () =>
+            {
+                if (!stopped)
+                {
+                    setPhase({ kind: "closed", reason: desktopClosedReason(closedWith) });
+                }
+            }, { once: true });
             release = () => socket.close();
         })();
 

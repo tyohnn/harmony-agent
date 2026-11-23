@@ -77,4 +77,14 @@ describe("VNC 입력 거르개", () =>
         expect(split(Buffer.from("RFB 003.0")).broken).toBe(false);
         expect(split(Buffer.from("07\n")).broken).toBe(true);
     });
+
+    it("클립보드 글이 1MB 를 넘으면 받기 전에 닫는다 — 다 올 때까지 쌓아 문지기의 메모리를 채우지 않게", () =>
+    {
+        const filter = rfbClientFilter({ control: true });
+        const header = Buffer.from([6, 0, 0, 0, 0, 0, 0, 0]);
+
+        header.writeUInt32BE(1024 * 1024 + 1, 4);
+
+        expect(filter(Buffer.concat([handshake, header])).broken).toBe(true);
+    });
 });
