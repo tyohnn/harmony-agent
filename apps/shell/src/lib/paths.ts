@@ -159,6 +159,8 @@ export const paths = {
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
     /** 조직에 공유된 에이전트를 고용하는 화면(2026-11-23). 정의가 아니라 게시본의 번호다 */
     sharedAgent: (listingId: string): string => `/agents/shared/${enc(listingId)}`,
+    /** 마켓플레이스의 에이전트를 고용하는 화면(2026-11-23). 마켓 게시본의 번호다 */
+    marketAgent: (listingId: string): string => `/agents/market/${enc(listingId)}`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
@@ -202,6 +204,14 @@ export const paths = {
     agentListingsApi: (): string => "/api/agent-listings",
     sharedAgentApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}`,
     sharedHireApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}/instances`,
+    /** 내 에이전트 정의의 지금 버전을 마켓플레이스에 올린다(2026-11-23) */
+    agentMarketPublishApi: (id: string): string => `/api/agents/${enc(id)}/market`,
+    /** 마켓플레이스에 서 있는 에이전트의 목록, 하나(`GET`)와 거두기(`DELETE`), 그 게시본으로 고용하기, 심사 대기와 심사 */
+    agentMarketApi: (): string => "/api/agent-market",
+    marketAgentApi: (listingId: string): string => `/api/agent-market/${enc(listingId)}`,
+    marketHireApi: (listingId: string): string => `/api/agent-market/${enc(listingId)}/instances`,
+    marketReviewApi: (): string => "/api/agent-market/review",
+    marketReviewDecisionApi: (listingId: string): string => `/api/agent-market/review/${enc(listingId)}`,
     /** 공유받아 고용한 에이전트를 공유 중인 새 버전으로 옮긴다 */
     instanceUpdateApi: (id: string): string => `/api/instances/${enc(id)}/update`,
     instancesApi: (): string => "/api/instances",

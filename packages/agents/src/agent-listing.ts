@@ -11,7 +11,7 @@ import type { Principal } from "./identity";
  *    받은 사람의 「내 에이전트」에는 정의가 서지 않으며 받은 사람은 정의를 고치지 못한다. 고용한 에이전트의 주인은 받은 사람이다(`ownsInstance` 그대로).
  * ⚠ 게시를 거두면 새로 고용하지 못하지만 이미 고용한 에이전트는 그 버전으로 계속 돈다. 그래서 거둔 게시본의 버전도 지우지 않는다.
  * ⚠ 범위 · 상태의 이름은 마이그레이션의 검사 제약(`20261122000000_agent_listing.sql` 의 `agent_listing_scope_check` · `agent_listing_status_check`)과 짝이다.
- *    `market` · `in_review` · `rejected` 는 마켓플레이스(다음 PR)의 자리이고 아직 아무도 쓰지 않는다.
+ *    `market` · `in_review` · `rejected` 는 쓰지 않는다. 마켓플레이스는 전역 표를 따로 둔다(`agent-market.ts`).
  */
 export type AgentListingScope = "org" | "market";
 
@@ -92,16 +92,24 @@ export interface InstanceRef
 {
     readonly agentId?: string;
     readonly listingId?: string;
+    /** 마켓 게시본으로 고용했으면 그 게시본(2026-11-23, `agent-market.ts`) */
+    readonly marketListingId?: string;
     readonly agentVersion?: number;
 }
 
 /** 고용한 에이전트가 무엇을 가리키는가. 내 정의(고정한 버전이 있을 수 있다)이거나 게시본의 한 버전이다 */
 export type InstanceSource =
     | { readonly kind: "agent"; readonly agentId: string; readonly version?: number }
-    | { readonly kind: "listing"; readonly listingId: string; readonly version: number };
+    | { readonly kind: "listing"; readonly listingId: string; readonly version: number }
+    | { readonly kind: "market"; readonly listingId: string; readonly version: number };
 
 export const instanceSource = (instance: InstanceRef): InstanceSource | undefined =>
 {
+    if (instance.marketListingId !== undefined)
+    {
+        return instance.agentVersion === undefined ? undefined : { kind: "market", listingId: instance.marketListingId, version: instance.agentVersion };
+    }
+
     if (instance.listingId !== undefined)
     {
         return instance.agentVersion === undefined ? undefined : { kind: "listing", listingId: instance.listingId, version: instance.agentVersion };
@@ -122,5 +130,5 @@ export const instanceSource = (instance: InstanceRef): InstanceSource | undefine
 export const newerListingVersion = (instance: Pick<InstanceRef, "listingId" | "agentVersion">, listing: Pick<AgentListing, "id" | "status" | "version">): number | undefined =>
     instance.listingId === listing.id && listing.status === "published" && listing.version > (instance.agentVersion ?? 0) ? listing.version : undefined;
 
-/** 그 고용한 에이전트의 정의를 고칠 수 있는가. 게시본으로 고용한 것은 누구도 고치지 못한다(원본의 주인은 원본을 고치고 새 버전을 게시한다) */
-export const editsDefinition = (instance: Pick<InstanceRef, "listingId">): boolean => instance.listingId === undefined;
+/** 그 고용한 에이전트의 정의를 고칠 수 있는가. 게시본(조직 공유 · 마켓)으로 고용한 것은 누구도 고치지 못한다(원본의 주인은 원본을 고치고 새 버전을 게시한다) */
+export const editsDefinition = (instance: Pick<InstanceRef, "listingId" | "marketListingId">): boolean => instance.listingId === undefined && instance.marketListingId === undefined;
