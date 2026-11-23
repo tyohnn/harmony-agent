@@ -153,13 +153,6 @@ const refTopics = (store: Store) =>
             return root === undefined ? [] : [channelTopic(root.channel)];
         }
 
-        if ("planItem" in ref)
-        {
-            const item = await store.getPlanItem(tenantId, ref.planItem);
-
-            return item === undefined ? [] : [channelTopic(item.channel)];
-        }
-
         if ("widgetThread" in ref)
         {
             const thread = await store.getWidgetThread(tenantId, ref.widgetThread);

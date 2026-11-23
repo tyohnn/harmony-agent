@@ -6,7 +6,6 @@ import { channelInfo, channelRhythm, ownThread, threadLines, threadOfSession, ti
 import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
-import { completeThreadPlan } from "./plans";
 import { flushSession } from "./registry";
 import { completeThreadTask, noteToLead, taskNoteTarget } from "./task-threads";
 import { appendThreadClosed } from "./thread-notes";
@@ -263,7 +262,6 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
         return { kind: "missing" };
     }
 
-    await completeThreadPlan(messageId, { type: "user", userId: person.userId }, config, now);
     // ⚠ 작업 스레드면 그 작업의 완료로 센다(2026-11-23). 사람은 무엇이든 하지만, 끝나지 않은 자식이 있거나 진행 중이 아닌 작업은 그대로 둔다
     await completeThreadTask(root, { kind: "person", userId: person.userId }, "사람이 완료로 표시했어요", config, now);
 

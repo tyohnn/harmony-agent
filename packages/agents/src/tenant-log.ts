@@ -26,6 +26,7 @@ export const TENANT_EVENT_KINDS = [
     "session.changed",
     "session.event",
     "drive.changed",
+    // ⚠ 채널의 계획을 보드로 옮겨(2026-11-23) 더 남기지 않는다. 지난 이벤트를 읽으려고 이름은 둔다
     "plan.changed",
     "membership.changed",
     // ⚠ 팀을 걷어(2026-11-20) 더 남기지 않는다. 지난 이벤트를 읽으려고 이름은 둔다(더하기만 한다)
@@ -171,7 +172,6 @@ export type LogRef =
     | { readonly session: string }
     | { readonly thread: string }
     | { readonly space: string }
-    | { readonly planItem: string }
     | { readonly widgetThread: string };
 
 /**
@@ -228,9 +228,6 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     setDriveFileMeta: { kind: "drive.changed", topics: () => [], refs: ([, spaceId]) => [{ space: spaceId }] },
     shareDriveFile: { kind: "drive.changed", topics: () => [], refs: ([, share]) => [{ space: share.spaceId }, { space: share.targetSpaceId }] },
     unshareDriveFile: { kind: "drive.changed", topics: () => [], refs: ([, , targetSpaceId]) => [{ space: targetSpaceId }] },
-    addPlanItem: { kind: "plan.changed", topics: ([, item]) => [channelTopic(item.channel)] },
-    updatePlanItem: { kind: "plan.changed", topics: () => [], refs: ([, id]) => [{ planItem: id }] },
-    removePlanItem: { kind: "plan.changed", topics: () => [], refs: ([, id]) => [{ planItem: id }] },
     createProject: { kind: "project.changed", topics: ([, project]) => [channelTopic({ kind: "project", projectId: project.id }), SHELL_TOPIC] },
     // ⚠ 기본 프로젝트는 서고 나면 사이드바에 카드로 선다(2026-11-20). 이미 있어 돌려주기만 해도 남기지만 셸이 다시 그려도 같다
     ensureDefaultProject: { kind: "project.changed", topics: ([, project], result) => [channelTopic({ kind: "project", projectId: result?.id ?? project.id }), SHELL_TOPIC] },
@@ -263,7 +260,7 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
 
 export type WatchedName =
     | "addChannelMessage" | "addProjectMessage" | "reopenThread" | "createSession" | "updateSession" | "deleteSession"
-    | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile" | "addPlanItem" | "updatePlanItem" | "removePlanItem"
+    | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile"
     | "createProject" | "ensureDefaultProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
     | "hire" | "updateAgentInstance" | "addNotification" | "markNotificationRead"
     | "openWidgetThread" | "addWidgetComment" | "editWidgetComment" | "setWidgetThreadResolved" | "deleteWidgetThread"

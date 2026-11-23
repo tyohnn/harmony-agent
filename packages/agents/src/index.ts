@@ -126,8 +126,6 @@ export type { ProjectTriggerStore } from "./store-project-triggers";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";
-export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
-export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";
@@ -226,4 +224,6 @@ export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
 export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
+export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";
