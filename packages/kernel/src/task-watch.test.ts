@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, TASK_WATCH_CONSUMER, type Task } from "@os-playground/agents";
+import { blankConfig, channelTopic, sessionTopic, stopTopic, TASK_WATCH_CONSUMER, taskTopic, threadTopic, type Task } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelInfo, threadLines } from "./channel-context";
@@ -13,6 +13,7 @@ import { createAgent, hire } from "./instances";
 import { tickClock } from "./scheduler";
 import { interruptSession } from "./turn-controls";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
+import { recordStoppedTurn } from "./task-stops";
 import { watchTasks } from "./task-watch";
 import { actOnTask } from "./tasks";
 import { callTool, eventsIn, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
@@ -312,6 +313,33 @@ describe("멈춘 세션", () =>
         expect((await actOnTask(id, { kind: "unblock" }, person, config)).kind).toBe("ok");
         await vi.waitFor(async () => expect((await said(first.sessionId)).at(-1)).toMatchObject({ text: "막힘이 풀렸어요. 이어서 해 주세요." }));
         expect(await taskNow(id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: first.instanceId } });
+    });
+
+    it("같은 멈춘 턴의 turn.stopped 가 두 번 쌓여도 작업은 한 번만 바뀌고 알림도 한 번 선다 — 워크플로의 멈추기와 턴의 정리가 함께 알려도", async () =>
+    {
+        const b = await board("두 번 멈춤");
+        const root = await goal(b);
+        const id = taskOf(await call("task.create", { title: "카피 쓰기", brief: "가을 카피 세 줄을 써 줘", parent: root, candidate: "카피" }, b.channel)).id;
+        const copy = await assigneeSession(id);
+        const thread = (await taskNow(id))?.threadId ?? "";
+
+        await vi.waitFor(async () => expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "session.finished")).toBe(true));
+
+        // ⚠ 워크플로의 턴은 멈추기(`interruptRemote`)와 턴의 정리(`settleTurn`)가 같은 멈춘 턴을 함께 알릴 수 있다. 감시자가 넘기기 전에 둘 다 쌓인 것과 같다
+        const before = (await config.store.readTenantEvents(config.tenantId, 0, 1)).head;
+        const stopped = { kind: "turn.stopped", topics: [sessionTopic(copy.sessionId), threadTopic(thread), channelTopic(b.scope), stopTopic("interrupted")], at: new Date().toISOString() } as const;
+
+        await config.store.appendTenantEvent(config.tenantId, stopped);
+        await config.store.appendTenantEvent(config.tenantId, stopped);
+        await watchTasks(config);
+        // 그 뒤 턴의 정리가 한 번 더 알려도 이미 막힌 작업이라 덧붙지 않는다
+        expect(await recordStoppedTurn(copy.sessionId, [{ kind: "user.said", text: "가을 카피 세 줄을 써 줘" }, { kind: "turn.interrupted" }], config)).toBeUndefined();
+
+        const changed = (await config.store.readTenantEvents(config.tenantId, before, 100)).events.filter((event) => event.topics.includes(taskTopic(id)));
+
+        expect(await taskNow(id)).toMatchObject({ status: "blocked", assignee: { type: "instance", instanceId: cast.copy } });
+        expect(changed.map((event) => event.kind)).toEqual(["task.blocked"]);
+        expect((await eventsIn(config, copy.sessionId)).filter((event) => event.kind === "task.stopped")).toHaveLength(1);
     });
 
     it("막힌 작업은 담당한 세션이 멈춰도 담당을 놓지 않는다 — 풀리면 같은 담당자가 그 작업 스레드에서 잇는다", async () =>
