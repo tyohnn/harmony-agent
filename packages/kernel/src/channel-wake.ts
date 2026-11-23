@@ -7,7 +7,8 @@ import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
 import { flushSession } from "./registry";
-import { completeThreadTask, noteToLead, taskNoteTarget } from "./task-threads";
+import { noteToLead, taskNoteTarget } from "./task-reports";
+import { completeThreadTask } from "./task-threads";
 import { appendThreadClosed } from "./thread-notes";
 
 /**

@@ -1,0 +1,95 @@
+import { channelTopic, reportTarget, THREAD_RESULT_LIMIT, threadTopic, type Actor, type Callable, type ReportTarget, type Task } from "@os-playground/agents";
+
+import { channelInfo, type ChannelInfo } from "./channel-context";
+import { sendToChannel } from "./channel-session";
+import { callIntoThread } from "./channels";
+import type { KernelConfig } from "./config";
+import { relayMark, turnOptions } from "./system-tools/relay-chain";
+import { callableOf, scopeOf } from "./task-thread-open";
+import { appendThreadClosed } from "./thread-notes";
+
+/**
+ * 작업의 보고(2026-11-23, `task-threads.ts` 에서 나눴다). 보고는 한 방향이다. 부모의 담당자(뿌리 작업이면 하모니, 도메인의 `reportTarget`)를 실행하고,
+ * 부모의 담당자가 사람이면 아무도 실행하지 않는다. 작업 스레드에서 끝내면 그 스레드가 끝나고 알림은 그 턴이 끝날 때 스레드 끝 알림의 길(`channel-wake.ts`)로 간다.
+ *
+ * ⚠ 보고의 꼬리표는 `coordinator.send` 다. 받은 이의 답은 보고한 스레드에 서기만 하고 담당자를 실행하지 않는다(`replyThreadOf`).
+ */
+
+/** 보고를 받을 이에게 보낸다. 하모니면 채널 세션, 부모를 담당한 에이전트면 그 작업 스레드 세션이다. 사람이면 아무도 실행하지 않는다 */
+const deliverReport = async (info: ChannelInfo, target: ReportTarget, report: { readonly text: string; readonly from: Callable; readonly sessionId?: string; readonly threadId?: string }, config: KernelConfig): Promise<string | undefined> =>
+{
+    const relay = relayMark("coordinator.send", report.from, { sessionId: report.sessionId ?? "", instanceId: report.from.instanceId }, report.threadId);
+    const options = report.sessionId === undefined ? undefined : await turnOptions(report.sessionId, config);
+    const message = { text: report.text, relay, ...(options === undefined ? {} : { options }) };
+
+    switch (target.kind)
+    {
+        case "coordinator":
+        {
+            const sent = await sendToChannel(info, message, config);
+
+            return sent.kind === "missing" ? undefined : sent.sessionId;
+        }
+        case "lead":
+        {
+            const sent = await callIntoThread(target.threadId, target.instanceId, message, config);
+
+            return sent.kind === "started" || sent.kind === "continued" ? sent.sessionId : undefined;
+        }
+        case "person":
+            return undefined;
+    }
+};
+
+/** 작업의 보고(막힘 · 스레드 없이 끝냄)를 부모의 담당자에게 보낸다 */
+export const reportUp = async (task: Task, text: string, instanceId: string, sessionId: string | undefined, config: KernelConfig): Promise<void> =>
+{
+    const info = await channelInfo(scopeOf(task), config);
+
+    if (info === undefined)
+    {
+        return;
+    }
+
+    const tasks = await config.store.listTasks(config.tenantId, { projectId: task.projectId });
+
+    await deliverReport(info, reportTarget(task, tasks, info.coordinator?.instanceId), { text, from: callableOf(info, instanceId), ...(sessionId === undefined ? {} : { sessionId }), ...(task.threadId === undefined ? {} : { threadId: task.threadId }) }, config);
+};
+
+/** 끝난 스레드의 알림을 작업의 보고로 보낼 곳. 작업 스레드가 아니면 `undefined` 다(지금처럼 코디네이터에게 간다) */
+export const taskNoteTarget = async (info: ChannelInfo, rootId: string, config: KernelConfig): Promise<ReportTarget | undefined> =>
+{
+    const tasks = await config.store.listTasks(config.tenantId, { projectId: info.scope.projectId });
+    const task = tasks.find((each) => each.threadId === rootId);
+
+    return task === undefined ? undefined : reportTarget(task, tasks, info.coordinator?.instanceId);
+};
+
+/** 끝난 작업 스레드의 알림을 부모를 담당한 에이전트의 작업 스레드에 보고로 보낸다. 보낸 세션을 돌려준다 */
+export const noteToLead = async (info: ChannelInfo, target: Extract<ReportTarget, { kind: "lead" }>, note: { readonly text: string; readonly agentId?: string; readonly threadId: string }, config: KernelConfig): Promise<string | undefined> =>
+    deliverReport(info, target, { text: note.text, from: callableOf(info, note.agentId ?? info.coordinator?.instanceId ?? ""), threadId: note.threadId }, config);
+
+/** 끝낸 작업을 스레드에 적는다. 그 스레드 안의 세션이 끝냈으면 알림은 그 턴이 끝날 때 가고(`recordThreadTurn`), 밖에서 끝냈으면 지금 덧붙인다 */
+export const settleThread = async (task: Task, by: Actor, sessionId: string | undefined, config: KernelConfig, now: Date): Promise<void> =>
+{
+    const failed = task.status === "failed";
+
+    if (task.threadId === undefined)
+    {
+        if (by.type === "instance")
+        {
+            await reportUp(task, `「${task.title}」 작업을 ${failed ? "실패로 끝냈어요" : "완료했어요"}${task.result === undefined ? "." : `: ${task.result}`}`, by.instanceId, sessionId, config);
+        }
+
+        return;
+    }
+
+    const result = failed ? `실패: ${task.result ?? "이유를 적지 않았어요"}` : (task.result ?? "");
+    const closure = await config.store.closeThread(config.tenantId, { messageId: task.threadId, at: now.toISOString(), by, result: [...result].slice(0, THREAD_RESULT_LIMIT).join("") });
+    const inThread = sessionId !== undefined && (await config.store.getSession(config.tenantId, sessionId))?.threadId === task.threadId;
+
+    if (closure !== undefined && !inThread)
+    {
+        await appendThreadClosed([threadTopic(task.threadId), channelTopic(scopeOf(task))], now, config);
+    }
+};

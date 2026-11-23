@@ -17,7 +17,8 @@ import {
 } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
-import { afterTaskChange, raisedThreadAgent, type TaskThread } from "./task-threads";
+import { raisedThreadAgent, type TaskThread } from "./task-thread-open";
+import { afterTaskChange } from "./task-threads";
 
 /**
  * 프로젝트 보드의 작업을 다루는 커널의 길(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 에이전트의 작업 도구(`system-tools/task.ts`)와
