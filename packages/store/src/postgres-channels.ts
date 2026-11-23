@@ -12,7 +12,6 @@ interface MessageRow
 {
     id: string;
     tenant_id: string;
-    team_id: string | null;
     project_id: string | null;
     author_user_id: string | null;
     author_agent_instance_id: string | null;
@@ -38,7 +37,7 @@ export const channelProject = (channel: ChannelScope): string => channel.project
 /** 걷은 팀 채널의 옛 줄을 거르는 조건 */
 export const PROJECT_ONLY = "team_id is null";
 
-const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_agent_instance_id, text, at";
+const COLUMNS = "id, tenant_id, project_id, author_user_id, author_agent_instance_id, text, at";
 
 export type ChannelLedger = Pick<Store, "addChannelMessage" | "getChannelMessage" | "listChannelMessages" | "closeThread" | "reopenThread" | "listThreadClosures">;
 

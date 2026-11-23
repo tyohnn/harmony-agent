@@ -15,7 +15,6 @@ interface PlanRow
 {
     id: string;
     tenant_id: string;
-    team_id: string | null;
     project_id: string | null;
     title: string;
     status: PlanItem["status"];
@@ -98,14 +97,14 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
         }
 
         const [row] = await rows<PlanRow>(
-            `insert into os.plan_item (id, tenant_id, team_id, project_id, title, status, active_form, owner_agent_instance_id, thread_id, ordinal, updated_by_user_id, updated_by_agent_instance_id, created_at, updated_at)
-             select $2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13
-             where $4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)
-               and ${IN_TENANT("$11", "$12")}
-               and ${OWNER_HERE("$8")}
+            `insert into os.plan_item (id, tenant_id, project_id, title, status, active_form, owner_agent_instance_id, thread_id, ordinal, updated_by_user_id, updated_by_agent_instance_id, created_at, updated_at)
+             select $2, $1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12
+             where $3::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $3)
+               and ${IN_TENANT("$10", "$11")}
+               and ${OWNER_HERE("$7")}
              on conflict (id) do nothing
              returning *`,
-            [tenantId, item.id, null, projectId, item.title, item.status, item.activeForm ?? null, item.ownerId ?? null, item.threadId ?? null, item.ordinal, userId, instanceId, item.createdAt],
+            [tenantId, item.id, projectId, item.title, item.status, item.activeForm ?? null, item.ownerId ?? null, item.threadId ?? null, item.ordinal, userId, instanceId, item.createdAt],
         );
 
         return row === undefined ? undefined : toPlanItem(row);
