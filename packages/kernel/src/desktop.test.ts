@@ -79,7 +79,7 @@ describe("자리의 데스크톱 화면 열기", () =>
         expect(fake.opened).toHaveLength(0);
     });
 
-    it("세션을 다루는 사람의 키만 누를 수 있고, 다른 조직원의 키는 보기만 한다 — 다른 사람이 만든 프로젝트의 세션", async () =>
+    it("그 세션의 실행 주체(프로젝트를 만든 사람)의 키만 누를 수 있고, 다른 조직원의 키는 보기만 한다 — 다른 사람이 만든 프로젝트의 세션", async () =>
     {
         const fake = fakeDesktop();
         const coordinator = await hireInLedger(me, "코디네이터");
@@ -95,6 +95,15 @@ describe("자리의 데스크톱 화면 열기", () =>
         expect(mine).toMatchObject({ kind: "ready", control: true });
         expect(theirs).toMatchObject({ kind: "ready", control: false });
         expect(fake.opened.map((each) => each.viewer.control)).toEqual([true, false]);
+    });
+
+    it("실행 주체가 없는 세션(사람도 프로젝트도 없는 고용한 에이전트의 세션)은 아무도 누르지 못한다 — 화면의 터미널로 남의 자리의 셸을 얻지 않게", async () =>
+    {
+        const fake = fakeDesktop();
+        const agent = await hireInLedger(me, "비서");
+        const session = await sessionInLedger(me, agent);
+
+        expect(await openSessionDesktop(session, me, { host: fake.host })).toMatchObject({ kind: "ready", control: false });
     });
 
     it("데스크톱이 없는 어댑터(로컬)에서는 unavailable 이다", async () =>
