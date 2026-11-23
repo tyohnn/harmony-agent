@@ -48,7 +48,7 @@ export interface ProjectAppsInput
     /** 코디네이터가 앞이다 */
     readonly agents: ReadonlyArray<{ readonly instanceId: string; readonly name: string; readonly lead: boolean }>;
     /** 고용한 에이전트 → 에이전트 정의 번호 · 하모니인지 */
-    readonly choices: ReadonlyArray<{ readonly id: string; readonly agentId?: string; readonly harmony?: boolean; readonly listingId?: string; readonly listingApps?: ReadonlyArray<string> }>;
+    readonly choices: ReadonlyArray<{ readonly id: string; readonly agentId?: string; readonly harmony?: boolean; readonly listingId?: string; readonly marketListingId?: string; readonly listingApps?: ReadonlyArray<string> }>;
     /** 에이전트 정의 번호 → 그 에이전트 정의 */
     readonly definitions: ReadonlyMap<string, AgentDefinitionSource>;
     readonly installed: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -77,10 +77,10 @@ export const projectApps = (input: ProjectAppsInput): ReadonlyArray<ProjectAgent
         // ⚠ 게시본으로 고용한 에이전트(`agentId` 가 없다, 2026-11-23)는 정의를 고치지 못한다
         const base = { instanceId: agent.instanceId, name: agent.name, lead: agent.lead, editable: choice !== undefined && choice.harmony !== true && choice.agentId !== undefined && editsDefinition(choice), ...(choice?.agentId === undefined ? {} : { agentId: choice.agentId }) };
 
-        // ⚠ 게시본으로 고용한 에이전트는 그 게시본 버전의 앱 칸을 읽는다(창구가 `listingApps` 로 싣는다, 칸이 없으면 옛 정의처럼 설치한 앱 모두)
+        // ⚠ 게시본(조직 공유 · 마켓)으로 고용한 에이전트는 그 게시본 버전의 앱 칸을 읽는다(창구가 `listingApps` 로 싣는다, 칸이 없으면 옛 정의처럼 설치한 앱 모두)
         const config = source !== undefined
             ? definedApps(source, agent.instanceId)
-            : choice?.listingId === undefined ? undefined : (choice.listingApps === undefined ? {} : { apps: choice.listingApps });
+            : choice === undefined || (choice.listingId === undefined && choice.marketListingId === undefined) ? undefined : (choice.listingApps === undefined ? {} : { apps: choice.listingApps });
 
         if (config === undefined)
         {
