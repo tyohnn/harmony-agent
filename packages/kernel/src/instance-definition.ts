@@ -32,6 +32,12 @@ export const definitionOfInstance = async (instance: AgentInstance, config: Kern
         return undefined;
     }
 
+    // ⚠ 마켓 게시본(2026-11-23)은 아직 읽을 표가 없다. 표와 포트가 서는 다음 커밋이 그 버전을 읽는다
+    if (source.kind === "market")
+    {
+        return undefined;
+    }
+
     if (source.kind === "listing")
     {
         const version = await config.store.getAgentListingVersion(config.tenantId, source.listingId, source.version);
