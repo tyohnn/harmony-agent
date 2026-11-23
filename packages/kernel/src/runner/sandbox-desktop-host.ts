@@ -13,9 +13,9 @@ import { desktopInstalled, startDesktop } from "./sandbox-desktop";
  * ⚠ 브라우저와 같은 줄(`seatTurns`)에 선다. 보기 목록 · 문지기를 함께 쓴다.
  * ⚠ 오류의 글은 창에 싣지 않는다. 명령의 stderr 는 샌드박스 안에서 온다.
  */
-export const DESKTOP_NOT_READY_REASON = "아직 이 컴퓨터에 데스크톱이 없어요. 에이전트가 일을 한 번 하면 생겨요.";
+export const DESKTOP_NOT_READY_REASON = "아직 데스크톱이 없어요. 에이전트가 일을 시작하면 생겨요.";
 
-export const DESKTOP_OLD_SANDBOX_REASON = "이 세션의 컴퓨터에서는 화면을 볼 수 없어요. 화면 보기가 생기기 전에 세운 컴퓨터예요.";
+export const DESKTOP_OLD_SANDBOX_REASON = "이 세션에서는 데스크톱을 볼 수 없어요.";
 
 export const DESKTOP_OPEN_FAILED_REASON = "데스크톱을 켜지 못했어요. 잠시 뒤 다시 연결해 주세요.";
 

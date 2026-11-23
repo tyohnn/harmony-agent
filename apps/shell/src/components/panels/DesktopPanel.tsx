@@ -101,10 +101,9 @@ export function DesktopPanel({ sessionId }: { readonly sessionId: string })
 
     return (
         <div className="relative flex h-full min-h-0 flex-col">
-            <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-[length:var(--ui-text-xs)] text-muted-foreground">
-                <span className="min-w-0 flex-1 truncate">에이전트가 쓰는 화면이에요. 앱은 에이전트에게 맡겨 주세요.</span>
-                {phase.kind === "live" && !phase.control ? <Badge variant="secondary">보기만</Badge> : null}
-            </div>
+            {phase.kind === "live" && !phase.control
+                ? <div className="flex shrink-0 justify-end border-b px-3 py-2"><Badge variant="secondary">보기만</Badge></div>
+                : null}
             <div ref={screen} className="relative min-h-0 flex-1 overflow-hidden bg-muted" aria-label="데스크톱 화면" />
             {phase.kind === "opening"
                 ? (
@@ -118,14 +117,10 @@ export function DesktopPanel({ sessionId }: { readonly sessionId: string })
                 ? (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/80 px-6 text-center text-[length:var(--ui-text-sm)]">
                         <p className="text-muted-foreground">{phase.reason}</p>
-                        {phase.kind === "closed"
-                            ? (
-                                <Button variant="outline" size="sm" onClick={reconnect}>
-                                    <RefreshCw data-icon="inline-start" aria-hidden />
-                                    다시 연결하기
-                                </Button>
-                            )
-                            : null}
+                        <Button variant="outline" size="sm" onClick={reconnect}>
+                            <RefreshCw data-icon="inline-start" aria-hidden />
+                            다시 연결하기
+                        </Button>
                     </div>
                 )
                 : null}

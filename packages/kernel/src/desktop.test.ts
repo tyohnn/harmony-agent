@@ -5,11 +5,10 @@ import type { Principal } from "@os-playground/agents";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, type KernelConfig } from "./config";
 import { desktopAvailable, openSessionDesktop } from "./desktop";
-import { openProject } from "./projects";
 import { viewerHash } from "./runner/browser-gate";
 import type { DesktopHost, DesktopViewer, RunnerHost, RunnerSeat } from "./runner/host";
 import { inlineHost } from "./runner/host";
-import { ledTeamInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, projectMadeBy, sessionInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { startSession } from "./turns";
 
@@ -83,12 +82,13 @@ describe("자리의 데스크톱 화면 열기", () =>
     it("세션을 다루는 사람의 키만 누를 수 있고, 다른 조직원의 키는 보기만 한다 — 다른 사람이 만든 프로젝트의 세션", async () =>
     {
         const fake = fakeDesktop();
-        const { teamId } = await ledTeamInLedger(me, "캠페인 팀");
-        const project = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, me);
-        const coordinator = project.kind === "opened" ? project.project.coordinator : undefined;
+        const coordinator = await hireInLedger(me, "코디네이터");
+        const maker = me.principal.kind === "person" ? me.principal.userId : "";
 
         // 사람 없이 연 그 프로젝트의 코디네이터의 세션은 그 프로젝트의 것이다(만든 사람이 다룬다)
-        const session = await sessionInLedger(me, coordinator?.type === "instance" ? coordinator.instanceId : "");
+        await projectMadeBy(maker, { name: "가을 캠페인", coordinator }, me);
+
+        const session = await sessionInLedger(me, coordinator);
         const mine = await openSessionDesktop(session, me, { host: fake.host });
         const theirs = await openSessionDesktop(session, colleague, { host: fake.host });
 
