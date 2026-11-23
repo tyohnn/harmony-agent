@@ -4,6 +4,7 @@ import { Option, Schema } from "effect";
 import { BLOCK_KINDS, TASK_TEXT_LIMITS, type TaskAction } from "@os-playground/agents";
 import { changeBoard, projectBoard, type BoardChangeResult } from "@os-playground/kernel";
 
+import { boardRefusalResponse } from "../../../_lib/boardRefusal";
 import { asPerson } from "../../../_lib/kernel";
 import { viewOnlyResponse } from "../../../_lib/viewOnly";
 
@@ -17,7 +18,8 @@ import { viewOnlyResponse } from "../../../_lib/viewOnly";
  * | POST | `{ title, brief?, parent?, needs?, candidate?, dueAt?, thread? }` | 작업을 만든다(`thread` 는 이미 있는 스레드를 작업으로 올린다) |
  * | PATCH | `{ task, action, kind?, reason?, result?, answer? }` | 담당하기 · 해제 · 막기 · 풀기 · 완료 · 실패 · 취소 · 다시 열기 |
  *
- * ⚠ 없거나 볼 수 없는 프로젝트 · 그 프로젝트에 없는 작업은 404, 만든 사람이 아니면 403 · `reason: "view-only"`, 판정의 거절은 409 · `reason`, 버전이 어긋나면 409 · `reason: "conflict"` 다.
+ * ⚠ 없거나 볼 수 없는 프로젝트 · 그 프로젝트에 없는 작업은 404, 만든 사람이 아니면 403 · `reason: "view-only"`, 판정의 거절은 409 · `reason` 과 이유마다의 글
+ *   (`_lib/boardRefusal.ts`), 버전이 어긋나면 409 · `reason: "conflict"` 다.
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -72,7 +74,7 @@ const answer = (changed: BoardChangeResult): Response =>
         case "conflict":
             return Response.json({ error: "그사이 작업이 바뀌었어요. 새로고침한 뒤 다시 해 주세요.", reason: "conflict", task: changed.task }, { status: 409 });
         case "refused":
-            return Response.json({ error: "지금 작업 상태에서는 할 수 없어요. 새로고침해 주세요.", reason: changed.reason }, { status: 409 });
+            return boardRefusalResponse(changed.reason);
         case "invalid":
             return Response.json({ error: "로그인하면 보드를 고칠 수 있어요." }, { status: 401 });
     }
