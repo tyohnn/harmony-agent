@@ -190,7 +190,7 @@ describe("자리의 데스크톱", () =>
         expect(DESKTOP_STAMP).not.toBe(AGENT_DESKTOP_VERSION);
     });
 
-    it("VNC 서버는 에이전트 사용자로 127.0.0.1 에서만 듣고, 이미 떠 있으면 다시 띄우지 않는다", async () =>
+    it("VNC 서버(누르는 쪽 · 보기 전용 쪽)는 에이전트 사용자로 127.0.0.1 에서만 듣고, 이미 떠 있으면 다시 띄우지 않는다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -199,7 +199,7 @@ describe("자리의 데스크톱", () =>
         const start = fake.runs.find((run) => run.user === SANDBOX_AGENT.name && run.args.join(" ").includes("x11vnc"));
         const script = start?.args.join(" ") ?? "";
 
-        expect(script).toContain("pgrep -u os-agent -x x11vnc >/dev/null || { setsid nohup x11vnc -display :99 -localhost -rfbport 5900");
-        expect(script).toContain("-nopw");
+        expect(script).toContain('pgrep -u os-agent -f "^x11vnc .*-rfbport 5900 " >/dev/null || { setsid nohup x11vnc -display :99 -localhost -rfbport 5900 -forever -shared -nopw -quiet >');
+        expect(script).toContain('pgrep -u os-agent -f "^x11vnc .*-rfbport 5901 " >/dev/null || { setsid nohup x11vnc -display :99 -localhost -rfbport 5901 -forever -shared -nopw -quiet -viewonly >');
     });
 });

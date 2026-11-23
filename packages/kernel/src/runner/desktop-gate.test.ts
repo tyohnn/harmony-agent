@@ -66,10 +66,10 @@ const fakeVnc = async (): Promise<{ readonly port: number; readonly received: ()
     return { port, received: () => Buffer.concat(chunks), connections: () => connections };
 };
 
-const gateFor = async (vncPort: number, idleMs = 60_000): Promise<number> =>
+const gateFor = async (vncPort: number, idleMs = 60_000, vncViewPort = vncPort): Promise<number> =>
 {
     // ⚠ 브라우저의 스트림은 쓰지 않는다. 데스크톱의 키가 브라우저로 가면 닿지 않는 주소에서 실패한다
-    const gate = await startGate({ port: 0, upstream: "ws://127.0.0.1:1", viewersFile: viewers, idleMs, vncPort });
+    const gate = await startGate({ port: 0, upstream: "ws://127.0.0.1:1", viewersFile: viewers, idleMs, vncPort, vncViewPort });
 
     open.push(gate);
 
@@ -208,5 +208,31 @@ describe("데스크톱의 문지기", () =>
         }
 
         expect(await viewer.closed).toBe(4408);
+    });
+
+    it("보기만 하는 키는 보기 전용 VNC 에, 누를 수 있는 키는 누르는 VNC 에 잇는다 — 거르개에 구멍이 나도 서버가 입력을 버리게", async () =>
+    {
+        const control = await fakeVnc();
+        const viewOnly = await fakeVnc();
+        const port = await gateFor(control.port, 60_000, viewOnly.port);
+
+        allow([
+            { token: "보기-키", expiresAt: Date.now() + 60_000, target: "desktop", control: false },
+            { token: "조작-키", expiresAt: Date.now() + 60_000, target: "desktop", control: true },
+        ]);
+
+        const watcher = await connect(port);
+
+        watcher.socket.send(hello("보기-키", "desktop"));
+        await until(() => viewOnly.connections() === 1);
+
+        expect(control.connections()).toBe(0);
+
+        const operator = await connect(port);
+
+        operator.socket.send(hello("조작-키", "desktop"));
+        await until(() => control.connections() === 1);
+
+        expect(viewOnly.connections()).toBe(1);
     });
 });

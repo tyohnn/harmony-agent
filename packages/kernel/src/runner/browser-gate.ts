@@ -24,8 +24,11 @@ export const GATE_PORT = 9224;
 
 export const STREAM_PORT = 9223;
 
-/** 자리의 VNC 서버(x11vnc)가 `127.0.0.1` 에서 듣는 포트 */
+/** 자리의 VNC 서버(x11vnc)가 `127.0.0.1` 에서 듣는 포트. 누를 수 있는 키가 잇는다 */
 export const VNC_PORT = 5900;
+
+/** 보기 전용 VNC 서버(`x11vnc -viewonly`)의 포트. 보기만 하는 키가 잇는다. 거르개에 구멍이 나도 서버가 입력을 버린다(보안 리뷰 2026-11-23) */
+export const VNC_VIEW_PORT = 5901;
 
 /** 첫 메시지를 기다리는 시간 */
 const HELLO_MS = 5000;
@@ -95,6 +98,8 @@ export interface GateOptions
     readonly idleMs: number;
     /** 데스크톱의 VNC 포트(`127.0.0.1`). 주지 않으면 `VNC_PORT` 다 */
     readonly vncPort?: number;
+    /** 보기 전용 VNC 포트(`127.0.0.1`). 주지 않으면 `VNC_VIEW_PORT` 다 */
+    readonly vncViewPort?: number;
     readonly now?: () => number;
 }
 
@@ -132,7 +137,9 @@ export const startGate = (options: GateOptions): Promise<Gate> =>
 
                 if (entry.target === "desktop")
                 {
-                    bridgeDesktop(client, { port: options.vncPort ?? VNC_PORT, expiresAt: entry.expiresAt, control: entry.control === true, idleMs: options.idleMs, now });
+                    const control = entry.control === true;
+
+                    bridgeDesktop(client, { port: control ? options.vncPort ?? VNC_PORT : options.vncViewPort ?? VNC_VIEW_PORT, expiresAt: entry.expiresAt, control, idleMs: options.idleMs, now });
 
                     return;
                 }
@@ -259,5 +266,6 @@ export const runGate = async (env: Readonly<Record<string, string | undefined>>)
         upstream: `ws://127.0.0.1:${env.OS_BROWSER_STREAM_PORT ?? String(STREAM_PORT)}`,
         viewersFile: env.OS_BROWSER_VIEWERS ?? "/vercel/sandbox/.browser/viewers.json",
         vncPort: Number(env.OS_DESKTOP_VNC_PORT ?? String(VNC_PORT)),
+        vncViewPort: Number(env.OS_DESKTOP_VNC_VIEW_PORT ?? String(VNC_VIEW_PORT)),
         idleMs: Number(env.OS_BROWSER_IDLE_MS ?? String(5 * 60 * 1000)),
     });

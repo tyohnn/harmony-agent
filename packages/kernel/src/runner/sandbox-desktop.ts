@@ -4,7 +4,7 @@ import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import type { TurnSpec } from "./spec";
 
-import { VNC_PORT } from "./browser-gate";
+import { VNC_PORT, VNC_VIEW_PORT } from "./browser-gate";
 import { aptOverHttps, NPM_REGISTRY, UBUNTU_ARCHIVE_HOSTS, withHosts } from "./sandbox-install";
 import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
 
@@ -122,8 +122,9 @@ export const startDesktop = async (machine: SandboxMachine): Promise<boolean> =>
         `pgrep -u ${name} -f "^dbus-daemon --session" >/dev/null || { rm -f ${BUS_SOCKET}; dbus-daemon --session --fork --nopidfile --address=${DESKTOP_ENV.DBUS_SESSION_BUS_ADDRESS}; }`,
         `pgrep -u ${name} -x at-spi-bus-laun >/dev/null || ${spawn("/usr/libexec/at-spi-bus-launcher --launch-immediately")}`,
         `pgrep -u ${name} -x openbox >/dev/null || ${spawn("openbox")}`,
-        // 사람이 보는 VNC. `127.0.0.1` 에서만 듣는다(문지기가 키를 확인하고 잇는다)
-        `pgrep -u ${name} -x x11vnc >/dev/null || ${spawn(`x11vnc -display ${DESKTOP_ENV.DISPLAY} -localhost -rfbport ${VNC_PORT} -forever -shared -nopw -quiet`)}`,
+        // 사람이 보는 VNC 둘. `127.0.0.1` 에서만 듣는다(문지기가 키를 확인하고 잇는다). 보기만 하는 키는 입력을 버리는 쪽(`-viewonly`)에 잇는다
+        // ⚠ 둘을 가르려고 명령줄의 맨 앞에 묶어 포트까지 찾는다. 이 스크립트의 명령줄은 `bash` 로 시작해 걸리지 않는다
+        ...[VNC_PORT, VNC_VIEW_PORT].map((port) => `pgrep -u ${name} -f "^x11vnc .*-rfbport ${port} " >/dev/null || ${spawn(`x11vnc -display ${DESKTOP_ENV.DISPLAY} -localhost -rfbport ${port} -forever -shared -nopw -quiet${port === VNC_VIEW_PORT ? " -viewonly" : ""}`)}`),
         // ⚠ 띄우는 명령은 뒤로 보내 늘 성공하므로, 화면의 소켓이 섰는지로 끝낸다. 서지 않았으면 0 이 아닌 값으로 끝나 데스크톱이 없는 턴이 된다
         `[ -S ${X_SOCKET} ]`,
     ].join("\n")], { user: name, env: { HOME: SANDBOX_PATHS.home, ...DESKTOP_ENV } });
