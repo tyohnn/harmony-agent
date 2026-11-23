@@ -185,7 +185,7 @@ export const memoryAgentMarket = (state: LedgerState, save: () => void): AgentMa
             const changed = !sameConfig(versionOf(state, found.id, found.latestVersion)?.config, input.config);
             const next = found.latestVersion + 1;
 
-            if (!changed && sameConfig(found.categories, input.categories))
+            if (!changed && !found.withdrawn && sameConfig(found.categories, input.categories))
             {
                 return filled(state, found);
             }
@@ -195,7 +195,23 @@ export const memoryAgentMarket = (state: LedgerState, save: () => void): AgentMa
                 addVersion({ listingId: found.id, version: next, config: input.config, review: "approved", submittedAt: input.now, reviewedAt: input.now });
             }
 
-            return put({ ...found, categories: [...input.categories], ...(changed ? { version: next, latestVersion: next } : {}), updatedAt: input.now });
+            return put({ ...found, categories: [...input.categories], ...(changed ? { version: next, latestVersion: next } : {}), withdrawn: false, updatedAt: input.now });
+        },
+        withdrawOperatorListings: async (keep, now) =>
+        {
+            const doomed = all().filter((row) => row.publisher.kind === "operator" && !keep.includes(row.publisher.key) && !row.withdrawn);
+
+            for (const row of doomed)
+            {
+                state.marketListings[row.id] = { ...row, withdrawn: true, updatedAt: now };
+            }
+
+            if (doomed.length > 0)
+            {
+                save();
+            }
+
+            return doomed.length;
         },
     };
 };

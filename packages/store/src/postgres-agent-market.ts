@@ -88,7 +88,8 @@ type MarketMethods =
     | "listMarketListings"
     | "getMarketVersion"
     | "decideMarketVersion"
-    | "syncOperatorListing";
+    | "syncOperatorListing"
+    | "withdrawOperatorListings";
 
 export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store, MarketMethods> =>
 {
@@ -235,8 +236,8 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                     [input.id, input.key, [...input.categories], input.now],
                 );
 
-                const listing = (await client.query<{ id: string; latest_version: number; categories: Array<string> }>(
-                    "select id, latest_version, categories from os.agent_market_listing where operator_key = $1 for update",
+                const listing = (await client.query<{ id: string; latest_version: number; categories: Array<string>; withdrawn_at: Date | null }>(
+                    "select id, latest_version, categories, withdrawn_at from os.agent_market_listing where operator_key = $1 for update",
                     [input.key],
                 )).rows[0];
 
@@ -258,7 +259,7 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                 const same = (await client.query("select 1 from os.agent_market_version where listing_id = $1 and version = $2 and config = $3::jsonb", [listing.id, listing.latest_version, JSON.stringify(input.config)])).rowCount === 1;
                 const sameCategories = JSON.stringify(listing.categories) === JSON.stringify(input.categories);
 
-                if (same && sameCategories)
+                if (same && sameCategories && listing.withdrawn_at === null)
                 {
                     return listing.id;
                 }
@@ -274,7 +275,7 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                 }
 
                 await client.query(
-                    "update os.agent_market_listing set categories = $2, version = case when $3 then $4 else version end, latest_version = case when $3 then $4 else latest_version end, updated_at = $5 where id = $1",
+                    "update os.agent_market_listing set categories = $2, version = case when $3 then $4 else version end, latest_version = case when $3 then $4 else latest_version end, withdrawn_at = null, updated_at = $5 where id = $1",
                     [listing.id, [...input.categories], !same, next, input.now],
                 );
 
@@ -289,5 +290,10 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
 
             return found;
         },
+        withdrawOperatorListings: async (keep, now) =>
+            (await rows<{ id: string }>(
+                "update os.agent_market_listing set withdrawn_at = $2, updated_at = $2 where operator_key is not null and not (operator_key = any($1::text[])) and withdrawn_at is null returning id",
+                [[...keep], now],
+            )).length,
     };
 };

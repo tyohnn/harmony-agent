@@ -71,6 +71,8 @@ export interface AgentMarketStore
      * 심사한다. 그 버전이 심사 중이 아니면 `not-in-review`, 없으면 `undefined` 다. 통과시킨 버전이 서 있는 버전보다 새것이면 그 버전이 선다.
      */
     decideMarketVersion(listingId: string, version: number, decision: MarketDecision): Promise<MarketListing | "not-in-review" | undefined>;
-    /** 운영의 게시본을 맞춘다. 열쇠의 줄이 없으면 버전 1 로 세우고, 마지막 버전의 설정과 다르면 다음 버전을 더한다. 운영의 버전은 심사 없이 선다 */
+    /** 운영의 게시본을 맞춘다. 열쇠의 줄이 없으면 버전 1 로 세우고, 마지막 버전의 설정과 다르면 다음 버전을 더한다. 운영의 버전은 심사 없이 선다. 거둔 줄이면 다시 세운다 */
     syncOperatorListing(input: OperatorMarketListing): Promise<MarketListing>;
+    /** 운영의 게시본 가운데 열쇠가 `keep` 에 없는 줄을 거둔다(코드에서 지운 정의). 이미 고용한 에이전트는 그 버전으로 돈다. 거둔 수를 돌려준다 */
+    withdrawOperatorListings(keep: ReadonlyArray<string>, now: string): Promise<number>;
 }

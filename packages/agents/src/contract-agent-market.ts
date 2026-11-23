@@ -198,4 +198,21 @@ export const agentMarketContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.getMarketVersion(made.id, 1))?.config).toEqual(v1);
         expect(await store.withdrawMarketListing(A, made.id, at(4))).toBeUndefined();
     });
+
+    it("운영의 정의에서 지운 열쇠의 게시본은 거두고, 열쇠가 돌아오면 다시 선다", async () =>
+    {
+        const store = await ready();
+        const kept = `contract-kept-${id()}`;
+        const gone = `contract-gone-${id()}`;
+        const config = { ...blankConfig("운영 조사"), apps: [] };
+        const stays = await store.syncOperatorListing({ id: id(), key: kept, config, categories: ["research"], now: at(1) });
+        const leaves = await store.syncOperatorListing({ id: id(), key: gone, config, categories: ["research"], now: at(1) });
+        // ⚠ 전역 표라 다른 장면 · 지난 실행이 세운 운영의 줄도 함께 거둬진다. 이 장면의 두 줄로만 견준다
+        const others = (await store.listMarketListings({ standing: true })).flatMap((row) => (row.publisher.kind === "operator" && row.id !== leaves.id ? [row.publisher.key] : []));
+
+        expect(await store.withdrawOperatorListings([kept, ...others], at(2))).toBeGreaterThanOrEqual(1);
+        expect(await store.getMarketListing(leaves.id)).toMatchObject({ withdrawn: true });
+        expect(await store.getMarketListing(stays.id)).toMatchObject({ withdrawn: false });
+        expect(await store.syncOperatorListing({ id: id(), key: gone, config, categories: ["research"], now: at(3) })).toMatchObject({ id: leaves.id, withdrawn: false, version: 1 });
+    });
 };
