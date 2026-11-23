@@ -26,6 +26,9 @@ import { tempRoot, type TempRoot } from "./testing/root";
  * 프로젝트마다 코디네이터(하모니 자리) · 카피 · 디자인 · 리드가 있다. 「실행됐다」는 그 세션에 그 말이 사람의 메시지(`user.said`)로 섰다는 뜻이다.
  * 녹화가 있는 말(`REPLIES`)로 실행된 턴은 그 답으로 끝난다.
  */
+/** 장면 하나의 한도. 작업 감시자가 세션을 여럿 열어 CI 처럼 바쁜 기계에서는 기본 5초를 넘긴다 */
+const SCENE_TIMEOUT = 30_000;
+
 const REPLIES = [
     { prompt: "가을 카피 세 줄을 써 줘", result: "카피 세 줄을 썼어요." },
     { prompt: "시안을 봐 줘", result: "봤어요." },
@@ -132,7 +135,7 @@ describe("준비된 할 일", () =>
         expect(await config.store.listSessions(config.tenantId, { instanceId: cast.harmony, threadIds: [(await taskNow(free.id))?.threadId ?? ""] })).toEqual([]);
         // 만들기의 답도 감시자가 맡긴 지금의 작업이다
         expect(answered).toMatchObject({ ok: true, data: { task: { status: "in_progress", assignee: "카피" } } });
-    });
+    }, SCENE_TIMEOUT);
 
     it("사람이 시킨 쓰기로 준비된 할 일은 감시자가 맡긴 작업 스레드의 첫 턴도 그 사람이 있는 턴이고, 사람 없는 쓰기로 준비된 것만 사람 없는 턴이다 — 사람이 시킨 일의 「늘 묻기」 도구를 그 사람에게 묻게", async () =>
     {
@@ -162,7 +165,7 @@ describe("준비된 할 일", () =>
 
         await tickClock(config);
         expect((await firstSaid(quiet?.id ?? ""))?.relay).not.toHaveProperty("onBehalfOf");
-    });
+    }, SCENE_TIMEOUT);
 
     it("앞선 작업이 완료되면 기다리던 할 일이 준비되어 그 담당 후보가 실행된다 — 준비는 task.ready 로 남지 않아 앞선 작업의 task.done 에서 다시 읽는다", async () =>
     {
@@ -177,7 +180,7 @@ describe("준비된 할 일", () =>
 
         expect(await taskNow(after)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
         expect((await said((await assigneeSession(after)).sessionId))[0]).toMatchObject({ text: "카피를 검토해 줘", relay: { via: "task.claim" } });
-    });
+    }, SCENE_TIMEOUT);
 
     it("담당 후보가 없는 뿌리 작업은 맡기지 않고, 일시 중지한 에이전트는 실행하지 않는다 — 뿌리는 하모니가 이끌고, 쉬게 한 에이전트는 사람 없이 깨우지 않는다", async () =>
     {
@@ -192,7 +195,7 @@ describe("준비된 할 일", () =>
         expect(await taskNow(loose)).toMatchObject({ status: "todo" });
         expect(await taskNow(paused)).toMatchObject({ status: "todo" });
         expect(await config.store.listSessions(config.tenantId, { instanceId: cast.copy })).toEqual([]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("감시자가 담당시킨 에이전트가 담당을 놓고 끝나도 같은 할 일로 그 에이전트를 다시 실행하지 않는다 — 사람 없는 턴이 스스로를 끝없이 실행하지 않게", async () =>
     {
@@ -218,7 +221,7 @@ describe("준비된 할 일", () =>
 
         expect((await taskNow(free))?.assignee).not.toEqual({ type: "instance", instanceId: first.instanceId });
         expect(await said(first.sessionId)).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("시계가 저장된 커서 뒤의 작업 이벤트를 이어 넘긴다 — 빠른 길이 넘기기 전에 프로세스가 멈춰도 할 일이 맡겨진다", async () =>
     {
@@ -233,7 +236,7 @@ describe("준비된 할 일", () =>
 
         expect(ticked.tasks).toBeGreaterThanOrEqual(1);
         expect(await taskNow(created?.id ?? "")).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.design } });
-    });
+    }, SCENE_TIMEOUT);
 });
 
 describe("정리된 자식의 보고", () =>
@@ -254,7 +257,7 @@ describe("정리된 자식의 보고", () =>
         await vi.waitFor(async () => expect(await reports()).toEqual(["「배너 만들기」 작업이 취소됐어요."]));
         await watchTasks(config);
         expect(await reports()).toEqual(["「배너 만들기」 작업이 취소됐어요."]);
-    });
+    }, SCENE_TIMEOUT);
 
     it("같은 작업 이벤트를 두 번 넘겨도 담당하기와 보고는 한 번만 실행된다 — 작업의 버전과 로그 번호로 거른다", async () =>
     {
@@ -277,7 +280,7 @@ describe("정리된 자식의 보고", () =>
         expect((await said(lead.sessionId)).filter((each) => each.text === "「배너 만들기」 작업이 취소됐어요.")).toHaveLength(1);
         expect(await said(design.sessionId)).toHaveLength(1);
         expect(await threadSessionsOf(config, (await taskNow(child))?.threadId ?? "")).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 });
 
 describe("멈춘 세션", () =>
@@ -306,7 +309,7 @@ describe("멈춘 세션", () =>
         await watchTasks(config);
         expect(await said(design)).toHaveLength(1);
         expect(await taskNow(id)).toMatchObject({ status: "todo" });
-    });
+    }, SCENE_TIMEOUT);
 
     it("보고를 받은 부모 담당자의 턴이 실패해도 그 부모 작업의 담당은 그대로다 — 작업을 하던 턴이 아니라서", async () =>
     {
@@ -321,7 +324,7 @@ describe("멈춘 세션", () =>
 
         expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
         expect((await eventsIn(config, lead.sessionId)).some((event) => event.kind === "task.stopped")).toBe(false);
-    });
+    }, SCENE_TIMEOUT);
 
     it("사람이 담당한 세션을 멈추면 작업은 담당자를 둔 채 사람의 확인을 기다리는 막힘이 되고, 사람이 풀 때까지 감시자가 다른 에이전트에게 맡기지 않는다", async () =>
     {
@@ -343,7 +346,7 @@ describe("멈춘 세션", () =>
         expect((await actOnTask(id, { kind: "unblock" }, person, config)).kind).toBe("ok");
         await vi.waitFor(async () => expect((await said(first.sessionId)).at(-1)).toMatchObject({ text: "막힘이 풀렸어요. 이어서 해 주세요." }));
         expect(await taskNow(id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: first.instanceId } });
-    });
+    }, SCENE_TIMEOUT);
 
     it("같은 멈춘 턴의 turn.stopped 가 두 번 쌓여도 작업은 한 번만 바뀌고 알림도 한 번 선다 — 워크플로의 멈추기와 턴의 정리가 함께 알려도", async () =>
     {
@@ -370,7 +373,7 @@ describe("멈춘 세션", () =>
         expect(await taskNow(id)).toMatchObject({ status: "blocked", assignee: { type: "instance", instanceId: cast.copy } });
         expect(changed.map((event) => event.kind)).toEqual(["task.blocked"]);
         expect((await eventsIn(config, copy.sessionId)).filter((event) => event.kind === "task.stopped")).toHaveLength(1);
-    });
+    }, SCENE_TIMEOUT);
 
     it("막힌 작업은 담당한 세션이 멈춰도 담당을 놓지 않는다 — 풀리면 같은 담당자가 그 작업 스레드에서 잇는다", async () =>
     {
@@ -387,5 +390,5 @@ describe("멈춘 세션", () =>
         await watchTasks(config);
         expect(await taskNow(id)).toMatchObject({ status: "blocked", assignee: { type: "instance", instanceId: cast.copy } });
         expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "task.stopped")).toBe(false);
-    });
+    }, SCENE_TIMEOUT);
 });
