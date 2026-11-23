@@ -90,7 +90,12 @@ test.describe("환경", () =>
         await expect(computer).toContainText("바뀐 곳: 네트워크.");
         await expect(computer.getByLabel("실행된 설정")).not.toContainText("패키지 관리자");
 
-        // 토스트가 오른쪽 아래의 단추를 가릴 수 있다. 가린 채 누르려 하면 마우스가 토스트에 올라가 토스트가 사라지지 않으므로, 사라진 뒤에 누른다
+        // 토스트가 오른쪽 아래의 단추를 가릴 수 있다. 가린 채 누르려 하면 마우스가 토스트에 올라가 토스트가 사라지지 않고, 부하가 크면 시간이 지나도 남으므로 닫고 누른다
+        for (const close of await page.getByRole("button", { name: "알림 닫기" }).all())
+        {
+            await close.click({ force: true });
+        }
+
         await expect(page.getByText(/^환경을 (저장했|만들었)어요$/)).toHaveCount(0);
         await computer.getByRole("button", { name: "새 설정으로 재시작" }).click();
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toHaveCount(0);
