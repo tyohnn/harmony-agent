@@ -222,7 +222,7 @@ export const appDriveList = async (caller: AppCaller, space: string, config: Ker
     {
         if (!validSpaceId(space))
         {
-            return fail(400, "공간은 org · team:<번호> · project:<번호> 가운데 하나로 적어 주세요.");
+            return fail(400, "공간은 org · project:<번호> 가운데 하나로 적어 주세요.");
         }
 
         const files = await listSpace(scopeOf(space), byApp(caller), config);
@@ -248,7 +248,7 @@ export const appDriveRead = async (caller: AppCaller, space: string, path: strin
     {
         if (!validSpaceId(space))
         {
-            return fail(400, "공간은 org · team:<번호> · project:<번호> 가운데 하나로 적어 주세요.");
+            return fail(400, "공간은 org · project:<번호> 가운데 하나로 적어 주세요.");
         }
 
         const file = await readDriveFile(scopeOf(space), path, byApp(caller), config);
