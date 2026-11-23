@@ -9,9 +9,13 @@ import { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, type KernelConfig } from "./config";
 import { deploymentToolsView } from "./deployment-tools";
 import { createAgent, definitionOptions, runsCommandHooks, updateAgent } from "./instances";
+import { ensureHarmony } from "./harmony";
 import { changeMember } from "./organizations";
+import { projectTriggers } from "./project-triggers";
+import { inviteToProject } from "./projects";
 import { bindingOf } from "./registry";
 import { sessionRunner } from "./runner";
+import { projectMadeBy } from "./testing/fixtures";
 import { tempRoot } from "./testing/root";
 import { openInstanceSession } from "./turns";
 
@@ -222,6 +226,18 @@ describe("에이전트 마켓플레이스", () =>
         expect(reviewer).toMatchObject({ publisherName: "기본 제공", operator: true, mine: false, version: 1, categories: ["engineering"] });
         expect(await hireMarketListing(reviewer?.id ?? "", { name: "우리 리뷰어" }, neighbor)).toMatchObject({ marketListingId: reviewer?.id, agentVersion: 1 });
         expect(await withdrawFromMarket(reviewer?.id ?? "", owner)).toBeUndefined();
+    });
+
+    it("마켓 게시본으로 고용한 에이전트를 프로젝트에 더하면 올린 사람이 적은 트리거가 꺼진 채 복사되고, 받은 사람이 켜야 돈다", async () =>
+    {
+        const harmony = await ensureHarmony({ ...neighbor, principal: { kind: "system", via: "script" } }, new Date());
+        const agent = await createAgent({ ...draft("지침"), triggers: [{ kind: "schedule", cron: "0 9 * * *", timezone: "Asia/Seoul", message: "아침마다 정리" }, { kind: "webhook", message: "웹훅이 오면" }] }, owner);
+        const listingId = await approved(agent.id);
+        const hired = await hireMarketListing(listingId, { name: "받은 조사" }, neighbor);
+        const project = await projectMadeBy(NEIGHBOR_USER.id, { name: "이웃의 프로젝트", coordinator: harmony?.id ?? "" }, neighbor);
+
+        expect(await inviteToProject(project, { type: "instance", instanceId: hired?.id ?? "" }, neighbor)).toMatchObject({ id: project });
+        expect((await projectTriggers(project, neighbor))?.triggers.map((trigger) => [trigger.kind, trigger.enabled])).toEqual([["schedule", false], ["webhook", false]]);
     });
 
     it("마켓 게시본으로 고용한 에이전트의 턴에는 명령 훅을 켠 설정에서도 올린 사람의 명령 훅을 싣지 않는다", async () =>

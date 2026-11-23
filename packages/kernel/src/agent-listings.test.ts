@@ -159,7 +159,7 @@ describe("에이전트의 조직 공유", () =>
         expect(await turnSystem(hired?.id ?? "", owner)).toBe("동료의 지침");
     });
 
-    it("게시본으로 고용한 에이전트는 고용한 사람의 프로젝트에 더하고, 고용한 버전의 트리거가 그 프로젝트의 트리거로 복사된다", async () =>
+    it("게시본으로 고용한 에이전트는 고용한 사람의 프로젝트에 더하고, 고용한 버전의 트리거가 그 프로젝트의 트리거로 꺼진 채 복사된다", async () =>
     {
         const harmony = await ensureHarmony({ ...owner, principal: { kind: "system", via: "script" } }, new Date());
         const agent = await createAgent({ ...draft("지침"), triggers: [{ kind: "webhook", message: "처음 트리거" }] }, owner);
@@ -170,7 +170,7 @@ describe("에이전트의 조직 공유", () =>
         await updateAgent(agent.id, { ...draft("지침"), triggers: [{ kind: "webhook", message: "고친 트리거" }] }, undefined, owner);
 
         expect(await inviteToProject(project, { type: "instance", instanceId: hired?.id ?? "" }, colleague)).toMatchObject({ id: project });
-        expect((await projectTriggers(project, colleague))?.triggers.map((trigger) => trigger.message)).toEqual(["처음 트리거"]);
+        expect((await projectTriggers(project, colleague))?.triggers.map((trigger) => [trigger.message, trigger.enabled])).toEqual([["처음 트리거", false]]);
     });
 
     it("게시본으로 고용한 에이전트의 턴에는 명령 훅을 켠 설정에서도 게시한 사람의 명령 훅을 싣지 않는다", async () =>
