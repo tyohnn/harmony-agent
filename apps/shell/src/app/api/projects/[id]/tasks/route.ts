@@ -68,7 +68,6 @@ const answer = (changed: BoardChangeResult): Response =>
         case "missing":
             return Response.json(MISSING, { status: 404 });
         case "view-only":
-        case "not-member":
             return viewOnlyResponse("보드를 고칠");
         case "conflict":
             return Response.json({ error: "그사이 작업이 바뀌었어요. 다시 불러와 주세요.", reason: "conflict", task: changed.task }, { status: 409 });

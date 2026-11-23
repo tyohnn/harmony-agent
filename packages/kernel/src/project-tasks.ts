@@ -2,7 +2,6 @@ import { canEditPurpose, canSeeChannel, rootTaskCards, type ChannelScope, type R
 
 import { rosterOf } from "./access";
 import { personOf, type KernelConfig } from "./config";
-import { channelRefusal } from "./project-control";
 import { actOnTask, createProjectTask, projectTasks, withReadiness, type TaskDraft, type TaskOutcome } from "./tasks";
 
 /**
@@ -43,7 +42,7 @@ export type BoardChange =
     | { readonly kind: "create"; readonly draft: TaskDraft }
     | { readonly kind: "act"; readonly taskId: string; readonly action: TaskAction; readonly answer?: string };
 
-export type BoardChangeResult = TaskOutcome | { readonly kind: "view-only" | "not-member" } | { readonly kind: "invalid" };
+export type BoardChangeResult = TaskOutcome | { readonly kind: "view-only" } | { readonly kind: "invalid" };
 
 /** 사람이 보드를 고친다. 만들기와 동작은 에이전트와 같은 도메인 판정을 지난다 */
 export const changeBoard = async (projectId: string, change: BoardChange, config: KernelConfig, now: Date = new Date()): Promise<BoardChangeResult> =>
@@ -64,7 +63,8 @@ export const changeBoard = async (projectId: string, change: BoardChange, config
 
     if (!canEditPurpose(config.principal, scope, roster))
     {
-        return { kind: channelRefusal(scope) };
+        // ⚠ 보드는 프로젝트 채널의 것이라 고칠 수 없는 사람은 늘 보기만 하는 사람이다
+        return { kind: "view-only" };
     }
 
     const by = { type: "user", userId: person.userId } as const;
