@@ -202,6 +202,9 @@ export {
     activeCount,
     actorOfTask,
     applyTask,
+    byId,
+    decidesFor,
+    isAssignee,
     BLOCK_KINDS,
     BlockKind,
     childrenSettled,
@@ -222,3 +225,5 @@ export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
+export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";
