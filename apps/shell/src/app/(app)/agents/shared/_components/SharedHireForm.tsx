@@ -16,6 +16,7 @@ import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { FormCrumbs, FormScreenPending } from "@/components/screen/ScreenFrame";
 import { missingApps, missingAppsNote } from "@/lib/agentShare";
+import { definitionSummary } from "@/lib/definitionSummary";
 import type { HireTarget } from "@/lib/hireTarget";
 import { initialEnvironment } from "@/lib/environmentPicker";
 import type { EnvironmentRow } from "@/lib/environmentsApi";
@@ -175,6 +176,9 @@ export function SharedHireForm({ shared, kind, environments }: {
                         {(config.rules ?? []).length === 0
                             ? null
                             : <Field label="규칙"><ul className="list-disc pl-5 text-muted-foreground">{(config.rules ?? []).map((rule) => <li key={rule}>{rule}</li>)}</ul></Field>}
+                        {/* ⚠ 도구 · 트리거 · 멀티에이전트도 고용하기 전에 보인다(2026-11-23 보안 리뷰). 트리거는 내 프로젝트에 꺼진 채 복사된다 */}
+                        {definitionSummary(config).map((row, index) => <Field key={`${row.label}-${index}`} label={row.label}><span className="text-muted-foreground">{row.value}</span></Field>)}
+                        {(config.triggers ?? []).length === 0 ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">트리거는 프로젝트에 더할 때 꺼진 채 들어가요. 프로젝트 설정에서 보고 켜세요.</p>}
                     </Section>
 
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}

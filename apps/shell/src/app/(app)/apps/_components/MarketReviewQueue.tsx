@@ -11,6 +11,7 @@ import { AgentAvatar } from "@/components/agents/AgentAvatar";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { decideMarketAction } from "@/app/(app)/_lib/agentMarketActions";
 import { MARKET_CATEGORY_LABELS } from "@/lib/agentMarket";
+import { definitionSummary } from "@/lib/definitionSummary";
 import type { MarketReviewRow } from "@/lib/agentsApi";
 
 import { Row } from "../../skills/_components/SkillRows";
@@ -85,6 +86,12 @@ export function MarketReviewQueue({ rows }: { readonly rows: ReadonlyArray<Marke
                                 <dd>{(row.config.apps ?? []).length === 0 ? "없음" : (row.config.apps ?? []).join(", ")}</dd>
                                 <dt className="text-muted-foreground">지침</dt>
                                 <dd><pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{row.config.system ?? ""}</pre></dd>
+                                {definitionSummary(row.config).map((entry, index) => (
+                                    <div key={`${entry.label}-${index}`} className="contents">
+                                        <dt className="text-muted-foreground">{entry.label}</dt>
+                                        <dd>{entry.value}</dd>
+                                    </div>
+                                ))}
                                 {(row.config.rules ?? []).length === 0
                                     ? null
                                     : (
