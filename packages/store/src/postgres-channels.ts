@@ -6,7 +6,7 @@ import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-
  * Postgres DB 의 채널 메시지(`os.channel_message`, 10b). 덧붙이기만 하고, 남긴 턴(`seq`)대로 읽는다. 끝난 스레드의 기록(10c-5)은
  * `os.thread_closure` 에 뿌리 메시지마다 하나를 두고, 다시 끝내면 바꾸며 다시 열면 삭제한다.
  *
- * ⚠ 다른 테넌트의 팀 · 프로젝트나 조직 밖의 쓴 이는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
+ * ⚠ 다른 테넌트의 프로젝트나 조직 밖의 쓴 이는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
 interface MessageRow
 {
@@ -28,14 +28,8 @@ const toMessage = (row: MessageRow): ChannelMessage => ({
     at: iso(row.at),
 });
 
-/**
- * 질의에 넘길 채널의 프로젝트 번호. 팀 채널(`team_id`)은 2026-11-20 에 걷어 적지도 읽지도 않는다. 읽는 질의는 `team_id is null`(`PROJECT_ONLY`)로
- * 걷은 팀 채널의 옛 줄을 거른다. 칸과 표는 다음 마이그레이션이 지운다.
- */
+/** 질의에 넘길 채널의 프로젝트 번호. 채널은 프로젝트 채널뿐이다(팀 채널의 칸과 줄은 `20261123001000` 이 지웠다) */
 export const channelProject = (channel: ChannelScope): string => channel.projectId;
-
-/** 걷은 팀 채널의 옛 줄을 거르는 조건 */
-export const PROJECT_ONLY = "team_id is null";
 
 const COLUMNS = "id, tenant_id, project_id, author_user_id, author_agent_instance_id, text, at";
 
@@ -79,7 +73,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     },
     getChannelMessage: async (tenantId, id) =>
     {
-        const [row] = await rows<MessageRow>(`select ${COLUMNS} from os.channel_message where tenant_id = $1 and id = $2 and ${PROJECT_ONLY}`, [tenantId, id]);
+        const [row] = await rows<MessageRow>(`select ${COLUMNS} from os.channel_message where tenant_id = $1 and id = $2`, [tenantId, id]);
 
         return row === undefined ? undefined : toMessage(row);
     },
@@ -87,7 +81,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     {
         return (await rows<MessageRow>(
             `select ${COLUMNS} from os.channel_message
-             where tenant_id = $1 and project_id = $2::uuid and ${PROJECT_ONLY}
+             where tenant_id = $1 and project_id = $2::uuid
              order by seq`,
             [tenantId, channelProject(channel)],
         )).map(toMessage);
@@ -98,7 +92,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         const [row] = await rows<ClosureRow>(
             `insert into os.thread_closure (message_id, tenant_id, at, by_user_id, by_agent_instance_id, result)
              select $2, $1, $3, $4, $5, $6
-             where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2 and ${PROJECT_ONLY})
+             where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2)
                and ${IN_TENANT("$4", "$5")}
              on conflict (message_id, tenant_id) do update
                 set at = excluded.at, by_user_id = excluded.by_user_id, by_agent_instance_id = excluded.by_agent_instance_id, result = excluded.result

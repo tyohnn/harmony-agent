@@ -1,6 +1,6 @@
 import type { AgendaStore, PlanItem, SessionWake } from "@os-playground/agents";
 
-import { channelProject, PROJECT_ONLY } from "./postgres-channels";
+import { channelProject } from "./postgres-channels";
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
 /**
@@ -163,7 +163,7 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
             return undefined;
         }
 
-        const [row] = await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and id = $2 and ${PROJECT_ONLY}`, [tenantId, id]);
+        const [row] = await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and id = $2`, [tenantId, id]);
 
         return row === undefined ? undefined : toPlanItem(row);
     },
@@ -176,10 +176,10 @@ export const postgresAgenda = ({ rows }: Database): AgendaStore => ({
             return [];
         }
 
-        return (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and project_id = $2 and ${PROJECT_ONLY} ${ORDER}`, [tenantId, projectId])).map(toPlanItem);
+        return (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and project_id = $2 ${ORDER}`, [tenantId, projectId])).map(toPlanItem);
     },
     planItemsOfThread: async (tenantId, threadId) =>
-        isUuid(threadId) ? (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and thread_id = $2 and ${PROJECT_ONLY} ${ORDER}`, [tenantId, threadId])).map(toPlanItem) : [],
+        isUuid(threadId) ? (await rows<PlanRow>(`select * from os.plan_item where tenant_id = $1 and thread_id = $2 ${ORDER}`, [tenantId, threadId])).map(toPlanItem) : [],
 
     scheduleSessionWake: async (tenantId, wake) =>
     {
