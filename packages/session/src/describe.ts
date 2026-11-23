@@ -181,6 +181,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `${short(flat(event.title), 32)} · ${event.agent}`;
         case "thread.completed":
             return event.by;
+        case "task.released":
+            return `${short(flat(event.title), 32)} · ${short(flat(event.reason), 48)}`;
         case "tasks.background":
             return event.tasks.map((task) => task.description).join(", ") || "없음";
         case "files.changed":

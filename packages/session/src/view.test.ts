@@ -396,6 +396,15 @@ describe("세션 화면 상태", () =>
         ]);
     });
 
+    it("담당한 세션이 실패하거나 멈춰 작업을 할 일로 돌렸다는 알림은 상태를 바꾸지 않고 그 이유와 함께 한 줄로 선다 — 작업 스레드에서 왜 담당자가 빠졌는지 보이게", () =>
+    {
+        const failed: SessionEvent = { kind: "session.failed", message: "녹화가 없어요" };
+        const view = fold([started, said, failed, { kind: "task.released", taskId: "k1", title: "카피 쓰기", reason: "세션이 실패했어요: 녹화가 없어요" }]);
+
+        expect(view.status).toBe(fold([started, said, failed]).status);
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "released:k1:1", text: "「카피 쓰기」 작업을 할 일로 돌렸어요. 세션이 실패했어요: 녹화가 없어요" });
+    });
+
     it("끝난 스레드의 알림으로 실행한 말(wake)은 말풍선이 아니라 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 서고, 턴은 실행되는 중이다", () =>
     {
         const view = fold([started, said, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage }, { kind: "user.said", text: "스레드의 차례가 끝났다는 알림이 왔다.", wake: true }]);

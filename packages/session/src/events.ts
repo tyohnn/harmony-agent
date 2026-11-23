@@ -290,6 +290,16 @@ export const SessionEvent = Schema.Union([
         error: Schema.optionalKey(Schema.String),
     }),
     /**
+     * 담당한 세션의 턴이 실패하거나 사람이 멈춰 커널(작업 감시자)이 그 작업의 담당을 놓게 했다(2026-11-23, 프로젝트 보드 3단계). 작업은 할 일로 돌아간다.
+     * 그 작업 스레드의 담당자 세션에 서서 스레드에 그 이유가 남는다. 턴을 실행하지 않고 녹화 파일에는 적지 않는다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("task.released"),
+        taskId: Schema.String,
+        title: Schema.String,
+        reason: Schema.String,
+    }),
+    /**
      * 사람이 DM 스레드의 「완료하기」를 눌렀다(2026-11-08). `by` 는 누른 사람의 이름이다. 턴을 실행하지 않는다.
      * DM 은 걷었고(2026-11-17) 새로 내지 않지만, 지난 녹화를 읽으려고 모양을 남긴다
      */
