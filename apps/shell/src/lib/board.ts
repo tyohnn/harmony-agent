@@ -117,10 +117,13 @@ export const openAtFirst = (tasks: ReadonlyArray<BoardTask>, focus?: string): Re
     return new Set([...roots, ...ancestors]);
 };
 
+/** 사람이 하는 동작. 막기는 담당자가 알리는 길이라 사람에게 세우지 않는다 */
+export type HandleKind = Exclude<TaskAction["kind"], "block">;
+
 /** 사람의 손잡이 하나. `ask` 는 누른 뒤 묻는 글이다(완료의 결과 한 줄 · 막힘을 풀 답) */
 export interface TaskHandle
 {
-    readonly kind: TaskAction["kind"];
+    readonly kind: HandleKind;
     readonly label: string;
     readonly ask?: "result" | "answer";
 }
@@ -133,7 +136,7 @@ export interface TaskHandles
 }
 
 /** 상태마다 세울 차례. 앞의 것이 앞에 선다 */
-const ORDER: Readonly<Record<Task["status"], ReadonlyArray<TaskAction["kind"]>>> = {
+const ORDER: Readonly<Record<Task["status"], ReadonlyArray<HandleKind>>> = {
     todo: ["claim", "cancel"],
     in_progress: ["complete", "release", "fail", "cancel"],
     blocked: ["unblock", "release", "cancel"],
@@ -142,7 +145,7 @@ const ORDER: Readonly<Record<Task["status"], ReadonlyArray<TaskAction["kind"]>>>
     canceled: ["reopen"],
 };
 
-const handleOf = (task: Task, kind: TaskAction["kind"]): TaskHandle =>
+const handleOf = (task: Task, kind: HandleKind): TaskHandle =>
 {
     switch (kind)
     {
@@ -160,24 +163,11 @@ const handleOf = (task: Task, kind: TaskAction["kind"]): TaskHandle =>
             return { kind, label: "취소하기" };
         case "reopen":
             return { kind, label: "다시 열기" };
-        case "block":
-            return { kind, label: "막기" };
     }
 };
 
 /** 판정에 넣을 동작. 완료는 결과 한 줄이 있어야 해서 자리 글을 넣고 잰다(실제 결과는 누른 뒤 묻는다) */
-const probeOf = (kind: TaskAction["kind"]): TaskAction | undefined =>
-{
-    switch (kind)
-    {
-        case "complete":
-            return { kind, result: "-" };
-        case "block":
-            return undefined;
-        default:
-            return { kind };
-    }
-};
+const probeOf = (kind: HandleKind): TaskAction => (kind === "complete" ? { kind, result: "-" } : { kind });
 
 /** 그 작업에 사람이 할 수 있는 동작. 보기만 하는 사람이면 없다 */
 export const taskHandles = (task: Task, tasks: ReadonlyArray<Task>, editable: boolean): TaskHandles =>
@@ -187,13 +177,8 @@ export const taskHandles = (task: Task, tasks: ReadonlyArray<Task>, editable: bo
         return { more: [] };
     }
 
-    const allowed = ORDER[task.status].filter((kind) =>
-    {
-        const probe = probeOf(kind);
-
-        // ⚠ 사람이면 누구든 같은 판정이라 번호는 아무 값이다
-        return probe !== undefined && transition(task, probe, { kind: "person", userId: "-" }, { tasks }).kind === "ok";
-    });
+    // ⚠ 사람이면 누구든 같은 판정이라 번호는 아무 값이다
+    const allowed = ORDER[task.status].filter((kind) => transition(task, probeOf(kind), { kind: "person", userId: "-" }, { tasks }).kind === "ok");
     const [first, ...rest] = allowed;
     const lead = ORDER[task.status][0];
 

@@ -6,6 +6,7 @@ import { GET as fileGet } from "@/app/api/drive/file/route";
 import { GET as projectGet } from "@/app/api/projects/[id]/route";
 import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
+import { EMPTY_BOARD, ProjectBoard } from "@/lib/boardApi";
 import { ChannelFeed } from "@/lib/channelApi";
 import { channelSpace } from "@/lib/channel";
 import { DriveEntry, DriveFile } from "@/lib/driveApi";
@@ -20,7 +21,7 @@ import { loadOpenFile, type OpenFileView } from "./loadFile";
 import { callRoute, readRoute } from "./route";
 
 /**
- * 프로젝트 화면이 처음 그리는 채널의 값(팀 채널은 2026-11-20 에 걷었다). 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ * 프로젝트 화면이 처음 그리는 채널의 값(팀 채널은 2026-11-20 에 걷었다)과 보드(2026-11-23). 서버 컴포넌트가 창구를 그대로 호출해 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
  *
  * ⚠ 본문과 파일은 「바뀌었다」 신호(`…/changes`)와 같은 길(`channelSnapshot`)로 읽고 그 지문을 함께 넘긴다. 화면은 이 지문으로 신호를 열어,
  *    그린 뒤에 바뀐 것만 알림으로 받는다.
@@ -38,6 +39,8 @@ export interface ChannelView
     readonly opened?: OpenFileView;
     /** 「메모리」 탭에 서는 메모리 파일(주소가 가리키는 메모리 파일이나 핵심 메모리, `memoryShown`) */
     readonly memory?: OpenFileView;
+    /** 프로젝트의 보드(2026-11-23, 보드 4단계). 신호의 지문에 이미 든 값이라 탭을 열 때 다시 읽지 않는다. 읽지 못하면 빈 보드다 */
+    readonly board: ProjectBoard;
     readonly digest: string;
 }
 
@@ -54,9 +57,10 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
         readRoute(DriveFile, fileGet, paths.driveFileApi(space, MEMORY_INDEX), { params: {} }),
         openedFile?.from === undefined ? loadOpenFile(space, openedFile) : Promise.resolve(undefined),
     ]);
-    const [feed, files] = await Promise.all([
+    const [feed, files, board] = await Promise.all([
         readSent(ChannelFeed, asResponse(snapshot.feed)),
         readSent(Schema.Array(DriveEntry), asResponse(snapshot.files)),
+        readSent(ProjectBoard, asResponse(snapshot.board)),
     ]);
     const memoryIndex = index.ok ? index.value.content ?? undefined : undefined;
     const entries = files.ok ? files.value : [];
@@ -72,6 +76,7 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
         ...(memoryIndex === undefined ? {} : { memoryIndex }),
         ...(opened === undefined ? {} : { opened }),
         ...(memory === undefined ? {} : { memory }),
+        board: board.ok ? board.value : EMPTY_BOARD,
         digest: snapshot.digest,
     };
 };
