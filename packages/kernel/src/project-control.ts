@@ -2,6 +2,7 @@ import { canControlProject, isManaged, ownsInstance, type AgentInstance, type Ch
 
 import type { KernelConfig } from "./config";
 import { projectOfSession } from "./runner";
+import { isManagedInstance } from "./instance-definition";
 
 /**
  * 프로젝트를 다루는 사람의 관문(2026-11-18). 규칙은 도메인의 `canControlProject` 하나이고, 여기서는 세션이 선 프로젝트를 찾아 넘긴다.
@@ -79,9 +80,7 @@ export const opensSessionWith = async (instance: AgentInstance, projectId: strin
 
     if (project.coordinator.instanceId === instance.id)
     {
-        const agent = await config.store.getAgent(config.tenantId, instance.agentId);
-
-        return ownsInstance(config.principal, instance) || (agent !== undefined && isManaged(agent.config));
+        return ownsInstance(config.principal, instance) || await isManagedInstance(instance, config);
     }
 
     return ownsInstance(config.principal, instance) && project.invitees.some((invitee) => invitee.type === "instance" && invitee.instanceId === instance.id);

@@ -155,6 +155,7 @@ describe("프로젝트를 다루는 사람", () =>
 
         const relayedAsk = pending(quiet.events);
 
+        expect(relayedAsk).toBeDefined();
         expect(["Edit", "Bash"]).toContain(relayedAsk?.toolName);
         expect(await answer(relayed, relayedAsk?.requestId ?? "", "allow", colleague)).toBe("view-only");
         expect(await answer(relayed, relayedAsk?.requestId ?? "", "allow", me)).toBe("answered");

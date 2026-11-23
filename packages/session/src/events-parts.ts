@@ -151,7 +151,7 @@ export const unattendedTurn = (message: {
 }): boolean => speakerOf(message) === undefined;
 
 /**
- * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
+ * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`project:<번호>`, 지난 녹화는 `team:<번호>` 도) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
  * 커널은 DM 에서만 그 사람의 범위로 읽어 그 턴의 모델 입력 앞에 붙이고, 앱은 그 턴에 곧바로 싣는다(`mention-context.ts`).
  */
 export const Mention = Schema.Union([

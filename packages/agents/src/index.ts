@@ -85,6 +85,9 @@ export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
 export { canControlProject } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
+export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
+export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
+export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
 export { withOwnedAgents } from "./agent-legacy";
 export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
@@ -111,6 +114,7 @@ export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permissio
 export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
 export { narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, type ToggleItem, type ToggleKind, type ToggleSeat, type TurnedOff } from "./toggle";
 export type { StoredToggle, ToggleStore } from "./store-toggles";
+export type { ByteSweepStore, QueuedByte, QueuedSweep } from "./store-byte-sweep";
 export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";

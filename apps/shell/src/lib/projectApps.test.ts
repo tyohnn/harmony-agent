@@ -63,6 +63,21 @@ describe("프로젝트의 앱 탭", () =>
         expect(row?.apps.map((app) => app.id)).toEqual(["todo"]);
     });
 
+    it("게시본으로 고용한 에이전트는 그 게시본 버전의 앱 칸을 읽고 고칠 수 없다", () =>
+    {
+        const [shared, old] = projectApps({
+            agents: [{ instanceId: "d-1", name: "받은 조사", lead: false }, { instanceId: "d-2", name: "받은 옛 조사", lead: false }],
+            choices: [{ id: "d-1", listingId: "l-1", listingApps: ["notion"] }, { id: "d-2", listingId: "l-2" }],
+            definitions: new Map(),
+            installed,
+            connections,
+        });
+
+        expect(shared).toMatchObject({ editable: false, unread: false, all: false, apps: [{ id: "notion", name: "노션", status: "open" }] });
+        expect(old).toMatchObject({ editable: false, unread: false, all: true });
+        expect(old?.apps.map((app) => app.id)).toEqual(["todo", "notion"]);
+    });
+
     it("하모니(코디네이터)의 줄은 고칠 수 없고, 에이전트 정의를 읽지 못한 줄은 앱 없이 읽지 못했다고 남는다", () =>
     {
         const [lead, unread] = projectApps({

@@ -18,6 +18,17 @@ const agents = [
 
 describe("에이전트 탐색", () =>
 {
+    it("「우리 조직」은 조직에 공유된 게시본이 이름 차례로 서고 내가 올린 것도 서며, 「전체」에서는 줄이 있을 때만 선다", () =>
+    {
+        const listings = [{ id: "l-2", name: "회의록 정리", mine: false }, { id: "l-1", name: "경쟁사 조사", description: "웹을 찾아요.", mine: true }];
+        const items = exploreItems(agents, templates, listings);
+
+        expect(items.filter((item) => item.category === "org").map((item) => [item.kind, item.name])).toEqual([["listing", "경쟁사 조사"], ["listing", "회의록 정리"]]);
+        expect(exploreSections(items, "all").map((section) => section.label)).toContain("우리 조직");
+        expect(exploreSections(exploreItems(agents, templates), "all").map((section) => section.label)).not.toContain("우리 조직");
+        expect(exploreSections(exploreItems(agents, templates), "org").map((section) => [section.label, section.items.length])).toEqual([["우리 조직", 0]]);
+    });
+
     it("내 에이전트가 이름 차례로 먼저 서고 템플릿이 뒤따르며, 보관한 에이전트는 빠진다", () =>
     {
         expect(exploreItems(agents, templates).map((item) => item.name)).toEqual(["새 에이전트", "카피", "하모니", "코드 리뷰어", "테스트 작성자", "문서 정리", "인시던트 정리", "리서처"]);

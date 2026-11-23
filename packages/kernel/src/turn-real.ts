@@ -10,7 +10,7 @@ import { droppedAppsOf, seatLoad } from "./seat-load";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
 import { environmentOfTurn, seatSecrets } from "./environments";
-import { definitionOptions } from "./instances";
+import { definitionOptions, runsCommandHooks } from "./instances";
 import { turnMemory } from "./memory-turn";
 import { rulesPrompt, withRules } from "./project-rules";
 import { turnRules } from "./permission-rules";
@@ -203,7 +203,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     const presence = unattendedTurn(message) ? "unattended" as const : "attended" as const;
     const org = orgToolGates({ allowed: turnApps.allowedTools, ask: turnApps.alwaysAsk }, presence);
     const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })), presence };
-    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools), names, loadedSeat.off);
+    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools, runsCommandHooks(instance.record)), names, loadedSeat.off);
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다

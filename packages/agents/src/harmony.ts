@@ -29,13 +29,13 @@ export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGE
  * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 고용한 에이전트의 번호. 명부(`Roster` 의 `managedInstanceIds`)가 싣고, 그 번호에는 에이전트 공간이 없다(2026-11-19)
  */
 export const managedInstanceIds = (
-    instances: ReadonlyArray<{ readonly id: string; readonly agentId: string }>,
+    instances: ReadonlyArray<{ readonly id: string; readonly agentId?: string }>,
     agents: ReadonlyArray<{ readonly id: string; readonly config: Metadata }>,
 ): ReadonlyArray<string> =>
 {
     const managed = new Set(agents.filter((agent) => isManaged(agent.config)).map((agent) => agent.id));
 
-    return instances.filter((instance) => managed.has(instance.agentId)).map((instance) => instance.id);
+    return instances.filter((instance) => instance.agentId !== undefined && managed.has(instance.agentId)).map((instance) => instance.id);
 };
 
 export const isHarmony = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] === HARMONY;

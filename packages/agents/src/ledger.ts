@@ -2,12 +2,14 @@ import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
 import type { StoredPermissionRule } from "./store-permission-rules";
 import type { StoredToggle } from "./store-toggles";
+import type { QueuedByte } from "./store-byte-sweep";
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
+import type { AgentListing, AgentListingVersion } from "./agent-listing";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
@@ -62,6 +64,9 @@ export interface LedgerState
     versions: Record<string, Array<AgentVersion>>;
     /** 번호마다 고용한 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
     agentInstances: Record<string, AgentInstance>;
+    /** 번호마다 에이전트의 게시본과, 게시본 번호마다 쌓인 버전(2026-11-23). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    agentListings: Record<string, AgentListing>;
+    agentListingVersions: Record<string, Array<AgentListingVersion>>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
@@ -137,6 +142,8 @@ export interface LedgerState
     permissionRules: Record<string, StoredPermissionRule>;
     /** (조직, 사람, 종류, 번호)마다 사람이 DM 에서 끈 커넥터 · 스킬(2026-11-11) */
     turnedOff: Record<string, StoredToggle>;
+    /** (조직, 객체 키)마다 지울 바이트(2026-11-23). 파일 DB 는 옛 팀 공간의 줄을 버리기만 하고 여기에 넣지 않는다(`file-store.ts` 의 `withoutTeams`) */
+    byteSweep: Record<string, QueuedByte>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 버전(2026-11-06) */
@@ -217,6 +224,8 @@ export const emptyLedger = (): LedgerState => ({
     agents: {},
     versions: {},
     agentInstances: {},
+    agentListings: {},
+    agentListingVersions: {},
     memoryStores: {},
     memories: {},
     memoryLog: {},
@@ -254,6 +263,7 @@ export const emptyLedger = (): LedgerState => ({
     browserHosts: {},
     permissionRules: {},
     turnedOff: {},
+    byteSweep: {},
     githubInstallations: {},
     orgSkills: {},
     skillVersions: {},

@@ -97,7 +97,7 @@ export interface BriefingTask
 export interface BriefingSharedFile
 {
     readonly path: string;
-    /** 주인 공간의 번호(`org` · `team:<번호>` · `project:<번호>`). 드라이브 도구의 space 에 그대로 준다 */
+    /** 주인 공간의 번호(`org` · `project:<번호>` · `agent:<번호>`). 드라이브 도구의 space 에 그대로 준다 */
     readonly space: string;
     /** 주인 공간의 이름 */
     readonly owner: string;

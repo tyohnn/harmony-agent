@@ -1,9 +1,11 @@
 import type { AgendaStore } from "./store-agenda";
+import type { AgentListingStore } from "./store-agent-listings";
 import type { AppLedgerStore } from "./store-apps";
 import type { OrgSkillStore } from "./store-org-skills";
 import type { BrowserStore } from "./store-browser";
 import type { PermissionRuleStore } from "./store-permission-rules";
 import type { ToggleStore } from "./store-toggles";
+import type { ByteSweepStore } from "./store-byte-sweep";
 import type { CaptureStore } from "./store-captures";
 import type { DefinitionStore } from "./store-definitions";
 import type { DeploymentStore } from "./store-deployments";
@@ -56,6 +58,7 @@ export interface Store extends
     EnvironmentStore,
     GithubInstallationStore,
     DeploymentStore,
+    AgentListingStore,
     AppLedgerStore,
     InboxStore,
     MemoryLedgerStore,
@@ -78,7 +81,8 @@ export interface Store extends
     SystemTurnStore,
     ProxyTurnStore,
     TenantLogStore,
-    TaskStore
+    TaskStore,
+    ByteSweepStore
 {
     readonly kind: "memory" | "file" | "postgres";
 }

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
 import { AgentConfig, partsIssue } from "@os-playground/agents";
-import { agentVersions, getAgent, listAgentInstances, updateAgent } from "@os-playground/kernel";
+import { agentListingOf, agentVersions, getAgent, listAgentInstances, updateAgent } from "@os-playground/kernel";
 
 import { partsIssueText } from "@/lib/definitionParts";
 import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
@@ -10,7 +10,7 @@ import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 에이전트 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
+ * 에이전트 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스 · 조직 공유 게시본(있으면, 2026-11-23)을 함께 준다. 고치면 새 버전이 선다.
  *
  * ⚠ 고칠 때 `version` 을 주면 지금 버전과 다를 때 409 로 거절한다(누가 먼저 고쳤다). 바뀐 것이 없으면 지금 버전을 그대로 준다.
  * ⚠ 하모니의 에이전트 정의는 409, 관리 표시(`metadata` 의 `os.managed`)를 붙이면 400 이다(2026-11-08).
@@ -33,9 +33,9 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
         return Response.json({ error: "에이전트 정의가 없어요." }, { status: 404 });
     }
 
-    const [versions, instances] = await Promise.all([agentVersions(id, kernel), listAgentInstances(kernel, id)]);
+    const [versions, instances, listing] = await Promise.all([agentVersions(id, kernel), listAgentInstances(kernel, id), agentListingOf(id, kernel)]);
 
-    return Response.json({ agent, versions, instances });
+    return Response.json({ agent, versions, instances, ...(listing === undefined ? {} : { listing }) });
 });
 
 export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>

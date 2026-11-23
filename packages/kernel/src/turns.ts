@@ -27,6 +27,7 @@ import { handOff, queueRemote, saidOf, turnOpen } from "./durable";
 import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 import { seedForSession } from "./repository-seed";
+import { instanceWithDefinition } from "./instance-definition";
 
 /**
  * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹화의 그 턴을(재생) 실행한다.
@@ -367,14 +368,16 @@ type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" |
  */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
-    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
+    const found = await instanceWithDefinition(instanceId, config);
 
-    // ⚠ 보관한 에이전트 정의의 고용한 에이전트는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리)
-    if (instance === undefined || agent === undefined || agent.archived)
+    // ⚠ 보관한 에이전트 정의의 고용한 에이전트는 새 세션을 열지 못한다. 실행되는 세션은 끝까지 간다(`instances.ts` 머리).
+    //   게시본으로 고용한 것은 원본과 상관없이 게시본의 그 버전으로 연다(2026-11-23)
+    if (found === undefined || found.definition.archived)
     {
         return undefined;
     }
+
+    const { instance, definition } = found;
 
     if (options.threadId === undefined && options.channel === undefined && !await opensSessionWith(instance, options.projectId, config))
     {
@@ -384,7 +387,7 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
     // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 자리는 이미 있다
     await startComputer(instanceId, config).catch((error: unknown) => console.error(`[kernel] 고용한 에이전트의 컴퓨터를 세우지 못했어요(${instanceId})`, error));
 
-    return { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version };
+    return { ...options, instanceId, ...(definition.agentId === undefined ? {} : { agentId: definition.agentId }), agentVersion: definition.version };
 };
 
 /** 인스턴스로 세션을 연다. 그 고용한 에이전트의 컴퓨터를 세우고 에이전트 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */

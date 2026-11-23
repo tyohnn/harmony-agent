@@ -20,7 +20,7 @@ export interface WrittenFile
 export interface DigestLine
 {
     readonly at: Date;
-    /** 그 일지가 선 채널(`team:<번호>` · `project:<번호>`). 다른 공간에 쓴 파일만 공간을 적는다 */
+    /** 그 일지가 선 채널(`project:<번호>`). 다른 공간에 쓴 파일만 공간을 적는다 */
     readonly channel: string;
     readonly title: string;
     readonly agent: string;
