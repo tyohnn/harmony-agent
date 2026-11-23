@@ -238,6 +238,25 @@ describe("모델 호출", () =>
         await opened.release();
     });
 
+    it("위 모델이 서버의 키를 거절하면 답은 그대로 돌려주고, 클로드 코드의 「Not logged in」 대신 키가 거절됐다고 서버 기록에 남긴다(키의 값은 남기지 않는다)", async () =>
+    {
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+        vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, { status: 401 }));
+
+        const opened = await open();
+        const response = await ask(sessions.s1, ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: bearer(opened), body: "{}" }));
+        const lines = logged.mock.calls.map((call) => call.map(String).join(" "));
+
+        expect(response.status).toBe(401);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain(`모델이 서버의 키를 거절했어요(401, api.anthropic.com, 세션 ${sessions.s1})`);
+        expect(lines[0]).toContain("Not logged in");
+        expect(lines[0]).toContain("CLAUDE_API_KEY");
+        expect(lines[0]).not.toContain("sk-real-key");
+        await opened.release();
+    });
+
     it("위 서버에 닿지 못하면 502 로 답하고 비밀은 싣지 않는다", async () =>
     {
         vi.spyOn(console, "error").mockImplementation(() => undefined);
