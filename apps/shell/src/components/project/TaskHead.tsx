@@ -17,7 +17,7 @@ import { actorName, taskBadge, taskHandles, type BoardTask, type TaskHandle } fr
  * 작업 스레드를 열었을 때와 스레드 없는 작업의 내용을 열었을 때 모두 이 머리가 맨 위다. 작업이 아닌 스레드에는 서지 않는다.
  *
  * ⚠ 손잡이는 `taskHandles`(도메인의 `transition`)가 정하고, 보기만 하는 사람에게는 서지 않는다(`editable`). 바꾸기는 Server Action 이고 끝나면 서버가 다시 그린다.
- * ⚠ 완료하기는 결과 한 줄을, 막힘 풀기는 담당자에게 갈 답을 머리 안의 칸에서 묻는다. 답은 비워도 된다(담당자가 「막힘이 풀렸어요」를 받는다).
+ * ⚠ 완료하기는 결과 한 줄을, 답하기(답이 필요한 막힘)는 담당자에게 갈 답을 머리 안의 칸에서 묻는다. 답은 비워도 된다(담당자가 「막힘이 풀렸어요」를 받는다).
  */
 export function TaskHead({ projectId, task, tasks, names, editable }: {
     readonly projectId: string;
@@ -104,8 +104,8 @@ export function TaskHead({ projectId, task, tasks, names, editable }: {
                         }}
                     >
                         <Input
-                            aria-label={asking.ask === "result" ? "결과 한 줄" : "담당자에게 보낼 답"}
-                            placeholder={asking.ask === "result" ? "결과 한 줄" : "답(비워도 돼요)"}
+                            aria-label={asking.ask === "result" ? "결과 한 줄" : "답(선택)"}
+                            placeholder={asking.ask === "result" ? "예: 초안을 올렸어요" : "답(선택)"}
                             value={text}
                             maxLength={2000}
                             autoFocus

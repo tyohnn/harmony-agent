@@ -45,7 +45,7 @@ export function TaskCreateDialog({ projectId, tasks, agents, parent, open, onOpe
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
-                <DialogHeader><DialogTitle>새 작업</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>작업 만들기</DialogTitle></DialogHeader>
                 <form
                     className="flex flex-col gap-4"
                     onSubmit={(event) =>
@@ -78,7 +78,7 @@ export function TaskCreateDialog({ projectId, tasks, agents, parent, open, onOpe
                     }}
                 >
                     <Input aria-label="작업 제목" placeholder="예: 랜딩 카피 쓰기" value={title} maxLength={TASK_TEXT_LIMITS.title} autoFocus onChange={(event) => setTitle(event.target.value)} />
-                    <Textarea aria-label="브리프" placeholder="무엇을 어떻게 하면 되는지 적어 주세요" value={brief} maxLength={TASK_TEXT_LIMITS.brief} rows={4} onChange={(event) => setBrief(event.target.value)} />
+                    <Textarea aria-label="브리프(선택)" placeholder="예: 경쟁사 문구를 모아 한 장으로 정리하기" value={brief} maxLength={TASK_TEXT_LIMITS.brief} rows={4} onChange={(event) => setBrief(event.target.value)} />
                     <label className="flex flex-col gap-1.5 text-[length:var(--ui-text-sm)]">
                         상위 작업
                         <NativeSelect value={chosenParent} onChange={(event) => setParent(event.target.value)}>

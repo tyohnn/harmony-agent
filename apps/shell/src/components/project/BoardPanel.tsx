@@ -33,7 +33,7 @@ function Row({ row, names, opened, onToggle, onOpen }: {
     const assignee = actorName(task.assignee, names);
     const meta = [
         ...(assignee === undefined ? [] : [assignee]),
-        ...(row.children.total === 0 ? [] : [`하위 작업 ${row.children.finished}/${row.children.total}`]),
+        ...(row.children.total === 0 ? [] : [`하위 작업 ${row.children.finished}/${row.children.total} 끝남`]),
         ...(task.dueAt === undefined ? [] : [`${monthDay(task.dueAt)}까지`]),
     ];
 
@@ -92,9 +92,9 @@ export function BoardPanel({ projectId, tasks, names, editable, agents, opened, 
                 )
                 : null}
             {rows.length === 0
-                ? <p className="px-1 py-2 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 작업이 없어요. 하모니에게 목표를 말하면 작업으로 나눠요.</p>
+                ? <p className="px-1 py-2 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 작업이 없어요. 하모니에게 목표를 말해 보세요.</p>
                 : (
-                    <ul aria-label="작업 트리" className="flex flex-col gap-0.5">
+                    <ul aria-label="작업 목록" className="flex flex-col gap-0.5">
                         {rows.map((row) => <Row key={row.task.id} row={row} names={names} opened={row.task.id === opened} onToggle={() => toggle(row.task.id)} onOpen={() => onOpen(row.task.id)} />)}
                     </ul>
                 )}

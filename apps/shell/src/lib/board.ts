@@ -123,7 +123,7 @@ export const openAtFirst = (tasks: ReadonlyArray<BoardTask>, focus?: string): Re
 /** 사람이 하는 동작. 막기는 담당자가 알리는 길이라 사람에게 세우지 않는다 */
 export type HandleKind = Exclude<TaskAction["kind"], "block">;
 
-/** 사람의 손잡이 하나. `ask` 는 누른 뒤 묻는 글이다(완료의 결과 한 줄 · 막힘을 풀 답) */
+/** 사람의 손잡이 하나. `ask` 는 누른 뒤 묻는 글이다(완료의 결과 한 줄 · 답이 필요한 막힘에 보낼 답) */
 export interface TaskHandle
 {
     readonly kind: HandleKind;
@@ -155,9 +155,9 @@ const handleOf = (task: Task, kind: HandleKind): TaskHandle =>
         case "claim":
             return { kind, label: "담당하기" };
         case "release":
-            return { kind, label: "담당 해제" };
+            return { kind, label: "담당 해제하기" };
         case "unblock":
-            return task.block?.kind === "awaiting_approval" ? { kind, label: "승인하기" } : { kind, label: "막힘 풀기", ask: "answer" };
+            return task.block?.kind === "awaiting_approval" ? { kind, label: "승인하기" } : { kind, label: "답하기", ask: "answer" };
         case "complete":
             return { kind, label: "완료하기", ask: "result" };
         case "fail":

@@ -65,18 +65,14 @@ export function TaskContent({ task, tasks, names, onOpen }: {
     const facts = [
         ...(candidate === undefined ? [] : [`담당 후보 · ${candidate}`]),
         ...(task.dueAt === undefined ? [] : [`${monthDay(task.dueAt)}까지`]),
-        `만든 이 · ${actorName(task.createdBy, names) ?? "사람"}`,
+        `만든 사람 · ${actorName(task.createdBy, names) ?? "사람"}`,
     ];
 
     return (
         <div data-slot="task-content" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
             <p className="text-[length:var(--ui-text-xs)] text-muted-foreground">{facts.join(" · ")}</p>
             {task.result === undefined ? null : <Section label="결과"><p className="text-[length:var(--ui-text-sm)]">{task.result}</p></Section>}
-            <Section label="브리프">
-                {task.brief.trim() === ""
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">브리프가 없어요.</p>
-                    : <div className="text-[length:var(--ui-text-sm)]"><Markdown text={task.brief} /></div>}
-            </Section>
+            {task.brief.trim() === "" ? null : <Section label="브리프"><div className="text-[length:var(--ui-text-sm)]"><Markdown text={task.brief} /></div></Section>}
             <TaskLinks label="앞선 작업" tasks={needs} onOpen={onOpen} />
             <TaskLinks label="하위 작업" tasks={children} onOpen={onOpen} />
         </div>

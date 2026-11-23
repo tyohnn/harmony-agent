@@ -36,7 +36,7 @@ test.describe("프로젝트 보드", () =>
         }).toPass();
         await expect(page).toHaveURL(/[?&]tab=board/);
 
-        const tree = page.getByRole("list", { name: "작업 트리" });
+        const tree = page.getByRole("list", { name: "작업 목록" });
 
         await expect(tree.getByRole("button", { name: "가을 랜딩 개편, 할 일" })).toBeVisible();
         await tree.getByRole("button", { name: "카피 쓰기, 할 일" }).click();

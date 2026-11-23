@@ -131,15 +131,16 @@ describe("사람의 손잡이", () =>
 
         expect(taskHandles(running, [running], true).primary).toEqual({ kind: "complete", label: "완료하기", ask: "result" });
         expect(kinds(taskHandles(running, [running], true))).toEqual(["complete", "release", "fail", "cancel"]);
+        expect(taskHandles(running, [running], true).more.map((handle) => handle.label)).toEqual(["담당 해제하기", "실패로 끝내기", "취소하기"]);
         expect(kinds(taskHandles(running, [running, open], true))).toEqual(["-", "release", "fail", "cancel"]);
     });
 
-    it("답이 필요해 막힌 작업은 「막힘 풀기」가 앞에 서고 담당자에게 갈 답을 묻는다. 승인이 필요하면 「승인하기」이고 묻지 않는다", () =>
+    it("답이 필요해 막힌 작업은 「답하기」가 앞에 서고 담당자에게 갈 답을 묻는다. 승인이 필요하면 「승인하기」이고 묻지 않는다", () =>
     {
         const input = task("i", { status: "blocked", assignee: agent("a1"), block: { kind: "needs_input", reason: "톤" } });
         const approval = task("o", { status: "blocked", assignee: agent("a1"), block: { kind: "awaiting_approval", reason: "예산" } });
 
-        expect(taskHandles(input, [input], true).primary).toEqual({ kind: "unblock", label: "막힘 풀기", ask: "answer" });
+        expect(taskHandles(input, [input], true).primary).toEqual({ kind: "unblock", label: "답하기", ask: "answer" });
         expect(taskHandles(approval, [approval], true).primary).toEqual({ kind: "unblock", label: "승인하기" });
         expect(kinds(taskHandles(input, [input], true))).toEqual(["unblock", "release", "cancel"]);
     });
