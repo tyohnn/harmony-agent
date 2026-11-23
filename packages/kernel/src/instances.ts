@@ -359,6 +359,14 @@ export interface DeploymentTools
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
 
+/**
+ * 이 고용한 에이전트의 턴에 명령 훅을 싣는가. 서버가 명령 훅을 켰고(`commandHooksAllowed`) 내 정의로 고용한 것일 때만이다.
+ *
+ * ⚠ 게시본으로 고용한 에이전트(2026-11-23)는 켠 설정에서도 싣지 않는다. 게시한 사람이 적은 명령이 받은 사람의 컴퓨터와 비밀로 돌면 안 된다.
+ */
+export const runsCommandHooks = (instance: Pick<AgentInstance, "listingId">, env: NodeJS.ProcessEnv = process.env): boolean =>
+    commandHooksAllowed(env) && instance.listingId === undefined;
+
 /** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 고용한 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
 export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
