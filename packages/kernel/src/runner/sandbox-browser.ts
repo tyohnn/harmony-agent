@@ -161,6 +161,9 @@ const ensureStream = async (machine: SandboxMachine): Promise<void> =>
     }
 };
 
+/** 문지기 프로세스의 명령줄(명령줄의 맨 앞에 묶어 찾는다) */
+const GATE_PROCESS = "^node .*runner.mjs browser-gate";
+
 /** 떠 있는 문지기가 어느 실행기 묶음으로 떴는지 적는 표지. 기본 사용자의 자리다 */
 export const GATE_VERSION_FILE = `${SANDBOX_PATHS.browser}/gate.version`;
 
@@ -180,10 +183,12 @@ export const ensureGate = async (machine: SandboxMachine): Promise<void> =>
             return;
         }
 
-        // ⚠ 명령줄의 맨 앞에 묶는다. 이 스크립트의 명령줄에도 같은 글이 들어 있다
-        await machine.run("bash", ["-c", [
-            'pkill -f "^node .*runner.mjs browser-gate"',
-            `for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}) 2>/dev/null || break; sleep 0.1; done`,
+        // ⚠ 명령줄의 맨 앞에 묶는다. 이 스크립트의 명령줄에도 같은 글이 들어 있다.
+        //    옛 문지기가 내려간 것을 확인하지 못하면 던진다. 표지를 새것으로 적은 채 옛 문지기가 남으면 다음 열기도 그것을 쓴다(보안 리뷰 2026-11-23)
+        await ensured(machine, "bash", ["-c", [
+            `pkill -f "${GATE_PROCESS}"`,
+            `for _ in $(seq 50); do pgrep -f "${GATE_PROCESS}" >/dev/null || exit 0; sleep 0.1; done`,
+            "exit 1",
         ].join("\n")], {});
     }
 
@@ -191,6 +196,8 @@ export const ensureGate = async (machine: SandboxMachine): Promise<void> =>
         cwd: SANDBOX_PATHS.browser,
         env: { HOME: SANDBOX_DEFAULT_HOME, OS_BROWSER_GATE_PORT: String(GATE_PORT), OS_BROWSER_STREAM_PORT: String(STREAM_PORT), OS_BROWSER_VIEWERS: VIEWERS_FILE },
     });
+    // 새 문지기가 포트를 잡은 뒤에 표지를 적는다
+    await ensured(machine, "bash", ["-c", `for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}) 2>/dev/null && exit 0; sleep 0.1; done\nexit 1`], {});
     await machine.writeFiles([{ path: GATE_VERSION_FILE, content: utf8(bundle) }]);
 };
 

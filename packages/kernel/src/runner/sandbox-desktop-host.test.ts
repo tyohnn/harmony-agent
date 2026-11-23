@@ -4,7 +4,7 @@ import { fakeSandboxes, optionsWith } from "../testing/fake-sandbox";
 import { GATE_PORT, viewerHash } from "./browser-gate";
 import { sandboxName } from "./sandbox";
 import { GATE_VERSION_FILE, VIEWERS_FILE } from "./sandbox-browser";
-import { DESKTOP_NOT_READY_REASON, DESKTOP_OLD_SANDBOX_REASON, sandboxDesktopHost } from "./sandbox-desktop-host";
+import { DESKTOP_NOT_READY_REASON, DESKTOP_OLD_SANDBOX_REASON, DESKTOP_OPEN_FAILED_REASON, sandboxDesktopHost } from "./sandbox-desktop-host";
 import { DESKTOP_STAMP } from "./sandbox-desktop";
 import { SANDBOX_PATHS } from "./sandbox-port";
 
@@ -82,5 +82,27 @@ describe("자리의 데스크톱 화면", () =>
         await sandboxDesktopHost(optionsWith(fake)).open(seat, { viewer, now: 2_000 });
 
         expect(fake.spawned).toHaveLength(1);
+    });
+
+    it("옛 문지기가 내려가지 않으면 표지를 새것으로 적지 않고 실패로 답한다 — 데스크톱을 모르는 문지기가 남은 채로 키를 받지 않게", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        installed(fake, [[GATE_VERSION_FILE, "묶음-0"]]);
+        fake.answer = (cmd, args) =>
+        {
+            const script = args.join(" ");
+
+            if (cmd === "bash" && script === `-c exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}`)
+            {
+                return { exitCode: 0 };
+            }
+
+            return cmd === "bash" && script.includes("pkill -f") ? { exitCode: 1 } : undefined;
+        };
+
+        expect(await sandboxDesktopHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 })).toEqual({ kind: "failed", reason: DESKTOP_OPEN_FAILED_REASON });
+        expect(fake.spawned).toEqual([]);
+        expect(fake.disks.get(name)?.get(GATE_VERSION_FILE)).toBe("묶음-0");
     });
 });
