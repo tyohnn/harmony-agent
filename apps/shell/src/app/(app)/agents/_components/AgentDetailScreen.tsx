@@ -17,6 +17,8 @@ import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame
 import { useRefresh } from "@/components/channel/useRefresh";
 import { createAgentAction, saveAgentAction } from "@/app/(app)/_lib/agentActions";
 import { shareAgentAction, withdrawShareAction } from "@/app/(app)/_lib/agentListingActions";
+import { withdrawFromMarketAction } from "@/app/(app)/_lib/agentMarketActions";
+import { marketBadge, marketMenu, marketToast, type MarketAction } from "@/lib/agentMarket";
 import { shareMenu, shareToast, type ShareAction } from "@/lib/agentShare";
 import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
 import type { AppCatalogRow } from "@/lib/appCatalog";
@@ -30,6 +32,7 @@ import { ConfigTab } from "./ConfigTab";
 import { AgentObservability } from "./AgentObservability";
 import { AgentSessionsTab } from "./AgentSessionsTab";
 import { DeploymentsTab } from "./DeploymentsTab";
+import { MarketPublishDialog } from "./MarketPublishDialog";
 import { since } from "./labels";
 
 import type { AgentTabView } from "../_lib/loadTabs";
@@ -42,6 +45,8 @@ import type { AgentTabView } from "../_lib/loadTabs";
  * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
  * ⚠ 「…」의 「조직에 공유하기」 · 「새 버전 공유하기」 · 「공유 끝내기」(2026-11-23, `lib/agentShare.ts` 의 `shareMenu`)는 지금 버전을 같은 조직에 공유하고 거둔다. 공유 중이면 제목 옆에
  *    「조직에 공유 중 · v{버전}」이 선다. 원본을 고쳐도 공유한 버전은 바뀌지 않고, 「새 버전 공유」를 눌러야 새 버전이 선다.
+ * ⚠ 「…」의 「마켓플레이스에 게시하기」 · 「새 버전을 …」 · 「마켓플레이스에서 내리기」(2026-11-23, `lib/agentMarket.ts` 의 `marketMenu`)는 갈래를 고르는 창을 거쳐
+ *    지금 버전을 마켓에 올리고 내린다. 심사 상태는 제목 옆의 배지 하나(`marketBadge`)로 보이고, 거절됐으면 그 이유가 배지 밑에 선다.
  * ⚠ 저장 · 복제 · 보관 · 공유의 결과는 토스트로 알린다.
  * ⚠ 세션 탭은 기간 · 버전 · 고용한 에이전트 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
  */
@@ -94,6 +99,7 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
     const [confirmArchive, setConfirmArchive] = useState(false);
     const [, startArchive] = useTransition();
     const [sharePending, startShare] = useTransition();
+    const [publishing, setPublishing] = useState<Exclude<MarketAction, "withdraw"> | null>(null);
     const now = useNowOnce();
     const load = useRefresh();
 
@@ -102,10 +108,12 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
         return <EmptyState className="h-full" title="에이전트가 없어요" description="삭제됐거나 볼 수 없는 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
     }
 
-    const { agent, listing } = detail;
+    const { agent, listing, market } = detail;
     const archived = agent.archived === true;
     const shares = shareMenu(agent, listing);
     const sharing = listing?.status === "published";
+    const markets = marketMenu(agent, market);
+    const badge = marketBadge(market);
 
     const share = (action: ShareAction): void =>
         startShare(async () =>
@@ -115,12 +123,31 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
             toast.add(done.ok ? { title: shareToast(action).done, type: "success" } : { title: shareToast(action).failed, description: done.error, type: "error" });
         });
 
+    const onMarket = (action: MarketAction): void =>
+    {
+        if (action !== "withdraw")
+        {
+            setPublishing(action);
+
+            return;
+        }
+
+        startShare(async () =>
+        {
+            const done = market === undefined ? undefined : await withdrawFromMarketAction(market.id);
+
+            toast.add(done?.ok === true ? { title: marketToast(action).done, type: "success" } : { title: marketToast(action).failed, ...(done === undefined || done.ok ? {} : { description: done.error }), type: "error" });
+        });
+    };
+
     return (
         <DetailFrame
             crumbs={[{ label: "에이전트", href: paths.agents() }, { label: agent.config.name }]}
             icon={<Bot className="size-6 text-muted-foreground" aria-hidden />}
-            title={<>{agent.config.name}{archived ? <Badge variant="outline">보관됨</Badge> : null}{sharing ? <Badge variant="secondary">조직에 공유 중 · v{listing.version}</Badge> : null}</>}
-            {...(agent.config.description === undefined ? {} : { description: agent.config.description })}
+            title={<>{agent.config.name}{archived ? <Badge variant="outline">보관됨</Badge> : null}{sharing ? <Badge variant="secondary">조직에 공유 중 · v{listing.version}</Badge> : null}{badge === undefined ? null : <Badge variant={badge.tone}>{badge.label}</Badge>}</>}
+            {...(market?.latestReview === "rejected" && market.rejectReason !== undefined && !market.withdrawn
+                ? { description: `마켓 심사 거절 이유: ${market.rejectReason}` }
+                : agent.config.description === undefined ? {} : { description: agent.config.description })}
             id={`agent_${agent.id.replace(/-/g, "").slice(0, 24)}`}
             updated={since(agent.updatedAt, now)}
             actions={
@@ -133,6 +160,8 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
                             <DropdownMenuItem onClick={() => void createAgentAction({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => (created.ok ? router.push(paths.agent(created.value.id)) : toast.add({ title: "복제하지 못했어요", description: created.error, type: "error" })))}>복제</DropdownMenuItem>
                             {shares.length === 0 ? null : <DropdownMenuSeparator />}
                             {shares.map((item) => <DropdownMenuItem key={item.action} disabled={sharePending} onClick={() => share(item.action)}>{item.label}</DropdownMenuItem>)}
+                            {markets.length === 0 ? null : <DropdownMenuSeparator />}
+                            {markets.map((item) => <DropdownMenuItem key={item.action} disabled={sharePending} onClick={() => onMarket(item.action)}>{item.label}</DropdownMenuItem>)}
                             {archived ? null : <DropdownMenuSeparator />}
                             {archived ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
                         </DropdownMenuContent>
@@ -176,6 +205,8 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
                 <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
                 <TabsContent value="observability">{tabView.tab === "observability" ? <AgentObservability detail={detail} days={tabView.days} all={tabView.stats} /> : <PendingSection />}</TabsContent>
             </Tabs>
+
+            {publishing === null ? null : <MarketPublishDialog agentId={agent.id} action={publishing} initial={market?.categories ?? []} open onOpenChange={(open) => (open ? undefined : setPublishing(null))} />}
 
             <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
                 <AlertDialogContent>

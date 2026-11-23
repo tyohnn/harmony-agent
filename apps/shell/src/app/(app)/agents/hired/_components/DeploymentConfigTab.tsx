@@ -59,7 +59,7 @@ export function DeploymentConfigTab({ detail, computer, environments, memory, on
                                     {deployment.agentVersion === undefined ? null : <Badge variant="outline">v{deployment.agentVersion}</Badge>}
                                     {listing?.newer === undefined ? null : <Badge>새 버전</Badge>}
                                 </span>
-                                <span>구성은 공유한 사람만 고칠 수 있어요.</span>
+                                <span>{listing?.publisherName === undefined ? "구성은 공유한 사람만 고칠 수 있어요." : `마켓플레이스의 에이전트예요 · ${listing.publisherName}. 구성은 게시한 쪽만 고칠 수 있어요.`}</span>
                             </span>
                         )
                         : (
