@@ -7,6 +7,7 @@ import type { KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders } from "./hooks";
 import { subscribeTrigger, unsubscribeTrigger, type TriggerSubscribeFailure } from "./trigger-app-events";
 import { fire, type FireResult } from "./trigger-fire";
+import { instanceWithDefinition } from "./instance-definition";
 
 /**
  * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 스케줄러 · 웹훅 · 앱 이벤트는 고용한 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
@@ -41,11 +42,9 @@ const access = async (projectId: string, config: KernelConfig): Promise<{ readon
 /** 그 고용한 에이전트가 고정한 에이전트 정의의 트리거. 없는 고용한 에이전트 · 에이전트 정의면 빈 목록이다 */
 const templatesOf = async (instanceId: string, config: KernelConfig) =>
 {
-    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
-    const pinned = instance?.agentVersion === undefined || agent === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agent.id, instance.agentVersion);
+    const found = await instanceWithDefinition(instanceId, config);
 
-    return definitionParts(pinned?.config ?? agent?.config ?? {}).triggers;
+    return definitionParts(found?.definition.config ?? {}).triggers;
 };
 
 /**

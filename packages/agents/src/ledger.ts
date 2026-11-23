@@ -8,6 +8,7 @@ import type { RecordingEntry } from "@os-playground/session";
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
+import type { AgentListing, AgentListingVersion } from "./agent-listing";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
@@ -63,6 +64,9 @@ export interface LedgerState
     versions: Record<string, Array<AgentVersion>>;
     /** 번호마다 고용한 에이전트. 2026-11-18 전의 파일 DB 는 이 표를 `instances` 로 적었고, 파일 DB 가 읽을 때 옮긴다 */
     agentInstances: Record<string, AgentInstance>;
+    /** 번호마다 에이전트의 게시본과, 게시본 번호마다 쌓인 버전(2026-11-23). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    agentListings: Record<string, AgentListing>;
+    agentListingVersions: Record<string, Array<AgentListingVersion>>;
     memoryStores: Record<string, MemoryStore>;
     /** 저장소마다 기억. 키는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
     memories: Record<string, Record<string, StoredMemory>>;
@@ -220,6 +224,8 @@ export const emptyLedger = (): LedgerState => ({
     agents: {},
     versions: {},
     agentInstances: {},
+    agentListings: {},
+    agentListingVersions: {},
     memoryStores: {},
     memories: {},
     memoryLog: {},

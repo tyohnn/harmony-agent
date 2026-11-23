@@ -24,7 +24,7 @@ export const channelMentionCandidates = async (channel: ChannelScope, config: Ke
         channel,
         roster: { members, instanceIds: instances.map((instance) => instance.id), projects },
         people: members.map((member) => ({ userId: member.userId, name: member.name ?? "사람" })),
-        deployments: instances.map((instance) => ({ instanceId: instance.id, name: instance.name, status: instance.status, managed: managed.has(instance.agentId) })),
+        deployments: instances.map((instance) => ({ instanceId: instance.id, name: instance.name, status: instance.status, managed: instance.agentId !== undefined && managed.has(instance.agentId) })),
         ...(project === undefined ? {} : { project }),
     });
 };

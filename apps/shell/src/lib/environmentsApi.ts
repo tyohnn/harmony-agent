@@ -31,7 +31,7 @@ export const EnvironmentRow = Schema.Struct({
 
 export type EnvironmentRow = typeof EnvironmentRow.Type;
 
-const DeploymentLine = Schema.Struct({ id: Schema.String, name: Schema.String, agentId: Schema.String, status: Schema.Literals(["active", "paused", "archived"]) });
+const DeploymentLine = Schema.Struct({ id: Schema.String, name: Schema.String, agentId: Schema.optionalKey(Schema.String), status: Schema.Literals(["active", "paused", "archived"]) });
 
 /** 상세. 호출한 사람의 환경만 온다(남의 환경은 404). 볼 수 있으면 곧 내 것이라 모든 칸을 고친다(2026-11-19) */
 export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine) });

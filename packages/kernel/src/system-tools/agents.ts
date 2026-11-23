@@ -4,6 +4,7 @@ import type { KernelConfig } from "../config";
 
 import { channel, coordinated, fail, ok, reachable } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
+import { definitionOfInstance } from "../instance-definition";
 
 /**
  * 코디네이터가 호출할 수 있는 에이전트를 나열하는 시스템 도구(2026-11-06, 사람의 결정). 클로드 코드의 `ListAgents`(하위 에이전트 · 팀원 · 다른 세션)를
@@ -15,8 +16,8 @@ import { defineTool, type SystemTool } from "./registry";
 const memberLine = async (instanceId: string, name: string, coordinatorId: string | undefined, config: KernelConfig): Promise<Readonly<Record<string, unknown>>> =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
-    const description = agent?.config.description?.trim();
+    const definition = instance === undefined ? undefined : await definitionOfInstance(instance, config);
+    const description = definition?.config.description?.trim();
 
     return {
         name,
