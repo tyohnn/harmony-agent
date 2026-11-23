@@ -55,8 +55,13 @@ test.describe("프로젝트 보드", () =>
         // 다시 열어도 주소가 같은 패널을 되살린다
         await page.reload();
         await expect(page.locator('[data-slot="task-head"]')).toContainText("진행 중");
-        await page.getByRole("button", { name: "보드로" }).click();
-        await expect(page).not.toHaveURL(/[?&]task=/);
+
+        // ⚠ 다시 연 화면이 깨어나기 전에 누르면 놓친다. 주소에서 작업이 걷힐 때까지 다시 누른다
+        await expect(async () =>
+        {
+            await page.getByRole("button", { name: "보드로" }).click({ timeout: 1000 });
+            await expect(page).not.toHaveURL(/[?&]task=/, { timeout: 1000 });
+        }).toPass();
 
         // 가운데의 뿌리 작업 카드(작은 작업은 서지 않는다)를 누르면 같은 패널이 그 뿌리 작업으로 열린다
         const cards = page.getByRole("list", { name: "작업 카드" });
