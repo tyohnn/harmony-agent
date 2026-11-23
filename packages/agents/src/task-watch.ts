@@ -103,11 +103,10 @@ export const settledReport = (task: Task, tasks: ReadonlyArray<Task>, coordinato
     }
 
     const target = reportTarget(task, tasks, coordinatorId);
-    const receiver: Actor | undefined = target.kind === "person"
-        ? undefined
-        : { type: "instance", instanceId: target.kind === "lead" ? target.instanceId : coordinatorId ?? "" };
+    // ⚠ 하모니에게 갈 보고인데 그 프로젝트에 하모니가 없으면 받는 이가 없다
+    const receiver = target.kind === "lead" ? target.instanceId : target.kind === "coordinator" ? coordinatorId : undefined;
 
-    if (target.kind === "person" || receiver === undefined || (by !== undefined && sameActor(by, receiver)))
+    if (target.kind === "person" || receiver === undefined || (by !== undefined && sameActor(by, { type: "instance", instanceId: receiver })))
     {
         return { kind: "none" };
     }

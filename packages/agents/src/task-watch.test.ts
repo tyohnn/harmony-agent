@@ -123,6 +123,15 @@ describe("정리된 자식의 보고", () =>
         expect(settledReport({ ...rootOnly(), status: "done" }, tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
         expect(settledReport(task("c", { parentId: "human", status: "done" }), tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
     });
+
+    it("하모니가 없는 프로젝트에서 하모니에게 갈 보고는 아무도 실행하지 않는다 — 빈 번호를 받는 이로 삼지 않게", () =>
+    {
+        const tasks = [rootOnly(), branch];
+
+        expect(settledReport(task("leaf", { status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "none" });
+        expect(settledReport(task("leaf", { status: "canceled" }), tasks, undefined, { type: "instance", instanceId: "" })).toEqual({ kind: "none" });
+        expect(settledReport(task("done", { parentId: "branch", status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "report", target: { kind: "lead", instanceId: "d-lead", threadId: "m-branch" } });
+    });
 });
 
 describe("멈춘 세션의 작업", () =>
