@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, type ChannelScope, type Task } from "@os-playground/agents";
+import { blankConfig, THREAD_NOTES_CONSUMER, type ChannelScope, type Task } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelFeed, replyInThread } from "./channels";
@@ -14,6 +14,7 @@ import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { THREAD_TOOLS } from "./system-tools/thread";
 import { actOnTask } from "./tasks";
+import { deliverThreadNotes } from "./thread-notes";
 import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
@@ -374,6 +375,36 @@ describe("깨우는 규칙", () =>
             expect.stringContaining("「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
         ])));
         expect(await said(b.channel.sessionId)).toHaveLength(1);
+    });
+
+    it("다른 에이전트의 작업 스레드로 가는 끝남 알림은 같은 로그 이벤트를 두 번 넘겨도 한 번만 선다 — 빠른 길과 시계가 함께 넘겨도 부모의 담당자를 두 번 실행하지 않게", async () =>
+    {
+        const b = await board("두 번 넘김");
+        const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
+        const branchThread = taskOf(await call("task.claim", { task: branch }, await mentioned(b.scope, cast.lead))).thread ?? "";
+        const lead = { sessionId: (await threadSessions(branchThread))[0]?.id ?? "", instanceId: cast.lead };
+        const child = taskOf(await call("task.create", { title: "카피 쓰기", brief: "가을 카피 세 줄을 써 줘", parent: branch, candidate: "카피" }, lead)).id;
+
+        await actOnTask(child, { kind: "claim" }, { type: "instance", instanceId: cast.copy }, config);
+        expect(await taskNow(child)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.copy } });
+
+        const before = (await config.store.readTenantEvents(config.tenantId, 0, 1)).head;
+
+        // 작업 스레드 밖에서 끝내면 thread.closed 가 곧바로 덧붙고 넘어간다
+        expect((await actOnTask(child, { kind: "complete", result: "카피 세 줄" }, { type: "instance", instanceId: cast.copy }, config)).kind).toBe("ok");
+        const closed = (await config.store.readTenantEvents(config.tenantId, before, 100)).events.find((event) => event.kind === "thread.closed");
+        const reports = async (): Promise<number> => (await said(lead.sessionId)).filter((each) => each.text.includes("「카피 쓰기」 작업 스레드가 끝났어요")).length;
+
+        await vi.waitFor(async () => expect(await reports()).toBe(1));
+
+        // 시계가 같은 이벤트를 다시 넘긴다(다른 서버의 시계가 커서를 늦게 읽은 것과 같다)
+        const cursor = await config.store.readLogCursor(THREAD_NOTES_CONSUMER, config.tenantId);
+
+        await config.store.advanceLogCursor(THREAD_NOTES_CONSUMER, config.tenantId, cursor, (closed?.seq ?? 1) - 1);
+        await deliverThreadNotes(config);
+
+        expect(await reports()).toBe(1);
+        expect((await said(lead.sessionId)).find((each) => each.text.includes("「카피 쓰기」"))?.relay).toMatchObject({ via: "coordinator.send", note: `tenant-log:${closed?.seq ?? 0}` });
     });
 
     it("에이전트는 다른 에이전트를 멘션하지 못한다", async () =>

@@ -1,9 +1,10 @@
 import { channelTopic, reportTarget, THREAD_RESULT_LIMIT, threadTopic, type Actor, type Callable, type ReportTarget, type Task } from "@os-playground/agents";
 
 import { channelInfo, type ChannelInfo } from "./channel-context";
-import { sendToChannel } from "./channel-session";
+import { channelSession, sendToChannel } from "./channel-session";
 import { callIntoThread } from "./channels";
 import type { KernelConfig } from "./config";
+import { loadSession } from "./registry";
 import { relayMark, turnOptions } from "./system-tools/relay-chain";
 import { callableOf, scopeOf } from "./task-thread-open";
 import { appendThreadClosed } from "./thread-notes";
@@ -15,10 +16,37 @@ import { appendThreadClosed } from "./thread-notes";
  * ⚠ 보고의 꼬리표는 `coordinator.send` 다. 받은 이의 답은 보고한 스레드에 서기만 하고 담당자를 실행하지 않는다(`replyThreadOf`).
  */
 
-/** 보고를 받을 이에게 보낸다. 하모니면 채널 세션, 부모를 담당한 에이전트면 그 작업 스레드 세션이다. 사람이면 아무도 실행하지 않는다 */
-const deliverReport = async (info: ChannelInfo, target: ReportTarget, report: { readonly text: string; readonly from: Callable; readonly sessionId?: string; readonly threadId?: string }, config: KernelConfig): Promise<string | undefined> =>
+/** 그 알림 번호의 보고가 받는 세션에 이미 섰으면 그 세션. 빠른 길과 시계가 같은 로그 이벤트를 함께 넘겨도 한 번만 서게 한다 */
+const alreadyNoted = async (info: ChannelInfo, target: ReportTarget, noteId: string, config: KernelConfig): Promise<string | undefined> =>
 {
-    const relay = relayMark("coordinator.send", report.from, { sessionId: report.sessionId ?? "", instanceId: report.from.instanceId }, report.threadId);
+    const record = target.kind === "coordinator"
+        ? await channelSession(info, config)
+        : target.kind === "lead" ? (await config.store.listSessions(config.tenantId, { threadIds: [target.threadId], instanceId: target.instanceId }))[0] : undefined;
+    const session = record === undefined ? undefined : await loadSession(record.id, config);
+    const noted = session?.events.some(({ event }) => (event.kind === "user.said" || event.kind === "user.queued") && event.relay?.note === noteId) === true;
+
+    return noted ? session?.id : undefined;
+};
+
+/**
+ * 보고를 받을 이에게 보낸다. 하모니면 채널 세션, 부모를 담당한 에이전트면 그 작업 스레드 세션이다. 사람이면 아무도 실행하지 않는다.
+ * `noteId` 를 주면(로그 이벤트에서 보낸 보고) 꼬리표에 싣고, 그 번호가 이미 선 세션에는 다시 보내지 않는다.
+ */
+const deliverReport = async (
+    info: ChannelInfo,
+    target: ReportTarget,
+    report: { readonly text: string; readonly from: Callable; readonly sessionId?: string; readonly threadId?: string; readonly noteId?: string },
+    config: KernelConfig,
+): Promise<string | undefined> =>
+{
+    const noted = report.noteId === undefined ? undefined : await alreadyNoted(info, target, report.noteId, config);
+
+    if (noted !== undefined)
+    {
+        return noted;
+    }
+
+    const relay = { ...relayMark("coordinator.send", report.from, { sessionId: report.sessionId ?? "", instanceId: report.from.instanceId }, report.threadId), ...(report.noteId === undefined ? {} : { note: report.noteId }) };
     const options = report.sessionId === undefined ? undefined : await turnOptions(report.sessionId, config);
     const message = { text: report.text, relay, ...(options === undefined ? {} : { options }) };
 
@@ -65,9 +93,11 @@ export const taskNoteTarget = async (info: ChannelInfo, rootId: string, config: 
     return task === undefined ? undefined : reportTarget(task, tasks, info.coordinator?.instanceId);
 };
 
-/** 끝난 작업 스레드의 알림을 부모를 담당한 에이전트의 작업 스레드에 보고로 보낸다. 보낸 세션을 돌려준다 */
-export const noteToLead = async (info: ChannelInfo, target: Extract<ReportTarget, { kind: "lead" }>, note: { readonly text: string; readonly agentId?: string; readonly threadId: string }, config: KernelConfig): Promise<string | undefined> =>
-    deliverReport(info, target, { text: note.text, from: callableOf(info, note.agentId ?? info.coordinator?.instanceId ?? ""), threadId: note.threadId }, config);
+/**
+ * 끝난 작업 스레드의 알림을 부모를 담당한 에이전트의 작업 스레드에 보고로 보낸다. 보낸 세션을 돌려준다. 알림 번호(`tenant-log:<번호>`)가 이미 선 세션에는 다시 보내지 않는다
+ */
+export const noteToLead = async (info: ChannelInfo, target: Extract<ReportTarget, { kind: "lead" }>, note: { readonly text: string; readonly agentId?: string; readonly threadId: string; readonly noteId: string }, config: KernelConfig): Promise<string | undefined> =>
+    deliverReport(info, target, { text: note.text, from: callableOf(info, note.agentId ?? info.coordinator?.instanceId ?? ""), threadId: note.threadId, noteId: note.noteId }, config);
 
 /** 끝낸 작업을 스레드에 적는다. 그 스레드 안의 세션이 끝냈으면 알림은 그 턴이 끝날 때 가고(`recordThreadTurn`), 밖에서 끝냈으면 지금 덧붙인다 */
 export const settleThread = async (task: Task, by: Actor, sessionId: string | undefined, config: KernelConfig, now: Date): Promise<void> =>
