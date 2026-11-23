@@ -10,9 +10,9 @@ import { channelStanding } from "./channel-access";
 import { channelPurpose, setChannelPurpose } from "./channel-purpose";
 import { kernelFor, type KernelConfig } from "./config";
 import { listSpaces, readDriveFile, writeDriveFile } from "./drive";
-import { changePlan, channelPlan } from "./plans";
 import { inviteToProject, openProject, projectMakerApps, removeFromProject, setProjectCoordinator } from "./projects";
 import { projectRules, setProjectRules } from "./project-rules";
+import { changeBoard, projectBoard } from "./project-tasks";
 import { changeProjectTrigger, projectTriggers, projectTriggerSecret } from "./project-triggers";
 import { forgetSessions } from "./sessions";
 import { hireInLedger } from "./testing/fixtures";
@@ -27,7 +27,7 @@ import { callWidgetTool, widgetList } from "./widget-calls";
 import { shareWidget } from "./widget-shares";
 
 /**
- * 프로젝트의 나머지 손잡이(2026-11-18, 사람의 결정: 모두 막는다). 말 · 승인 · 댓글처럼 목적 · 계획 · 코디네이터 바꾸기, 프로젝트 공간에 쓰기, 세션의
+ * 프로젝트의 나머지 손잡이(2026-11-18, 사람의 결정: 모두 막는다). 말 · 승인 · 댓글처럼 목적 · 보드 · 코디네이터 바꾸기, 프로젝트 공간에 쓰기, 세션의
  * 멈추기 · 대기열 · 백그라운드 작업 멈추기, 이름 바꾸기 · 보관 · 삭제도 프로젝트를 만든 사람만 한다. 다른 조직원은 읽기만 하고 답은 `view-only` 다.
  *
  * 나(소유자)가 프로젝트를 만들고, 동료(구성원)는 공개 프로젝트를 보기만 한다. 「참여하기」로 들어오는 길은 없다(2026-11-19). 판정은 녹화 없이 메모리 DB 로 몬다.
@@ -104,20 +104,21 @@ const colleagueDm = async (): Promise<string> =>
 
 describe("프로젝트의 나머지 손잡이", () =>
 {
-    it("프로젝트의 목적 · 계획은 만든 사람만 바꾸고, 코디네이터는 늘 하모니라 누구도 바꾸지 못한다(fixed)", async () =>
+    it("프로젝트의 목적 · 보드는 만든 사람만 바꾸고, 코디네이터는 늘 하모니라 누구도 바꾸지 못한다(fixed)", async () =>
     {
         const projectId = channel.kind === "project" ? channel.projectId : "";
 
         // 다른 조직원: 바꾸지 못하고, 화면이 고치는 손잡이를 세우지 않게 고칠 수 없다고 받는다
         expect(await setChannelPurpose(channel, "20대 캠퍼에게 알린다", colleague)).toEqual({ kind: "view-only" });
-        expect(await changePlan(channel, { kind: "add", title: "경쟁사 조사" }, colleague)).toEqual({ kind: "view-only" });
+        expect(await changeBoard(projectId, { kind: "create", draft: { title: "경쟁사 조사" } }, colleague)).toEqual({ kind: "view-only" });
         expect(await setProjectCoordinator(projectId, { type: "instance", instanceId: researcher }, colleague)).toBe("fixed");
         expect(await channelPurpose(channel, colleague)).toMatchObject({ editable: false });
-        expect(await channelPlan(channel, colleague)).toMatchObject({ editable: false });
+        expect(await projectBoard(projectId, colleague)).toMatchObject({ editable: false, tasks: [] });
 
         // 만든 사람: 바꾼다
         expect(await setChannelPurpose(channel, "20대 캠퍼에게 알린다", me)).toEqual({ kind: "saved", purpose: "20대 캠퍼에게 알린다" });
-        expect(await changePlan(channel, { kind: "add", title: "경쟁사 조사" }, me)).toMatchObject({ kind: "saved", items: [{ title: "경쟁사 조사" }] });
+        expect(await changeBoard(projectId, { kind: "create", draft: { title: "경쟁사 조사" } }, me)).toMatchObject({ kind: "ok", task: { title: "경쟁사 조사", status: "todo", createdBy: { type: "user" } } });
+        expect(await projectBoard(projectId, colleague)).toMatchObject({ editable: false, tasks: [{ title: "경쟁사 조사" }], cards: [{ title: "경쟁사 조사" }] });
         expect(await setProjectCoordinator(projectId, { type: "instance", instanceId: researcher }, me)).toBe("fixed");
         expect(await channelPurpose(channel, me)).toMatchObject({ purpose: "20대 캠퍼에게 알린다", editable: true });
     });
