@@ -5,6 +5,7 @@ import { appLogos } from "./app-logos";
 import { appSkills } from "./app-skills";
 import { appToolList, listApps } from "./apps";
 import type { KernelConfig } from "./config";
+import { definitionOfInstance } from "./instance-definition";
 import { isManagedDeployment } from "./managed";
 import { ownsDeployment } from "./project-control";
 import { toolPermissionsOfTenant, type ToolPolicies } from "./tool-permissions";
@@ -59,14 +60,7 @@ export const appCatalog = async (config: KernelConfig, only?: ReadonlyArray<stri
 
 /** 고용한 에이전트가 쓰는 에이전트 정의. 고정한 버전이 있으면 그 버전, 없으면 최신이다 */
 const definitionOf = async (deployment: AgentInstance, config: KernelConfig): Promise<AgentConfig | undefined> =>
-{
-    if (deployment.agentVersion !== undefined)
-    {
-        return (await config.store.getAgentVersion(config.tenantId, deployment.agentId, deployment.agentVersion))?.config;
-    }
-
-    return (await config.store.getAgent(config.tenantId, deployment.agentId))?.config;
-};
+    (await definitionOfInstance(deployment, config))?.config;
 
 export interface DeploymentToolsView
 {

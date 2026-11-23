@@ -21,6 +21,8 @@ export const AgentInstanceRow = Schema.Struct({
     home: Schema.String,
     hiredAt: Schema.String,
     agentVersion: Schema.optionalKey(Schema.Number),
+    /** 게시본으로 고용했으면 그 게시본(2026-11-23) */
+    listingId: Schema.optionalKey(Schema.String),
     initialMessage: Schema.optionalKey(Schema.String),
     budgetUsd: Schema.optionalKey(Schema.Number),
     status: Schema.Literals(["active", "paused", "archived"]),
@@ -38,14 +40,33 @@ export const AgentDetail = Schema.Struct({
     agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String, archived: Schema.optionalKey(Schema.Boolean) }),
     versions: Schema.Array(Version),
     instances: Schema.Array(AgentInstanceRow),
+    /** 이 정의의 조직 공유(2026-11-23). 공유한 적이 없으면 없다 */
+    listing: Schema.optionalKey(Schema.Struct({ id: Schema.String, version: Schema.Number, status: Schema.String })),
 });
 
 export type AgentDetail = typeof AgentDetail.Type;
 
+/** 우리 조직에 공유된 에이전트 한 줄(`GET /api/agent-listings`, 2026-11-23) */
+export const SharedAgentRow = Schema.Struct({ id: Schema.String, name: Schema.String, description: Schema.optionalKey(Schema.String), version: Schema.Number, mine: Schema.Boolean });
+
+export type SharedAgentRow = typeof SharedAgentRow.Type;
+
+/** 공유된 에이전트 하나(`GET /api/agent-listings/[id]`): 공유한 버전의 설정과 이 에이전트가 쓰는 앱 */
+export const SharedAgent = Schema.Struct({
+    listing: Schema.Struct({ id: Schema.String, name: Schema.String, description: Schema.optionalKey(Schema.String), version: Schema.Number, status: Schema.String, publishedAt: Schema.String }),
+    config: AgentConfig,
+    mine: Schema.Boolean,
+    apps: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, added: Schema.Boolean })),
+});
+
+export type SharedAgent = typeof SharedAgent.Type;
+
 export const InstanceChoice = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
-    agentId: Schema.String,
+    /** 내 정의로 고용했으면 그 정의. 게시본으로 고용했으면 비고 `listingId` 가 찬다(2026-11-23) */
+    agentId: Schema.optionalKey(Schema.String),
+    listingId: Schema.optionalKey(Schema.String),
     agentName: Schema.String,
     version: Schema.Number,
     status: Schema.Literals(["active", "paused", "archived"]),

@@ -17,7 +17,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
     const deployment = await getAgentInstance(id, kernel);
-    const agent = deployment === undefined ? undefined : await getAgent(deployment.agentId, kernel);
+    const agent = deployment?.agentId === undefined ? undefined : await getAgent(deployment.agentId, kernel);
 
     if (deployment === undefined || agent === undefined || isManaged(agent.config))
     {

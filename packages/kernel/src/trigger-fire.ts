@@ -5,6 +5,7 @@ import { triggerTitle, type ProjectTrigger } from "@os-playground/agents";
 import { callIntoThread } from "./channels";
 import type { KernelConfig } from "./config";
 import { payloadOf } from "./wake";
+import { instanceWithDefinition } from "./instance-definition";
 
 /**
  * 프로젝트의 트리거 줄 하나를 실행하는 길(2026-11-18). 스케줄러 · 웹훅(`project-triggers.ts`)과 앱 이벤트(`trigger-app-events.ts`)가 함께 지난다.
@@ -31,10 +32,9 @@ export type FireResult =
 /** 줄의 에이전트를 실행할 수 있는가. 보관한 고용한 에이전트 · 보관한 에이전트 정의 · 없는 고용한 에이전트는 실행하지 않는다 */
 const runnable = async (trigger: ProjectTrigger, config: KernelConfig): Promise<boolean> =>
 {
-    const instance = await config.store.getAgentInstance(config.tenantId, trigger.instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
+    const found = await instanceWithDefinition(trigger.instanceId, config);
 
-    return instance !== undefined && instance.status !== "archived" && agent !== undefined && agent.archived !== true;
+    return found !== undefined && found.instance.status !== "archived" && !found.definition.archived;
 };
 
 /**

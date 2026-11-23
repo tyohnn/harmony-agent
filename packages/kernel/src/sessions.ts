@@ -10,5 +10,7 @@ export { deleteSession, hasSession, listSessions, readSessionFile, renameSession
 export type { SessionSummary } from "./catalog";
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
+export { definitionOfInstance } from "./instance-definition";
+export type { InstanceDefinition } from "./instance-definition";
 export { runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 export type { AppWakeRun, EventResult, StatusResult, WakeEvent } from "./wake";

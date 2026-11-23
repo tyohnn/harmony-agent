@@ -15,6 +15,7 @@ import { seatPlaces } from "./seats";
 import { catchUp, markDrifted, tailSession } from "./session-tail";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
+import { sessionDefinition } from "./instance-definition";
 
 /**
  * 실행되는 세션의 자리. 실행되는 세션은 프로세스의 메모리에, 세션과 지난 이벤트는 DB(`config.store`)에 둔다.
@@ -84,9 +85,9 @@ export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord
         return undefined;
     }
 
-    const version = record.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, record.agentId ?? instance.agentId, record.agentVersion);
+    const definition = record.agentVersion === undefined ? undefined : await sessionDefinition(instance, record.agentId, record.agentVersion, config);
 
-    return { record: instance, ...(version === undefined ? {} : { definition: version.config }) };
+    return { record: instance, ...(definition === undefined ? {} : { definition }) };
 };
 
 export interface LiveSession

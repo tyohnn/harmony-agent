@@ -38,6 +38,8 @@ export {
 } from "./sessions";
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
+export { definitionOfInstance } from "./sessions";
+export type { InstanceDefinition } from "./sessions";
 export { setDeploymentStatus, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
