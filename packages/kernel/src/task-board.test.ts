@@ -405,6 +405,16 @@ describe("깨우는 규칙", () =>
         await actOnTask(goal, { kind: "cancel" }, { type: "instance", instanceId: cast.harmony }, config);
         expect(await cards()).toEqual([expect.objectContaining({ taskId: goal, status: "canceled" })]);
     });
+
+    it("채널 본문은 코디네이터의 채널 세션이 열린 때를 싣는다 — 화면이 뿌리 작업의 카드를 그 세션의 대화 속 그 때에 끼우게(이벤트의 시각은 열린 때부터 잰다)", async () =>
+    {
+        const b = await board("열린 때");
+        const opened = await config.store.getSession(config.tenantId, b.channel.sessionId);
+        const ref = (await channelFeed(b.scope, config))?.channelSession;
+
+        expect(ref).toMatchObject({ sessionId: b.channel.sessionId });
+        expect(Date.parse(ref?.startedAt ?? "")).toBe(Date.parse(opened?.header.recordedAt ?? "-"));
+    });
 });
 
 describe("작업 도구의 글", () =>

@@ -69,6 +69,10 @@ export interface ChannelSessionRef
 {
     readonly sessionId: string;
     readonly status: SessionSummary["status"];
+    /**
+     * 그 세션이 열린 때(2026-11-23, 보드 4단계). 세션의 이벤트 시각은 이때부터 잰 밀리초라, 화면이 뿌리 작업의 카드를 대화의 그 때에 끼울 때 이 값을 더한다
+     */
+    readonly startedAt: string;
 }
 
 export interface ChannelFeed
@@ -202,7 +206,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     return {
         channel,
         name: context.name,
-        ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status } }),
+        ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status, startedAt: lead.startedAt } }),
         roster: context.roster,
         mentionable,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
