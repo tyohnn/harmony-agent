@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { missingApps, shareMenu, shareToast } from "./agentShare";
+import { missingApps, shareMenu, shareToast, type OwnListing } from "./agentShare";
 
 describe("에이전트의 조직 공유가 화면에 세우는 것", () =>
 {
     it("공유한 적 없거나 거둔 에이전트는 「조직에 공유」, 공유 중이면 「공유 거두기」이고 원본이 더 새것이면 「새 버전 공유」가 앞에 선다", () =>
     {
-        const labels = (version: number, listing?: { readonly version: number; readonly status: string }): ReadonlyArray<string> =>
+        const labels = (version: number, listing?: Omit<OwnListing, "id">): ReadonlyArray<string> =>
             shareMenu({ version }, listing === undefined ? undefined : { id: "l-1", ...listing }).map((item) => item.label);
 
         expect(labels(1)).toEqual(["조직에 공유"]);

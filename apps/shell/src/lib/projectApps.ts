@@ -1,4 +1,4 @@
-import { appsToLoad, type AgentConfig } from "@os-playground/agents";
+import { appsToLoad, editsDefinition, type AgentConfig } from "@os-playground/agents";
 
 /** 연결 하나의 상태(`components/apps/connection.ts` 의 `ConnectionState` 와 같다) */
 type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
@@ -75,7 +75,7 @@ export const projectApps = (input: ProjectAppsInput): ReadonlyArray<ProjectAgent
         const choice = input.choices.find((item) => item.id === agent.instanceId);
         const source = choice?.agentId === undefined ? undefined : input.definitions.get(choice.agentId);
         // ⚠ 게시본으로 고용한 에이전트(`agentId` 가 없다, 2026-11-23)는 정의를 고치지 못한다
-        const base = { instanceId: agent.instanceId, name: agent.name, lead: agent.lead, editable: choice?.harmony !== true && choice?.agentId !== undefined, ...(choice?.agentId === undefined ? {} : { agentId: choice.agentId }) };
+        const base = { instanceId: agent.instanceId, name: agent.name, lead: agent.lead, editable: choice !== undefined && choice.harmony !== true && choice.agentId !== undefined && editsDefinition(choice), ...(choice?.agentId === undefined ? {} : { agentId: choice.agentId }) };
 
         // ⚠ 게시본으로 고용한 에이전트는 그 게시본 버전의 앱 칸을 읽는다(창구가 `listingApps` 로 싣는다, 칸이 없으면 옛 정의처럼 설치한 앱 모두)
         const config = source !== undefined

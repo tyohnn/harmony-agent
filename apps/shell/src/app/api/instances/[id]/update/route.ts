@@ -1,5 +1,6 @@
 import { updateHiredInstance } from "@os-playground/kernel";
 
+import { instanceRow } from "../../../_lib/instanceRow";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
@@ -22,6 +23,6 @@ export const POST = asPerson(async (_request, { params }: Params, kernel): Promi
         case "archived":
             return Response.json({ error: "보관한 에이전트는 업데이트할 수 없어요." }, { status: 409 });
         default:
-            return Response.json({ ...updated, tenantId: undefined });
+            return Response.json(instanceRow(updated));
     }
 });

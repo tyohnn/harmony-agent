@@ -1,3 +1,5 @@
+import { hasUnsharedVersion, type AgentListingStatus } from "@os-playground/agents";
+
 /**
  * 에이전트의 조직 공유가 화면에 세우는 것(2026-11-23, `docs/decisions/2026-11-23-에이전트는-게시본으로-조직에-공유하고-그대로-고용한다.md`). 판정은 도메인의
  * `agent-listing.ts` 이고, 여기서는 화면의 단추 · 배지 · 글을 고른다.
@@ -17,7 +19,7 @@ export interface OwnListing
 {
     readonly id: string;
     readonly version: number;
-    readonly status: string;
+    readonly status: AgentListingStatus;
 }
 
 /**
@@ -37,7 +39,7 @@ export const shareMenu = (agent: { readonly version: number; readonly archived?:
     }
 
     return [
-        ...(agent.version > listing.version ? [{ action: "republish" as const, label: "새 버전 공유" }] : []),
+        ...(hasUnsharedVersion(agent, listing) ? [{ action: "republish" as const, label: "새 버전 공유" }] : []),
         { action: "withdraw", label: "공유 거두기" },
     ];
 };

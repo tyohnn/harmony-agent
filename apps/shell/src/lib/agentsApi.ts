@@ -41,7 +41,7 @@ export const AgentDetail = Schema.Struct({
     versions: Schema.Array(Version),
     instances: Schema.Array(AgentInstanceRow),
     /** 이 정의의 조직 공유(2026-11-23). 공유한 적이 없으면 없다 */
-    listing: Schema.optionalKey(Schema.Struct({ id: Schema.String, version: Schema.Number, status: Schema.String })),
+    listing: Schema.optionalKey(Schema.Struct({ id: Schema.String, version: Schema.Number, status: Schema.Literals(["published", "withdrawn", "in_review", "rejected"]) })),
 });
 
 export type AgentDetail = typeof AgentDetail.Type;

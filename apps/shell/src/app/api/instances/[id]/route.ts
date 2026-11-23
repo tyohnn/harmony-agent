@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { isManaged } from "@os-playground/agents";
 import { agentVersions, getAgent, getAgentInstance, hiredListing } from "@os-playground/kernel";
 
+import { instanceRow } from "../../_lib/instanceRow";
 import { asPerson } from "../../_lib/kernel";
 
 /**
@@ -31,7 +32,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
         return hired === undefined
             ? Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 })
             : Response.json({
-                deployment: { ...deployment, tenantId: undefined },
+                deployment: instanceRow(deployment),
                 listing: { id: hired.listing.id, name: hired.listing.name, version: hired.listing.version, status: hired.listing.status, ...(hired.newer === undefined ? {} : { newer: hired.newer }) },
             });
     }
@@ -46,7 +47,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
     const versions = await agentVersions(agent.id, kernel);
 
     return Response.json({
-        deployment: { ...deployment, tenantId: undefined },
+        deployment: instanceRow(deployment),
         agent: { id: agent.id, name: agent.config.name, version: agent.version, archived: agent.archived === true, versions: versions.map((item) => item.version) },
     });
 });

@@ -13,13 +13,11 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    const person = kernel.principal.kind === "person" ? kernel.principal.userId : "";
-
     return Response.json((await orgListings(kernel)).map((listing) => ({
         id: listing.id,
         name: listing.name,
         ...(listing.description === undefined ? {} : { description: listing.description }),
         version: listing.version,
-        mine: listing.publishedBy === person,
+        mine: listing.mine,
     })));
 });
