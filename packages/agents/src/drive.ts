@@ -19,10 +19,8 @@ import { isChannelMember, seesChannel } from "./visibility";
  * ⚠ **에이전트 공간(`agent`)과 DM 공간(`dm`)도 조직 드라이브의 칸이다**(2026-11-06, 사람의 결정). 에이전트 공간은 고용한 에이전트마다 하나이고
  *    조직의 사람과 그 고용한 에이전트가 읽고 조직 소유자만 쓴다(보안 리뷰 2026-11-06). DM 공간은 (사람, 고용한 에이전트)마다 하나이고 그 사람과 그 고용한 에이전트만 읽고 쓴다. 소유자도 보지 못한다.
  *    에이전트의 메모리는 이 공간들의 `memory/` 폴더다(`memory.ts`).
- */
-/**
- * 공간의 범위. ⚠ `kind` 넷(`org` · `project` · `agent` · `dm`)은 DB 의 `drive_space_kind_check` · `drive_space_check` 와 짝이다
- * (`20261123001000_drop_teams.sql` 이 팀 공간 `team` 과 그 칸 · 줄을 지웠다). 한쪽을 고치면 다른 쪽도 고친다.
+ * ⚠ 공간의 범위(`SpaceScope`)의 `kind` 넷(`org` · `project` · `agent` · `dm`)은 DB 의 `drive_space_kind_check` · `drive_space_check` 와 짝이다
+ *    (`20261123001000_drop_teams.sql` 이 팀 공간 `team` 과 그 칸 · 줄을 지웠다). 한쪽을 고치면 다른 쪽도 고친다.
  */
 export const SpaceScope = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("org") }),
