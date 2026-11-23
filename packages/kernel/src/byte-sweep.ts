@@ -1,3 +1,5 @@
+import { validObjectKey, type QueuedSweep } from "@os-playground/agents";
+
 import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
 import { errorText } from "./failure";
 
@@ -6,41 +8,66 @@ import { errorText } from "./failure";
  * DB 의 줄을 지운 쪽(지금은 팀을 지운 마이그레이션 `20261123001000`)이 그 버전이 가리키던 객체 키를 대기열에 남기고, 서버가 뜰 때 이 파일이
  * 바이트 저장소에서 지운 뒤 대기열에서 뺀다. 마이그레이션의 SQL 은 바이트 저장소에 닿지 못하기 때문이다.
  *
+ * ⚠ **바이트를 지우는 일은 되돌릴 수 없어 넣는 쪽을 믿지 않고 지우기 전에 다시 판정한다**(보안 리뷰 2026-11-23, `deletable`). 키가 바이트 저장소의
+ *    꼴(`validObjectKey`)이고 그 조직의 드라이브 키(`drive/<조직>/`)이며 그 조직의 지금 파일 · 버전이 가리키지 않을(`inUse`) 때만 지운다.
+ *    어긋나는 키는 지우지 않고 대기열에서만 빼며 그 수를 로그에 남긴다.
  * ⚠ **지우지 못한 키는 대기열에 남는다.** 바이트 저장소가 닫혔거나(`closed`) 잠시 실패해도 키를 잃지 않고 다음에 뜰 때 다시 지운다.
  *    바이트 저장소의 `remove` 는 없는 키도 조용히 넘기므로, 지운 뒤 대기열에서 빼다 끊겨도 다시 지우면 된다.
- * ⚠ 판정은 지나지 않는다. 대기열에 든 키는 어느 버전도 가리키지 않는 바이트이고, 넣는 쪽이 그것을 지킨다(도메인의 `ByteSweepStore`).
- * ⚠ 키 · 경로는 찍지 않는다. 조직마다 지운 수와 지우지 못한 수만 찍는다.
+ * ⚠ 키 · 경로는 찍지 않는다. 조직마다 지운 수 · 지우지 않고 뺀 수 · 지우지 못한 수만 찍는다.
  */
 
 /** 한 번에 읽는 키의 수 */
 const ROUND = 200;
 
-/** 그 조직의 대기열에서 `limit` 개까지 바이트를 지우고 대기열에서 뺀다. 지운 수와 지우지 못한 수를 돌려준다 */
-export const sweepBytes = async (config: KernelConfig, limit: number = ROUND): Promise<{ readonly swept: number; readonly failed: number }> =>
+/** 한 번 비운 결과 */
+export interface SweepRound
 {
-    const keys = await config.store.listByteSweep(config.tenantId, limit);
-    const removed: Array<string> = [];
+    /** 바이트 저장소에서 지우고 대기열에서 뺀 수 */
+    readonly swept: number;
+    /** 판정에 어긋나 지우지 않고 대기열에서만 뺀 수 */
+    readonly skipped: number;
+    /** 바이트 저장소가 지우지 못해 대기열에 남긴 수 */
+    readonly failed: number;
+}
 
-    for (const key of keys)
+/** 지워도 되는 키인가. 그 조직의 드라이브 키이고 꼴이 맞으며 아무 파일 · 버전도 가리키지 않아야 한다 */
+const deletable = (entry: QueuedSweep, tenantId: string): boolean =>
+    !entry.inUse && validObjectKey(entry.key) && entry.key.startsWith(`drive/${tenantId}/`);
+
+/** 그 조직의 대기열에서 `limit` 개까지 판정하고 지운 뒤 대기열에서 뺀다 */
+export const sweepBytes = async (config: KernelConfig, limit: number = ROUND): Promise<SweepRound> =>
+{
+    const entries = await config.store.listByteSweep(config.tenantId, limit);
+    const skipped = entries.filter((entry) => !deletable(entry, config.tenantId)).map((entry) => entry.key);
+    const removed: Array<string> = [];
+    let failed = 0;
+
+    for (const entry of entries.filter((each) => deletable(each, config.tenantId)))
     {
         try
         {
-            await config.bytes.remove(key);
-            removed.push(key);
+            await config.bytes.remove(entry.key);
+            removed.push(entry.key);
         }
         catch
         {
             // ⚠ 대기열에 남겨 다음에 다시 지운다
+            failed += 1;
         }
     }
 
-    const swept = await config.store.clearByteSweep(config.tenantId, removed);
+    if (skipped.length > 0)
+    {
+        console.warn(`[kernel] 지울 바이트 가운데 ${skipped.length}개는 남의 조직 키이거나 꼴이 틀리거나 아직 쓰는 키라 지우지 않고 대기열에서만 뺐어요(${config.tenantId})`);
+    }
 
-    return { swept, failed: keys.length - removed.length };
+    const cleared = await config.store.clearByteSweep(config.tenantId, [...removed, ...skipped]);
+
+    return { swept: Math.min(removed.length, cleared), skipped: skipped.length, failed };
 };
 
 /**
- * 서버가 뜰 때 조직마다 대기열을 비운다. 한 번에 `ROUND` 개씩 지우고, 더 지울 것이 없거나 하나라도 지우지 못하면 그 조직은 멈춘다
+ * 서버가 뜰 때 조직마다 대기열을 비운다. 한 번에 `ROUND` 개씩 판정하고, 더 읽을 것이 없거나 하나라도 지우지 못하면 그 조직은 멈춘다
  * (지우지 못한 키를 되풀이해 고르지 않게). 실패는 로그만 남기고 서버의 기동을 막지 않는다.
  */
 export const sweepAllBytes = async (env: KernelEnv): Promise<void> =>
@@ -57,7 +84,7 @@ export const sweepAllBytes = async (env: KernelEnv): Promise<void> =>
 
                 swept += round.swept;
 
-                if (round.failed > 0 || round.swept === 0)
+                if (round.failed > 0 || round.swept + round.skipped === 0)
                 {
                     if (swept > 0 || round.failed > 0)
                     {

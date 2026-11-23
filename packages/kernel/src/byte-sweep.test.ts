@@ -10,8 +10,9 @@ import { ensureTenant, localConfig, type KernelConfig } from "./config";
  * DB 와 바이트 저장소는 메모리 구현이다.
  */
 const OTHER = "00000000-0000-4000-8000-0000000000f2";
+const SPACE = "00000000-0000-4000-8000-0000000000f1";
 const at = "2026-11-23T00:00:00.000Z";
-const key = (tenant: string, file: string): string => `drive/${tenant}/00000000-0000-4000-8000-0000000000f1/${file}/v1`;
+const key = (tenant: string, file: string): string => `drive/${tenant}/${SPACE}/${file}/v1`;
 
 const fresh = async (bytes: ByteStore = memoryBytes()): Promise<KernelConfig> =>
 {
@@ -60,9 +61,26 @@ describe("지울 바이트의 대기열", () =>
         await config.store.queueByteSweep(config.tenantId, [mine], at);
         await config.store.queueByteSweep(OTHER, [theirs], at);
 
-        expect(await sweepBytes(config)).toEqual({ swept: 1, failed: 0 });
+        expect(await sweepBytes(config)).toMatchObject({ swept: 1, skipped: 0, failed: 0 });
         expect([...bytes.keys()]).toEqual([theirs]);
-        expect(await config.store.listByteSweep(OTHER, 10)).toEqual([theirs]);
+        expect((await config.store.listByteSweep(OTHER, 10)).map((row) => row.key)).toEqual([theirs]);
+    });
+
+    it("남의 조직의 키 · 꼴이 틀린 키 · 아직 가리키는 파일이 있는 키는 바이트 저장소에서 지우지 않고 대기열에서만 뺀다 — 되돌릴 수 없는 삭제가 판정을 지나게", async () =>
+    {
+        const bytes = memoryBytes();
+        const config = await fresh(bytes);
+        const space = await config.store.ensureSpace(config.tenantId, { id: SPACE, scope: { kind: "org" }, createdAt: at });
+        const [foreign, live] = [key(OTHER, "a"), key(config.tenantId, "b")];
+        const crooked = `drive/${config.tenantId}/../${SPACE}/c/v1`;
+
+        await put(bytes, [foreign, live]);
+        await config.store.writeDriveFile(config.tenantId, space?.id ?? "", { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "지침.md", blob: { key: live, size: 3, sha256: "a".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: "u" }, now: at });
+        await config.store.queueByteSweep(config.tenantId, [foreign, crooked, live], at);
+
+        expect(await sweepBytes(config)).toMatchObject({ swept: 0, skipped: 3, failed: 0 });
+        expect([...bytes.keys()].sort()).toEqual([foreign, live].sort());
+        expect(await config.store.listByteSweep(config.tenantId, 10)).toEqual([]);
     });
 
     it("바이트 저장소가 지우지 못한 키는 대기열에 남아 다음에 뜰 때 다시 지운다 — 닫힌 저장소에서 키를 잃지 않게", async () =>
@@ -74,10 +92,10 @@ describe("지울 바이트의 대기열", () =>
         await config.store.queueByteSweep(config.tenantId, [waiting], at);
         await sweepAllBytes({ ...config, bytes: closed });
 
-        expect(await config.store.listByteSweep(config.tenantId, 10)).toEqual([waiting]);
+        expect((await config.store.listByteSweep(config.tenantId, 10)).map((row) => row.key)).toEqual([waiting]);
 
         // ⚠ 저장소가 다시 열리면 지운다. 이미 없는 키도 조용히 넘긴다
-        expect(await sweepBytes(config)).toEqual({ swept: 1, failed: 0 });
+        expect(await sweepBytes(config)).toMatchObject({ swept: 1, failed: 0 });
         expect(await config.store.listByteSweep(config.tenantId, 10)).toEqual([]);
     });
 });
