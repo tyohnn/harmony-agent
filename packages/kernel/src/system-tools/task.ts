@@ -49,6 +49,9 @@ export const taskRefusalText = (reason: string): string => (reason in REFUSALS ?
 
 const taskId = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "작업 번호(task_list · task_create 의 답)" });
 
+/** 모든 작업 도구의 설명 끝에 붙인다(2026-11-23, 2단계가 넘긴 것). 번호는 화면과 도구가 쓰는 값이라 사람에게 옮기면 읽히지 않는다 */
+const NO_IDS = " 작업 번호는 사람에게 말하지 않고 제목으로 부른다.";
+
 const nameOf = (info: ChannelInfo, id: string): string => info.names.get(id) ?? id;
 
 /** 작업 한 줄. 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다 */
@@ -118,7 +121,7 @@ const answer = async (outcome: TaskOutcome, info: ChannelInfo, config: KernelCon
 
 export const taskList = defineTool({
     name: "task.list",
-    description: "프로젝트의 보드(작업 트리)를 읽는다. 작업마다 번호 · 제목 · 상태(todo · in_progress · blocked · done · failed · canceled) · 깊이 · 부모 · 브리프 · 담당자 · 담당 후보 · 앞선 작업 · 기다리는 작업(waitingOn) · 막힘 · 결과 · 작업 스레드가 있다. channel 을 비우면 이 세션의 프로젝트다.",
+    description: `프로젝트의 보드(작업 트리)를 읽는다. 작업마다 번호 · 제목 · 상태(todo · in_progress · blocked · done · failed · canceled) · 깊이 · 부모 · 브리프 · 담당자 · 담당 후보 · 앞선 작업 · 기다리는 작업(waitingOn) · 막힘 · 결과 · 작업 스레드가 있다. channel 을 비우면 이 세션의 프로젝트다.${NO_IDS}`,
     input: Schema.Struct({ channel: Schema.optionalKey(channel) }),
     access: "deployment",
     readOnly: true,
@@ -153,7 +156,7 @@ const writable = async (id: string, caller: ToolCaller, config: KernelConfig): P
 
 export const taskCreate = defineTool({
     name: "task.create",
-    description: `프로젝트의 보드에 작업을 만든다. parent 를 비우면 뿌리 작업(목표)이고 하모니만 만든다. parent 를 주면 그 아래 자식 작업이고 부모의 담당자만 만든다. 새 작업은 할 일(todo)로 선다. needs 는 이 작업이 기다리는 같은 프로젝트의 작업이고, candidate 는 담당 후보(그 에이전트와 사람만 담당한다)다. thread 를 주면 이미 있는 스레드를 작업으로 올린다: 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다. 트리는 4단계, 자식은 15개, 프로젝트의 작업은 300개까지다. 담당 후보가 있거나 자식 작업인 할 일은 앞선 작업이 끝나 준비되면 커널이 그 후보나 쉬고 있는 에이전트에게 맡긴다. 만든 작업을 돌려준다.`,
+    description: `프로젝트의 보드에 작업을 만든다. parent 를 비우면 뿌리 작업(목표)이고 하모니만 만든다. parent 를 주면 그 아래 자식 작업이고 부모의 담당자만 만든다. 새 작업은 할 일(todo)로 선다. needs 는 이 작업이 기다리는 같은 프로젝트의 작업이고, candidate 는 담당 후보(그 에이전트와 사람만 담당한다)다. thread 를 주면 이미 있는 스레드를 작업으로 올린다: 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다. 트리는 4단계, 자식은 15개, 프로젝트의 작업은 300개까지다. 담당 후보가 있거나 자식 작업인 할 일은 앞선 작업이 끝나 준비되면 커널이 그 후보나 쉬고 있는 에이전트에게 맡긴다. 만든 작업을 돌려준다.${NO_IDS}`,
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
         title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(TASK_TEXT_LIMITS.title)).annotate({ description: "작업 한 줄. 명령형으로 적는다(「카피 쓰기」)" }),
@@ -210,7 +213,7 @@ const acting = <Input extends ToolInput>(spec: {
 }): SystemTool =>
     defineTool({
         name: spec.name,
-        description: spec.description,
+        description: `${spec.description}${NO_IDS}`,
         input: spec.input,
         access: "deployment",
         readOnly: false,

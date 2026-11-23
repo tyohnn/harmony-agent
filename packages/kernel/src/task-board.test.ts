@@ -7,7 +7,7 @@ import { channelFeed, replyInThread } from "./channels";
 import type { KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
-import { taskRefusalText } from "./system-tools/task";
+import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { actOnTask } from "./tasks";
 import { deliverThreadNotes } from "./thread-notes";
 import { callTool, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
@@ -409,6 +409,10 @@ describe("깨우는 규칙", () =>
 
 describe("작업 도구의 글", () =>
 {
+    it("작업 도구는 모두 작업 번호를 사람에게 말하지 말고 제목으로 부르라고 적는다 — 번호는 화면과 도구가 쓰는 값이다", () =>
+    {
+        expect(TASK_TOOLS.filter((tool) => !tool.description.includes("작업 번호는 사람에게 말하지 않고 제목으로 부른다")).map((tool) => tool.name)).toEqual([]);
+    });
 
     it("모르는 거절의 이유는 영문 코드를 싣지 않고 다시 읽으라고만 알린다 — 모델이 사람에게 옮기는 글에 코드가 새지 않게", () =>
     {
