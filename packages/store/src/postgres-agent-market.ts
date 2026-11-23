@@ -128,7 +128,9 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                 }
 
                 await client.query(
-                    "insert into os.agent_market_version (listing_id, version, config, review, submitted_at) values ($1, $2, $3, 'in_review', $4) on conflict (listing_id, version) do nothing",
+                    `insert into os.agent_market_version (listing_id, version, config, review, submitted_at) values ($1, $2, $3, 'in_review', $4)
+                     on conflict (listing_id, version) do update set review = 'in_review', reject_reason = null, reviewed_at = null, reviewed_by = null, submitted_at = excluded.submitted_at
+                     where os.agent_market_version.review = 'rejected'`,
                     [listing.id, input.version, JSON.stringify(input.config), input.now],
                 );
                 await client.query(

@@ -112,6 +112,21 @@ export const agentMarketContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.listTenantMarketListings(A, { agentId: source.agentId })).toHaveLength(1);
     });
 
+    it("거절된 버전을 거뒀다가 다시 올리면 그 버전은 이유 없이 심사 중으로 돌아간다", async () =>
+    {
+        const store = await ready();
+        const source = await sourceIn(store, A);
+        const listing = await store.submitMarketVersion(A, submitting(source.agentId, 1, source.v1, 2));
+        const listingId = listing?.id ?? "";
+
+        await store.decideMarketVersion(listingId, 1, { review: "rejected", by: "reviewer", now: at(3), reason: "설명이 부족해요" });
+        await store.withdrawMarketListing(A, listingId, at(4));
+
+        expect(await store.submitMarketVersion(A, submitting(source.agentId, 1, source.v1, 5))).toMatchObject({ withdrawn: false, latestVersion: 1, latestReview: "in_review" });
+        expect(await store.getMarketListing(listingId)).not.toHaveProperty("rejectReason");
+        expect((await store.listMarketListings({ inReview: true })).map((row) => row.id)).toContain(listingId);
+    });
+
     it("마켓 게시본의 올린 사람은 바뀌지 않고, 같은 정의를 다른 사람이 올리면 받지 않는다", async () =>
     {
         const store = await ready();

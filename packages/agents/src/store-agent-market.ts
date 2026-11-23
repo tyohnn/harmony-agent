@@ -53,7 +53,7 @@ export interface MarketListingFilter
 export interface AgentMarketStore
 {
     /**
-     * 사람이 한 버전을 올린다. 처음이면 줄을 세우고, 그 버전이 없으면 심사 중으로 더하며, 줄의 마지막 버전 · 갈래를 바꾸고 거둠을 푼다.
+     * 사람이 한 버전을 올린다. 처음이면 줄을 세우고, 그 버전이 없으면 심사 중으로 더하고 거절된 버전이면 심사 중으로 되돌리며, 줄의 마지막 버전 · 갈래를 바꾸고 거둠을 푼다.
      * 그 조직의 정의가 아니거나 그 정의의 줄을 다른 사람이 올렸으면 `undefined` 다(올린 사람은 바꾸지 않는다). 누가 올릴 수 있는지(`marketPublishVerdict` · `marketAppsVerdict`)는 커널이 본다
      */
     submitMarketVersion(tenantId: string, input: NewMarketVersion): Promise<MarketListing | undefined>;

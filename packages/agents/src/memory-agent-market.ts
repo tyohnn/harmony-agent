@@ -68,9 +68,18 @@ export const memoryAgentMarket = (state: LedgerState, save: () => void): AgentMa
 
             const id = found?.id ?? input.id;
 
-            if (versionOf(state, id, input.version) === undefined)
+            const existing = versionOf(state, id, input.version);
+
+            if (existing === undefined)
             {
                 addVersion({ listingId: id, version: input.version, config: input.config, review: "in_review", submittedAt: input.now });
+            }
+            else if (existing.review === "rejected")
+            {
+                // ⚠ 거절된 버전을 다시 올리면 심사 중으로 되돌린다(이유 · 심사한 때는 걷는다)
+                const { rejectReason: _reason, reviewedAt: _at, reviewedBy: _by, ...kept } = existing;
+
+                state.marketVersions[id] = (state.marketVersions[id] ?? []).map((row) => (row.version === input.version ? { ...kept, review: "in_review", submittedAt: input.now } : row));
             }
 
             const { withdrawn: _gone, ...rest } = found ?? { id, publisher: { kind: "person", tenantId, userId: input.publishedBy, agentId: input.agentId }, latestVersion: input.version, publishedAt: input.now, withdrawn: false };
