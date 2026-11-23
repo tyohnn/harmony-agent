@@ -131,16 +131,6 @@ function ItemRows({ items, loading = false, onOpen, empty }: {
     );
 }
 
-const toMarket = (row: MarketAgentRow) => ({
-    id: row.id,
-    name: row.name,
-    ...(row.description === undefined ? {} : { description: row.description }),
-    categories: row.categories,
-    publisherName: row.publisherName,
-    operator: row.operator,
-    mine: row.mine,
-});
-
 /**
  * ⚠ 내 에이전트 · 우리 조직 · 마켓의 목록은 서버가 읽어 넘긴다(`_lib/loadAgents.ts`). 오기 전(`agents === null`, 페이지의 `<Suspense>` 가 그리는 얼굴)에는
  *    추천과 묶음이 같은 자리에 막대로 선다.
@@ -158,7 +148,7 @@ export function AgentExplore({ agents, shared, market }: {
 
     const items = exploreItems(
         (agents ?? []).map((agent) => ({ id: agent.id, name: agent.config.name, ...(agent.config.description === undefined ? {} : { description: agent.config.description }), deployments: agent.instances, ...(agent.archived === undefined ? {} : { archived: agent.archived }) })),
-        market.map(toMarket),
+        market,
         shared,
     );
     const searching = query.trim() !== "";
