@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { blankConfig, memoryStore, type AgentConfig } from "@os-playground/agents";
+import { blankConfig, memoryStore, OPERATOR_AGENTS, type AgentConfig } from "@os-playground/agents";
 import type { InstallationSource } from "@os-playground/apps";
 
 import { decideMarketListing, ensureOperatorListings, hiredMarket, hireMarketListing, marketListings, marketListingView, marketReviewQueue, publishToMarket, withdrawFromMarket } from "./agent-market";
@@ -240,6 +240,11 @@ describe("에이전트 마켓플레이스", () =>
         expect(reviewer).toMatchObject({ publisherName: "기본 제공", operator: true, mine: false, version: 1, categories: ["engineering"] });
         expect(await hireMarketListing(reviewer?.id ?? "", { name: "우리 리뷰어" }, neighbor)).toMatchObject({ marketListingId: reviewer?.id, agentVersion: 1 });
         expect(await withdrawFromMarket(reviewer?.id ?? "", owner)).toBeUndefined();
+
+        // 운영의 정의에서 열쇠를 지우면 그 게시본은 거두지만, 이미 고용한 에이전트는 남는다
+        await ensureOperatorListings(owner.store, new Date(), OPERATOR_AGENTS.filter((entry) => entry.key !== "reviewer"));
+        expect((await marketListings(neighbor)).map((row) => row.name)).not.toContain("코드 리뷰어");
+        expect((await marketListings(neighbor)).filter((row) => row.operator)).toHaveLength(5);
     });
 
     it("마켓 게시본으로 고용한 에이전트를 프로젝트에 더하면 올린 사람이 적은 트리거가 꺼진 채 복사되고, 받은 사람이 켜야 돈다", async () =>

@@ -17,6 +17,7 @@ import {
     type MarketCategory,
     type MarketListing,
     type MarketReview,
+    type OperatorAgent,
     type SourceKind,
     type Store,
     type UnlistedApp,
@@ -313,13 +314,16 @@ export const decideMarketListing = async (
 
 /**
  * 운영의 마켓 게시본을 맞춘다(`operator-agents.ts`). 서버가 뜰 때 한 번 호출하고 멱등이다: 열쇠마다 한 줄이고 설정이 바뀌었을 때만 새 버전을 더한다.
+ * 코드에서 지운 열쇠의 게시본은 거둔다(이미 고용한 에이전트는 그 버전으로 돈다).
  * 실패는 로그만 남긴다(탐색에 운영의 줄이 서지 않을 뿐이다).
  */
-export const ensureOperatorListings = async (store: Store, now: Date): Promise<ReadonlyArray<MarketListing>> =>
+export const ensureOperatorListings = async (store: Store, now: Date, agents: ReadonlyArray<OperatorAgent> = OPERATOR_AGENTS): Promise<ReadonlyArray<MarketListing>> =>
 {
     const made: Array<MarketListing> = [];
 
-    for (const entry of OPERATOR_AGENTS)
+    await store.withdrawOperatorListings(agents.map((entry) => entry.key), now.toISOString());
+
+    for (const entry of agents)
     {
         made.push(await store.syncOperatorListing({ id: randomUUID(), key: entry.key, config: entry.config, categories: entry.categories, now: now.toISOString() }));
     }
