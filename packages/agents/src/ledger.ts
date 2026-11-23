@@ -141,7 +141,7 @@ export interface LedgerState
     permissionRules: Record<string, StoredPermissionRule>;
     /** (조직, 사람, 종류, 번호)마다 사람이 DM 에서 끈 커넥터 · 스킬(2026-11-11) */
     turnedOff: Record<string, StoredToggle>;
-    /** (조직, 객체 키)마다 지울 바이트(2026-11-23). 파일 DB 가 옛 팀 공간의 줄을 버릴 때 그 바이트를 넣는다 */
+    /** (조직, 객체 키)마다 지울 바이트(2026-11-23). 파일 DB 는 옛 팀 공간의 줄을 버리기만 하고 여기에 넣지 않는다(`file-store.ts` 의 `withoutTeams`) */
     byteSweep: Record<string, QueuedByte>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
