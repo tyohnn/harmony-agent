@@ -276,7 +276,7 @@ export const paths = {
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
     appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
-    /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
+    /** 연결을 모아 본다. `me`(호출한 사람)만이다. 채널의 연결(`team:` · `project:`)은 2026-11-18 에 걷었다 */
     connectionsApi: (): string => "/api/connections?for=me",
     /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,

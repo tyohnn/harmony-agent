@@ -27,8 +27,8 @@ export type ToggleSeat =
     | { readonly kind: "project"; readonly projectId: string };
 
 /**
- * DB 에 적는 자리의 키(`dm:<고용한 에이전트>:<사람>` · `project:<프로젝트>`). 마이그레이션의 `turned_off_seat_check` 와 짝이다.
- * 걷은 팀 채널의 키(`team:<팀>`)는 검사 제약에 남아도 더 적지 않는다(2026-11-20)
+ * DB 에 적는 자리의 키(`dm:<고용한 에이전트>:<사람>` · `project:<프로젝트>`). 마이그레이션의 `turned_off_seat_check` 와 짝이다
+ * (`20261123001000_drop_teams.sql` 이 걷은 팀 채널의 키 `team:<팀>` 를 그 검사에서 빼고 남은 줄을 지웠다).
  */
 export const toggleSeatKey = (seat: ToggleSeat): string =>
 {
