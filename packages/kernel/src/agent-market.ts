@@ -102,7 +102,7 @@ export const myMarketListing = async (agentId: string, config: KernelConfig): Pr
 export type MarketPublishOutcome =
     | { readonly ok: true; readonly listing: MarketListing }
     | { readonly ok: false; readonly reason: "missing" | "archived" | "current" | "apps-unset" }
-    | { readonly ok: false; readonly reason: "not-store"; readonly apps: ReadonlyArray<UnlistedApp> };
+    | { readonly ok: false; readonly reason: "not-store"; readonly apps: ReadonlyArray<UnlistedApp & { readonly name: string }> };
 
 /**
  * 내 정의의 지금 버전을 마켓에 올린다(처음이면 「마켓플레이스에 게시」, 있으면 새 버전). 올린 버전은 심사 중으로 서고, 앞서 통과한 버전은 그대로 선다.
@@ -119,12 +119,15 @@ export const publishToMarket = async (agentId: string, categories: ReadonlyArray
         return { ok: false, reason: verdict === "publish" || verdict === "republish" ? "missing" : verdict };
     }
 
-    const installed = new Map<string, SourceKind>((await myInstallations(config)).map((row) => [row.manifest.id, row.source === undefined ? undefined : { kind: row.source.kind }]));
+    const rows = await myInstallations(config);
+    const installed = new Map<string, SourceKind>(rows.map((row) => [row.manifest.id, row.source === undefined ? undefined : { kind: row.source.kind }]));
+    const names = new Map(rows.map((row) => [row.manifest.id, row.manifest.name]));
     const apps = marketAppsVerdict(agent.config, installed);
 
+    // ⚠ 빼야 할 앱은 화면이 이름으로 보인다. 이름은 올리는 사람이 추가한 줄에서 읽고, 추가하지 않은 앱은 번호다
     if (!apps.ok)
     {
-        return apps;
+        return apps.reason === "apps-unset" ? apps : { ...apps, apps: apps.apps.map((app) => ({ ...app, name: names.get(app.id) ?? app.id })) };
     }
 
     const listing = await config.store.submitMarketVersion(config.tenantId, {

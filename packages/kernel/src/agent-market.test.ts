@@ -206,7 +206,7 @@ describe("에이전트 마켓플레이스", () =>
         const agent = await createAgent(draft("지침", ["linear", "mine"]), owner);
         const open = await createAgent({ ...blankConfig("앱 칸 없는 조사"), system: "지침" }, owner);
 
-        expect(await publishToMarket(agent.id, [], owner)).toEqual({ ok: false, reason: "not-store", apps: [{ id: "mine", kind: "custom" }] });
+        expect(await publishToMarket(agent.id, [], owner)).toEqual({ ok: false, reason: "not-store", apps: [{ id: "mine", kind: "custom", name: "mine 앱" }] });
         expect(await publishToMarket(open.id, [], owner)).toEqual({ ok: false, reason: "apps-unset" });
         expect(await publishToMarket(agent.id, [], colleague)).toEqual({ ok: false, reason: "missing" });
     });
