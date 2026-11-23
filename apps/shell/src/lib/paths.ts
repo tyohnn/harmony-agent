@@ -157,6 +157,8 @@ export const paths = {
     deployment: (id: string): string => `/agents/hired/${enc(id)}`,
     /** 이 에이전트 정의로 고용한 에이전트를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
+    /** 조직에 공유된 에이전트를 고용하는 화면(2026-11-23). 정의가 아니라 게시본의 번호다 */
+    sharedAgent: (listingId: string): string => `/agents/shared/${enc(listingId)}`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
@@ -194,6 +196,14 @@ export const paths = {
     agentArchiveApi: (id: string): string => `/api/agents/${enc(id)}/archive`,
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
+    /** 내 에이전트 정의를 조직에 공유한다(처음이면 공유, 있으면 새 버전 공유, 2026-11-23) */
+    agentListingApi: (id: string): string => `/api/agents/${enc(id)}/listing`,
+    /** 우리 조직에 공유된 에이전트의 목록, 하나(`GET`)와 거두기(`DELETE`), 그 게시본으로 고용하기 */
+    agentListingsApi: (): string => "/api/agent-listings",
+    sharedAgentApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}`,
+    sharedHireApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}/instances`,
+    /** 공유받아 고용한 에이전트를 공유 중인 새 버전으로 옮긴다 */
+    instanceUpdateApi: (id: string): string => `/api/instances/${enc(id)}/update`,
     instancesApi: (): string => "/api/instances",
     /** 고용한 에이전트로 연 세션의 사용량 수치(최근 `days` 일) */
     agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,

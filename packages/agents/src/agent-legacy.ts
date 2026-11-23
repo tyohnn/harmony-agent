@@ -48,7 +48,7 @@ export const withOwnedAgents = (ledger: AgentLedgerRows): AgentLedgerRows =>
     }
 
     // ⚠ 걷는 것은 걷은 정의의 고용한 에이전트뿐이다. 정의가 파일에 없는 옛 줄은 마이그레이션처럼 그대로 둔다
-    const instances = keep(ledger.agentInstances, (row) => !doomed.has(row.agentId));
+    const instances = keep(ledger.agentInstances, (row) => row.agentId === undefined || !doomed.has(row.agentId));
     const gone = new Set(Object.keys(ledger.agentInstances).filter((key) => instances[key] === undefined));
 
     // 조직마다 남은 하모니의 내부 줄(보관하지 않은 것). 남은 고용한 에이전트 가운데 주인이 없는 줄이 하모니다

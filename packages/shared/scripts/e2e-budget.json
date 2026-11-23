@@ -3,6 +3,10 @@
         "tests": 5,
         "why": "B2: 콘솔의 「연결하기」가 개발자의 인가 서버(본보기 앱)를 지나 콘솔의 콜백으로 돌아와 도구 표가 차는 여러 단계의 브라우저 흐름(넘겨주기 · 쿠키 · 주소 상태). 규칙과 커널은 connector-auth.test.ts 의 「콜백이 맞으면 코드를 토큰으로 바꿔 봉인하고, 다시 스캔하면 그 토큰으로 도구를 읽는다」와 mcp-tab.test.ts 의 「OAuth 연결」이 잰다"
     },
+    "apps/shell/e2e/agent-share.spec.ts": {
+        "tests": 1,
+        "why": "내가 ⋯ 에서 조직에 공유 → 동료가 탐색의 「우리 조직」 칩에서 고용 화면을 거쳐 고용 → 새 버전 공유 → 동료의 상세에 선 「업데이트」로 옮겨 가는 두 사람의 여러 단계 브라우저 흐름(메뉴 · 칩 · 주소 상태 · 다시 그리기)은 아래층이 보지 못한다. 규칙은 kernel 의 agent-listings.test.ts 「새 버전을 게시하면 그 게시본으로 고용한 에이전트에 새 버전 알림이 서고, 업데이트해야 옮겨 간다」와 agents 의 agent-listing.test.ts, shell 의 agentShare.test.ts 가 잰다"
+    },
     "apps/shell/e2e/agents.spec.ts": {
         "tests": 3
     },

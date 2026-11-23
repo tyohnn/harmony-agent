@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
+import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
@@ -23,6 +24,7 @@ import type { DeploymentDetail as Detail } from "@/lib/deploymentsApi";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
+import { updateHiredAction } from "../../../_lib/agentListingActions";
 import { runDeploymentAction, setDeploymentStatusAction } from "../../../_lib/deploymentActions";
 import { STATUS } from "../../_components/deploymentStatus";
 import { since } from "../../_components/labels";
@@ -40,6 +42,7 @@ import type { DeploymentTabView } from "../../_lib/loadTabs";
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 그 세션으로 옮겨 간다. 실행 기록 탭은 걷었다(2026-11-19). 실행은 세션으로 보인다.
  *    초기 메시지가 없으면 막혀 있다.
+ * ⚠ 공유받아 고용한 에이전트(2026-11-23)는 공유한 사람이 새 버전을 공유하면 머리에 「새 버전」 배지와 「업데이트」가 선다. 누르기 전까지는 고용한 버전으로 돈다.
  * ⚠ 일시 중지는 스케줄러와 웹훅만 막고 「지금 실행」은 그대로 둔다. 보관은 되돌릴 수 없어 확인 창을 거친다. 보관하면 「보관됨」 배지가 붙고 단추가 사라지며
  *    구성은 읽기 요약으로 선다.
  */
@@ -116,6 +119,21 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
             router.push(paths.session(started.value.id));
         });
 
+    const update = (): void =>
+        startChange(async () =>
+        {
+            const updated = await updateHiredAction(id);
+
+            if (updated.ok)
+            {
+                toast.add({ title: "업데이트했어요", type: "success" });
+            }
+            else
+            {
+                toast.add({ title: "업데이트하지 못했어요", description: updated.error, type: "error" });
+            }
+        });
+
     const change = (action: "pause" | "unpause" | "archive", done: string): void =>
         startChange(async () =>
         {
@@ -135,7 +153,7 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
         <DetailFrame
             crumbs={[{ label: "에이전트", href: paths.agents() }, { label: deployment.name }]}
             icon={ICON}
-            title={<>{deployment.name}<StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /></>}
+            title={<>{deployment.name}<StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} />{detail.listing?.newer === undefined ? null : <Badge>새 버전</Badge>}</>}
             description={createdOn(deployment.hiredAt)}
             id={displayId("depl", deployment.id)}
             updated={since(deployment.statusChangedAt ?? deployment.hiredAt, now)}
@@ -144,6 +162,7 @@ export function DeploymentDetail({ id, detail, computer, environments, memory, t
                     ? null
                     : (
                         <>
+                            {detail.listing?.newer === undefined ? null : <Button variant="secondary" disabled={changing} onClick={update}>업데이트</Button>}
                             <Button disabled={!runnable || running} title={runnable ? undefined : "초기 메시지가 있어야 지금 실행할 수 있어요"} onClick={run}><ArrowRight data-icon="inline-start" aria-hidden />지금 실행</Button>
                             <DropdownMenu>
                                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="고용한 에이전트 더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>

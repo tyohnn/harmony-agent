@@ -83,7 +83,7 @@ describe("하모니의 고용", () =>
         const env = fresh();
         const config = await founded(env);
         const harmony = await harmonyOf(config);
-        const agent = harmony === undefined ? undefined : await env.store.getAgent(config.tenantId, harmony.agentId);
+        const agent = harmony === undefined ? undefined : await env.store.getAgent(config.tenantId, harmony.agentId ?? "");
 
         expect(harmony).toMatchObject({ name: "하모니", status: "active" });
         expect(harmony?.environmentId).toBeUndefined();

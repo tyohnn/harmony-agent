@@ -14,6 +14,7 @@ import { type KernelConfig } from "./config";
 import { publish } from "./outbound";
 import { detachTriggerAppEvents } from "./trigger-app-events";
 import { startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
+import { definitionOfInstance } from "./instance-definition";
 
 /**
  * 실행하기(8단계). 사람이 호출하지 않아도 고용한 에이전트가 세션을 연다. 앱이 청한 재실행(시계의 `tick`)이 앱 실행(`app`)으로 실행하고,
@@ -47,7 +48,7 @@ const opened = (started: StartedSession | undefined): RunOutcome => (started ===
 const openWith = async (deployment: AgentInstance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
 {
     // ⚠ 보관한 에이전트의 고용한 에이전트는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 이유를 바로 말한다
-    if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
+    if ((await definitionOfInstance(deployment, config))?.archived === true)
     {
         return { error: ARCHIVED_AGENT };
     }
