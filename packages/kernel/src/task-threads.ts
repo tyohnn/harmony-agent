@@ -28,7 +28,8 @@ import { appendThreadClosed } from "./thread-notes";
  * 작업이 바뀐 뒤의 일(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「스레드와 작업」 · 「소통」). 판정은 끝났고 여기서는 스레드와 세션을 움직인다.
  *
  * - **담당하기**: 프로젝트의 에이전트가 할 일을 담당하면 커널이 **하모니의 이름으로** 그 작업의 스레드를 연다. 뿌리 글은 제목과 브리프이고, 담당자의 스레드 세션이
- *   브리프를 첫 말(`task.claim` 꼬리표)로 그 아래에서 실행된다. 스레드가 이미 있으면(다시 담당하기) 그 스레드에서 잇는다. 하모니와 사람이 담당하면 스레드를 열지 않는다
+ *   브리프를 첫 말(`task.claim` 꼬리표)로 그 아래에서 실행된다. 스레드가 이미 있으면(다시 담당하기) 그 스레드를 다시 열되, 그 스레드에 담당자의 세션이 이미 있거나
+ *   그 스레드의 세션이 부른 담당하기면 아무도 실행하지 않는다(사람 없이 제 세션을 끝없이 다시 실행하지 않게). 하모니와 사람이 담당하면 스레드를 열지 않는다
  *   (하모니는 채널 세션에서 이끌고, 사람은 스레드에서 일하지 않는다).
  * - **막기 · 끝내기**: 보고는 한 방향이다. 부모의 담당자(뿌리 작업이면 하모니, 도메인의 `reportTarget`)를 실행하고, 부모의 담당자가 사람이면 아무도 실행하지 않는다.
  *   작업 스레드에서 끝내면 그 스레드가 끝나고 알림은 그 턴이 끝날 때 스레드 끝 알림의 길(`channel-wake.ts`)로 간다.
@@ -96,6 +97,16 @@ const openTaskThread = async (task: Task, instanceId: string, config: KernelConf
     else
     {
         await config.store.reopenThread(config.tenantId, threadId);
+    }
+
+    // ⚠ 브리프로 실행하는 것은 그 작업 스레드에 담당자의 세션이 아직 없을 때뿐이다(보안 리뷰 2026-11-23). 다시 담당하거나 그 스레드의 세션이 부르면 실행하지 않는다.
+    //   그러지 않으면 작업 스레드의 턴이 놓았다 다시 담당하기로 제 세션을 사람 없이 끝없이 다시 실행한다
+    const existing = (await config.store.listSessions(config.tenantId, { threadIds: [threadId], instanceId }))[0];
+    const caller = sessionId === undefined ? undefined : await config.store.getSession(config.tenantId, sessionId);
+
+    if (existing !== undefined || caller?.threadId === threadId)
+    {
+        return { task: current, thread: { messageId: threadId, ...(existing === undefined ? {} : { sessionId: existing.id }) } };
     }
 
     const options = sessionId === undefined ? undefined : await turnOptions(sessionId, config);

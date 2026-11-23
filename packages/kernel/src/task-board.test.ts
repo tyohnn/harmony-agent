@@ -191,6 +191,24 @@ describe("보드와 작업 스레드", () =>
         expect((await channelFeed(b.scope, config))?.posts.find((post) => post.id === design.messageId)?.task).toEqual({ id: raised.id, status: "in_progress", root: true });
     });
 
+    it("담당자가 담당을 놓았다 다시 담당해도 그 스레드의 자기 세션을 다시 실행하지 않는다 — 사람 없이 스스로를 끝없이 실행하지 않게", async () =>
+    {
+        const b = await board("다시 담당");
+        const { leaf } = await goalWithLeaf(b);
+        const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
+        const copy = { sessionId: (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "", instanceId: cast.copy };
+
+        // 작업 스레드의 턴 안에서 놓고 다시 담당한다. 끝냈다가 다시 열고 담당해도 같다
+        expect((await call("task.release", { task: leaf }, copy)).ok).toBe(true);
+        expect(taskOf(await call("task.claim", { task: leaf }, copy)).thread).toBe(claimed.thread);
+        expect((await call("task.complete", { task: leaf, result: "카피 세 줄" }, copy)).ok).toBe(true);
+        expect((await actOnTask(leaf, { kind: "reopen" }, { type: "instance", instanceId: cast.harmony }, config)).kind).toBe("ok");
+        expect(taskOf(await call("task.claim", { task: leaf }, copy)).thread).toBe(claimed.thread);
+
+        expect(await said(copy.sessionId)).toHaveLength(1);
+        expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
+    });
+
     it("작업 스레드에서 thread_done 을 부르면 그 작업의 완료로 세고, 끝나지 않은 자식이 있으면 작업도 스레드도 끝내지 않는다", async () =>
     {
         const b = await board("끝내기");
