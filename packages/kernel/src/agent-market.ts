@@ -21,8 +21,8 @@ import {
     type Store,
     type UnlistedApp,
 } from "@os-playground/agents";
+import { isReviewerOf, reviewerList } from "@os-playground/apps";
 
-import { isReviewer } from "./app-submissions";
 import { personOf, type KernelConfig } from "./config";
 import { hirerOf, seatInstance, type DeploymentSpec } from "./instances";
 import { myInstallations } from "./installations";
@@ -32,13 +32,19 @@ import { myInstallations } from "./installations";
  *
  * ⚠ **올리기는 정의의 주인만 하고, 앱 칸은 스토어 앱만 가리킨다.** 판정은 올리는 사람이 그 앱을 추가한 줄의 출처로 한다(`marketAppsVerdict`).
  *    올리는 버전의 설정에서 명령 훅은 걷는다. 트리거와 도구는 남기고 심사 화면 · 고용 화면에 보이며, 받은 사람의 프로젝트에는 꺼진 채 복사된다.
- * ⚠ **심사는 스킬 · 앱과 같은 심사자(`isReviewer`, `OS_REVIEWERS`)가 하고, 거절에는 이유가 있어야 한다.** 심사 화면은 `/apps/review` 다.
+ * ⚠ **심사는 심사자 명부(`OS_REVIEWERS`)에 적힌 사람만 하고, 거절에는 이유가 있어야 한다**(`isMarketReviewer`). 심사 화면은 스킬과 같은 `/apps/review` 다.
+ *    스킬 심사와 달리 명부가 비어도 조직 소유자로 대신하지 않는다. 전역 표라 한 조직의 소유자가 모든 조직에 설 줄을 정하면 안 된다(2026-11-23 보안 리뷰).
+ *    올린 사람은 제 게시본을 심사하지 못한다.
  * ⚠ **다른 조직의 사람에게는 서 있는 게시본만 보이고, 게시본의 설정만 싣는다.** 원본 정의 · 올린 사람 · 그 사람의 앱 설치와 연결은 싣지 않고,
  *    올린 쪽의 이름은 조직의 이름(운영이면 「기본 제공」)만 보인다(스킬 스토어와 같다).
  * ⚠ 받은 사람은 사본 없이 그대로 고용하고(`hireMarketListing`), 「새 버전」과 「업데이트」는 조직 공유와 같되 심사를 통과한 버전만 내민다(`agent-listings.ts` 의 `hiredListing`).
  * ⚠ 운영이 올린 게시본은 서버가 뜰 때 맞춘다(`ensureOperatorListings`). 하모니를 세우는 길처럼 멱등이다.
  */
 export const OPERATOR_NAME = "기본 제공";
+
+/** 마켓의 심사자인가. 명부(`OS_REVIEWERS`)에 적힌 사람만이고, 명부가 비면 아무도 아니다(스킬 심사의 소유자 대체를 쓰지 않는다) */
+export const isMarketReviewer = (config: Pick<KernelConfig, "principal">, env: NodeJS.ProcessEnv = process.env): boolean =>
+    isReviewerOf(config.principal.kind === "person" ? { userId: config.principal.userId, role: config.principal.role } : undefined, reviewerList(env.OS_REVIEWERS), true);
 
 /** 올린 쪽의 이름. 사람이 올렸으면 그 조직의 이름이고, 조직을 읽지 못하면 「조직」이다 */
 const publisherNames = async (store: Store): Promise<(listing: MarketListing) => string> =>
@@ -229,9 +235,9 @@ export interface MarketReviewItem
 export type MarketReviewOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 };
 
 /** 심사를 기다리는 마켓 게시본. 심사자만 본다 */
-export const marketReviewQueue = async (config: KernelConfig): Promise<MarketReviewOutcome<ReadonlyArray<MarketReviewItem>>> =>
+export const marketReviewQueue = async (config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<MarketReviewOutcome<ReadonlyArray<MarketReviewItem>>> =>
 {
-    if (!isReviewer(config))
+    if (!isMarketReviewer(config, env))
     {
         return { ok: false, reason: "심사자만 볼 수 있어요.", status: 403 };
     }
@@ -254,12 +260,18 @@ export const marketReviewQueue = async (config: KernelConfig): Promise<MarketRev
     return { ok: true, value: items.flat() };
 };
 
-/** 심사. 심사 중인 마지막 버전을 통과시키거나 거절한다. 거절에는 이유가 있어야 한다 */
-export const decideMarketListing = async (listingId: string, decision: { readonly review: Exclude<MarketReview, "in_review">; readonly reason?: string }, config: KernelConfig, now: Date = new Date()): Promise<MarketReviewOutcome<MarketListing>> =>
+/** 심사. 심사 중인 마지막 버전을 통과시키거나 거절한다. 거절에는 이유가 있어야 하고, 올린 사람 자신은 정하지 못한다(403) */
+export const decideMarketListing = async (
+    listingId: string,
+    decision: { readonly review: Exclude<MarketReview, "in_review">; readonly reason?: string },
+    config: KernelConfig,
+    now: Date = new Date(),
+    env: NodeJS.ProcessEnv = process.env,
+): Promise<MarketReviewOutcome<MarketListing>> =>
 {
     const person = personOf(config);
 
-    if (person === undefined || !isReviewer(config))
+    if (person === undefined || !isMarketReviewer(config, env))
     {
         return { ok: false, reason: "심사자만 정할 수 있어요.", status: 403 };
     }
@@ -277,6 +289,11 @@ export const decideMarketListing = async (listingId: string, decision: { readonl
     if (listing === undefined)
     {
         return { ok: false, reason: "마켓에 올라온 에이전트를 찾지 못했어요.", status: 404 };
+    }
+
+    if (listing.publisher.kind === "person" && listing.publisher.userId === person.userId)
+    {
+        return { ok: false, reason: "내가 올린 에이전트는 심사할 수 없어요.", status: 403 };
     }
 
     if (pending === undefined)

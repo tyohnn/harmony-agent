@@ -22,8 +22,8 @@ import { openInstanceSession } from "./turns";
 /**
  * 에이전트 마켓플레이스(2026-11-23, `docs/decisions/2026-11-23-에이전트-마켓플레이스는-심사를-거치고-스토어-앱만-쓴다.md`). 판정 하나하나는 도메인의
  * `agent-market.test.ts` 가 잰다. 여기서는 올리기 → 심사 → 다른 조직의 고용 → 새 버전 → 업데이트 · 거두기가 이어진 흐름과 그 고용한 에이전트의 턴이 읽는 정의를 잰다.
- * 올리는 사람은 로컬 조직의 소유자(`owner`)이고 받는 사람은 이웃 조직의 사람이다. 심사자 명부(`OS_REVIEWERS`)가 비어 있고 운영이 아니므로 소유자가 심사자다
- * (`isReviewerOf`). 그래서 이 장면들의 심사는 `owner` 가 하고, 소유자가 아닌 동료는 심사하지 못한다.
+ * 올리는 사람은 로컬 조직의 소유자(`owner`)나 동료이고 받는 사람은 이웃 조직의 사람이다. 심사자 명부(`REVIEWERS`)에는 동료와 이웃을 적고, 심사는 이웃이 한다.
+ * 소유자는 명부에 없어 심사하지 못한다(마켓은 소유자 대체를 쓰지 않는다).
  */
 const temp = tempRoot("kernel-agent-market-");
 let owner: KernelConfig;
@@ -43,6 +43,9 @@ beforeEach(async () =>
 
 afterAll(() => temp.cleanup());
 
+/** 마켓의 심사자 명부. 시험마다 프로세스의 환경 대신 넘긴다 */
+const REVIEWERS = { OS_REVIEWERS: `${COLLEAGUE_USER.id},${NEIGHBOR_USER.id}` };
+
 const draft = (system: string, apps: ReadonlyArray<string> = []): AgentConfig => ({ ...blankConfig("마켓 조사"), system, apps: [...apps] });
 
 const STORE: InstallationSource = { kind: "listing", listingId: "l-store", versionId: "v1" };
@@ -61,7 +64,7 @@ const approved = async (agentId: string, config: KernelConfig = owner): Promise<
     const published = await publishToMarket(agentId, ["research"], config);
     const listingId = published.ok ? published.listing.id : "";
 
-    await decideMarketListing(listingId, { review: "approved" }, owner);
+    await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), REVIEWERS);
 
     return listingId;
 };
@@ -117,19 +120,20 @@ describe("에이전트 마켓플레이스", () =>
         // 올린 사람은 아직 서지 않은 제 게시본을 본다
         expect((await marketListingView(listingId, owner))?.hireable).toBe(false);
 
-        // 심사자가 아니면 줄을 보지도 정하지도 못한다
-        expect(await marketReviewQueue(colleague)).toMatchObject({ ok: false, status: 403 });
-        expect(await decideMarketListing(listingId, { review: "approved" }, colleague)).toMatchObject({ ok: false, status: 403 });
-        expect((await marketReviewQueue(owner)).ok && (await marketReviewQueue(owner))).toMatchObject({ value: [{ entry: { id: listingId }, version: 1 }] });
-        expect(await decideMarketListing(listingId, { review: "rejected", reason: " " }, owner)).toMatchObject({ ok: false, status: 400 });
-        expect(await decideMarketListing(listingId, { review: "rejected", reason: "설명이 부족해요" }, owner)).toMatchObject({ ok: true, value: { latestReview: "rejected", rejectReason: "설명이 부족해요" } });
-        expect(await decideMarketListing(listingId, { review: "approved" }, owner)).toMatchObject({ ok: false, status: 409 });
+        // 명부에 없으면 소유자도 줄을 보지도 정하지도 못한다. 명부가 비면 아무도 심사하지 못한다
+        expect(await marketReviewQueue(owner, REVIEWERS)).toMatchObject({ ok: false, status: 403 });
+        expect(await decideMarketListing(listingId, { review: "approved" }, owner, new Date(), REVIEWERS)).toMatchObject({ ok: false, status: 403 });
+        expect(await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), {})).toMatchObject({ ok: false, status: 403 });
+        expect(await marketReviewQueue(neighbor, REVIEWERS)).toMatchObject({ ok: true, value: [{ entry: { id: listingId }, version: 1 }] });
+        expect(await decideMarketListing(listingId, { review: "rejected", reason: " " }, neighbor, new Date(), REVIEWERS)).toMatchObject({ ok: false, status: 400 });
+        expect(await decideMarketListing(listingId, { review: "rejected", reason: "설명이 부족해요" }, neighbor, new Date(), REVIEWERS)).toMatchObject({ ok: true, value: { latestReview: "rejected", rejectReason: "설명이 부족해요" } });
+        expect(await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), REVIEWERS)).toMatchObject({ ok: false, status: 409 });
         expect(await marketListings(neighbor)).toEqual([]);
 
         // 고쳐서 새 버전을 올리면 다시 심사하고, 통과하면 선다
         await updateAgent(agent.id, draft("고친 지침"), undefined, owner);
         expect(await publishToMarket(agent.id, ["research"], owner)).toMatchObject({ ok: true, listing: { id: listingId, latestVersion: 2, latestReview: "in_review" } });
-        expect(await decideMarketListing(listingId, { review: "approved" }, owner)).toMatchObject({ ok: true, value: { version: 2 } });
+        expect(await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), REVIEWERS)).toMatchObject({ ok: true, value: { version: 2 } });
         expect((await marketListings(neighbor)).map((row) => [row.id, row.version, row.mine])).toEqual([[listingId, 2, false]]);
         expect((await marketListings(owner)).map((row) => row.mine)).toEqual([true]);
     });
@@ -155,13 +159,23 @@ describe("에이전트 마켓플레이스", () =>
         expect(await newer()).toBeUndefined();
         expect(await updateHiredInstance(instanceId, neighbor)).toBe("current");
 
-        await decideMarketListing(listingId, { review: "approved" }, owner);
+        await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), REVIEWERS);
 
         expect(await newer()).toBe(2);
         expect(await turnSystem(instanceId, neighbor)).toBe("처음 지침");
         expect(await updateHiredInstance(instanceId, owner)).toBeUndefined();
         expect(await updateHiredInstance(instanceId, neighbor)).toMatchObject({ marketListingId: listingId, agentVersion: 2 });
         expect(await turnSystem(instanceId, neighbor)).toBe("새 지침");
+    });
+
+    it("올린 사람은 명부에 있어도 제 마켓 게시본을 심사하지 못한다", async () =>
+    {
+        const agent = await createAgent(draft("동료의 지침"), colleague);
+        const published = await publishToMarket(agent.id, ["research"], colleague);
+        const listingId = published.ok ? published.listing.id : "";
+
+        expect(await decideMarketListing(listingId, { review: "approved" }, colleague, new Date(), REVIEWERS)).toMatchObject({ ok: false, status: 403 });
+        expect(await decideMarketListing(listingId, { review: "approved" }, neighbor, new Date(), REVIEWERS)).toMatchObject({ ok: true });
     });
 
     it("마켓 게시본을 거두면 새로 고용하지 못하지만 이미 고용한 에이전트는 그 버전으로 돈다", async () =>
