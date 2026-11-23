@@ -146,6 +146,12 @@ describe("멈춘 세션의 작업", () =>
         expect(stopVerdict(task("a", { status: "done", assignee: { type: "instance", instanceId: "d-copy" } }), "d-copy", failed)).toEqual({ kind: "none" });
     });
 
+    it("사람이 담당자의 세션을 멈추면 작업은 담당자를 둔 채 사람의 확인을 기다리는 막힘이 된다 — 사람이 풀 때까지 다른 에이전트에게 맡기지 않게", () =>
+    {
+        expect(stopVerdict(held("a", "d-copy"), "d-copy", { stop: "interrupted", report: false })).toEqual({ kind: "block", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." } });
+        expect(stopVerdict(held("a", "d-copy", { status: "blocked", block: { kind: "needs_input", reason: "톤?" } }), "d-copy", { stop: "interrupted", report: false })).toEqual({ kind: "none" });
+    });
+
     it("보고로 시작한 턴이 실패하거나 멈춰도 그 작업의 담당은 그대로다 — 작업을 하던 턴이 아니라서", () =>
     {
         expect(stopVerdict(held("branch", "d-lead"), "d-lead", { stop: "failed", report: true })).toEqual({ kind: "none" });

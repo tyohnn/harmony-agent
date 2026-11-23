@@ -262,7 +262,7 @@ describe("멈춘 세션", () =>
 
         await vi.waitFor(async () => expect(await taskNow(id)).toMatchObject({ status: "todo" }), { timeout: 10_000 });
         expect(await taskNow(id)).not.toHaveProperty("assignee");
-        await vi.waitFor(async () => expect((await eventsIn(config, design)).find((event) => event.kind === "task.released")).toMatchObject({ taskId: id, reason: "담당하던 세션이 오류로 멈췄어요." }));
+        await vi.waitFor(async () => expect((await eventsIn(config, design)).find((event) => event.kind === "task.stopped")).toMatchObject({ taskId: id, outcome: "released", reason: "담당하던 세션이 오류로 멈췄어요." }));
 
         const root2 = await config.store.getChannelMessage(config.tenantId, thread);
         const info = await channelInfo(b.scope, config);
@@ -289,24 +289,29 @@ describe("멈춘 세션", () =>
         await watchTasks(config);
 
         expect(await taskNow(branch)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.lead } });
-        expect((await eventsIn(config, lead.sessionId)).some((event) => event.kind === "task.released")).toBe(false);
+        expect((await eventsIn(config, lead.sessionId)).some((event) => event.kind === "task.stopped")).toBe(false);
     });
 
-    it("사람이 담당한 세션을 멈추면 작업은 할 일로 돌아가고, 쉬고 있는 다른 에이전트에게 다시 맡겨진다 — 멈춘 담당자가 진행 중으로 남지 않게", async () =>
+    it("사람이 담당한 세션을 멈추면 작업은 담당자를 둔 채 사람의 확인을 기다리는 막힘이 되고, 사람이 풀 때까지 감시자가 다른 에이전트에게 맡기지 않는다", async () =>
     {
         const b = await board("멈추기");
         const root = await goal(b);
         const id = taskOf(await call("task.create", { title: "배포 준비", brief: ASKING, parent: root }, b.channel)).id;
         const first = await assigneeSession(id);
+        const person = { type: "user", userId: (await config.store.listMembers(config.tenantId))[0]?.userId ?? "" } as const;
 
         await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).some((event) => event.kind === "permission.asked")).toBe(true));
         expect(await interruptSession(first.sessionId, config)).toBe(true);
 
-        await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).find((event) => event.kind === "task.released")).toMatchObject({ reason: "담당하던 세션을 사람이 멈췄어요." }));
-        // 멈춘 에이전트는 다시 고르지 않고 아직 맡아 보지 않은 쉬고 있는 에이전트가 이어받는다
-        await vi.waitFor(async () => expect((await taskNow(id))?.assignee).toMatchObject({ type: "instance" }));
-        expect((await taskNow(id))?.assignee).not.toEqual({ type: "instance", instanceId: first.instanceId });
-        expect((await threadSessionsOf(config, (await taskNow(id))?.threadId ?? "")).map((session) => session.instanceId)).toContain(first.instanceId);
+        await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).find((event) => event.kind === "task.stopped")).toMatchObject({ outcome: "blocked", reason: "담당하던 세션을 사람이 멈췄어요." }));
+        await watchTasks(config);
+        expect(await taskNow(id)).toMatchObject({ status: "blocked", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." }, assignee: { type: "instance", instanceId: first.instanceId } });
+        expect((await threadSessionsOf(config, (await taskNow(id))?.threadId ?? "")).map((session) => session.instanceId)).toEqual([first.instanceId]);
+
+        // 사람이 풀면 같은 담당자가 그 작업 스레드에서 잇는다
+        expect((await actOnTask(id, { kind: "unblock" }, person, config)).kind).toBe("ok");
+        await vi.waitFor(async () => expect((await said(first.sessionId)).at(-1)).toMatchObject({ text: "막힘이 풀렸어요. 이어서 해 주세요." }));
+        expect(await taskNow(id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: first.instanceId } });
     });
 
     it("막힌 작업은 담당한 세션이 멈춰도 담당을 놓지 않는다 — 풀리면 같은 담당자가 그 작업 스레드에서 잇는다", async () =>
@@ -323,6 +328,6 @@ describe("멈춘 세션", () =>
         await vi.waitFor(async () => expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "turn.interrupted")).toBe(true));
         await watchTasks(config);
         expect(await taskNow(id)).toMatchObject({ status: "blocked", assignee: { type: "instance", instanceId: cast.copy } });
-        expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "task.released")).toBe(false);
+        expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "task.stopped")).toBe(false);
     });
 });

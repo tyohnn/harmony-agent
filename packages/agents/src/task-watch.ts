@@ -1,5 +1,5 @@
 import { sameActor, type Actor } from "./roster";
-import { byId, isFinished, readiness, TASK_LIMITS, type Task } from "./task";
+import { byId, isFinished, readiness, TASK_LIMITS, type Task, type TaskBlock } from "./task";
 import { reportTarget, type ReportTarget } from "./task-flow";
 
 /**
@@ -11,6 +11,7 @@ import { reportTarget, type ReportTarget } from "./task-flow";
  *    - 감시자는 그 작업 스레드에 이미 세션이 있는 에이전트를 다시 고르지 않는다(`tried`). 그래서 담당시킨 에이전트가 담당을 놓고 끝나도 같은 할 일로 그 에이전트를
  *      다시 실행하지 않고, 한 할 일로 감시자가 실행하는 에이전트는 그 프로젝트의 에이전트 수를 넘지 않는다.
  *    - 스스로 정리한 자식은 스스로에게 보고하지 않는다(`settledReport` 의 `by`).
+ *    - 사람이 멈춘 작업은 막힘으로 두어 사람이 풀 때까지 맡기지 않는다(`stopVerdict`).
  * ⚠ **하모니는 고르지 않는다.** 하모니는 뿌리를 채널 세션에서 이끌고, 담당 후보가 없는 뿌리 작업은 하모니의 몫이라 감시자가 맡기지 않는다.
  */
 
@@ -114,6 +115,9 @@ export const settledReport = (task: Task, tasks: ReadonlyArray<Task>, coordinato
     return { kind: "report", target };
 };
 
+/** 사람이 담당자의 세션을 멈춰 막은 작업의 이유. 정해진 문장이라 모델 입력 · 화면에 날것의 오류가 실리지 않는다 */
+export const STOPPED_BY_PERSON = "담당하던 세션을 사람이 멈췄어요.";
+
 /** 멈춘 턴 하나 */
 export interface StoppedTurn
 {
@@ -126,12 +130,24 @@ export interface StoppedTurn
 export type StopVerdict =
     | { readonly kind: "none" }
     /** 할 일로 돌린다. 감시자가 다른 에이전트에게 다시 맡길 수 있다 */
-    | { readonly kind: "release" };
+    | { readonly kind: "release" }
+    /** 담당자를 둔 채 사람의 확인을 기다리는 막힘으로 둔다. 사람이 풀 때까지 아무에게도 맡기지 않는다 */
+    | { readonly kind: "block"; readonly block: TaskBlock };
 
 /**
  * 담당한 작업 스레드의 세션(`instanceId`)의 턴이 멈췄을 때 그 작업을 어떻게 하나(2026-11-23, 3단계 리뷰). 그 에이전트가 진행 중인 작업이고 그 작업을 하던 턴일 때만 바꾼다.
  *
+ * ⚠ 오류로 실패하면 할 일로 돌리고, 사람이 멈추면 막힘(`awaiting_approval`)으로 둔다(사람의 결정). 사람이 멈춘 일을 다른 에이전트가 이어받지 않게 하려는 것이다.
  * ⚠ 보고를 받은 부모의 담당자의 턴이 멈춰도 그 부모 작업은 그대로다(사람의 결정). 막힌 작업도 그대로다. 풀리면 같은 담당자가 그 작업 스레드에서 잇는다.
  */
 export const stopVerdict = (task: Pick<Task, "status" | "assignee">, instanceId: string, turn: StoppedTurn): StopVerdict =>
-    (task.status === "in_progress" && task.assignee?.type === "instance" && task.assignee.instanceId === instanceId && !turn.report ? { kind: "release" } : { kind: "none" });
+{
+    const working = task.status === "in_progress" && task.assignee?.type === "instance" && task.assignee.instanceId === instanceId && !turn.report;
+
+    if (!working)
+    {
+        return { kind: "none" };
+    }
+
+    return turn.stop === "failed" ? { kind: "release" } : { kind: "block", block: { kind: "awaiting_approval", reason: STOPPED_BY_PERSON } };
+};

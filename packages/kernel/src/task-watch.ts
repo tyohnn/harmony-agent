@@ -19,7 +19,7 @@ import {
 import { channelInfo } from "./channel-context";
 import { systemKernel, type KernelConfig } from "./config";
 import { reportSettled } from "./task-reports";
-import { releaseStoppedTask } from "./task-stops";
+import { settleStoppedTask } from "./task-stops";
 import { actOnTask } from "./tasks";
 import { noteIdOf } from "./thread-notes";
 
@@ -32,7 +32,8 @@ import { noteIdOf } from "./thread-notes";
  *   `task.ready` 로 남지 않으므로 `task.done` 에서도 다시 읽는다. 「무엇이 바뀌었나」가 아니라 「지금 무엇이 준비됐나」를 보므로 놓친 이벤트도 다음 이벤트가 잡는다.
  * - **정리된 자식 보고하기**: `task.done` · `task.failed` · `task.canceled` 면 부모의 담당자를 보고(`coordinator.send` 꼬리표)로 실행한다. 작업 스레드가 닫히며
  *   끝난 것은 스레드 끝 알림이 마지막 답과 함께 보고하므로 여기서 보내지 않는다(한 번의 정리에 보고는 하나다).
- * - **멈춘 세션의 담당 해제**: `turn.stopped`(담당한 세션의 턴이 실패하거나 사람이 멈췄다)면 그 작업을 할 일로 돌리고 그 세션에 이유를 남긴다(`task-stops.ts`).
+ * - **멈춘 세션의 작업**: `turn.stopped`(담당자가 그 작업을 하던 턴이 실패하거나 사람이 멈췄다)면 오류는 할 일로 돌리고, 사람의 멈추기는 담당자를 둔 채
+ *   사람을 기다리는 막힘으로 두며, 그 세션에 이유를 남긴다(`task-stops.ts`).
  *
  * ⚠ **같은 이벤트를 두 번 넘겨도 한 번만 실행된다.** 담당하기와 해제는 작업의 버전(`revision`)이 한 번만 받고, 보고는 로그 번호에서 지은 알림 번호
  *    (`tenant-log:<번호>`)를 실어 그 번호가 이미 선 세션에는 다시 보내지 않는다.
@@ -61,8 +62,8 @@ export type WatchStep =
     | { readonly kind: "assigned"; readonly seq: number; readonly taskId: string; readonly instanceId: string; readonly sessionId?: string }
     /** 정리된 자식을 부모의 담당자에게 보고했다 */
     | { readonly kind: "reported"; readonly seq: number; readonly taskId: string; readonly sessionId: string }
-    /** 멈춘 세션의 작업을 할 일로 돌렸다. `sessionId` 는 이유를 남긴 그 세션이다 */
-    | { readonly kind: "released"; readonly seq: number; readonly taskId: string; readonly sessionId: string };
+    /** 멈춘 세션의 작업을 할 일로 돌렸거나(오류) 사람을 기다리는 막힘으로 두었다(사람의 멈추기). `sessionId` 는 이유를 남긴 그 세션이다 */
+    | { readonly kind: "released" | "blocked"; readonly seq: number; readonly taskId: string; readonly sessionId: string };
 
 const holder = globalThis as typeof globalThis & { osPlaygroundTaskWatch?: Map<string, Promise<unknown>> };
 
@@ -151,9 +152,9 @@ const handle = async (event: TenantEvent, config: KernelConfig): Promise<Readonl
 {
     if (event.kind === "turn.stopped")
     {
-        const released = await releaseStoppedTask(event, config);
+        const settled = await settleStoppedTask(event, config);
 
-        return released === undefined ? [] : [{ kind: "released", seq: event.seq, ...released }];
+        return settled === undefined ? [] : [{ kind: settled.outcome, seq: event.seq, taskId: settled.taskId, sessionId: settled.sessionId }];
     }
 
     const taskId = event.topics.map((topic) => topicId(topic, "task")).find((id) => id !== undefined);

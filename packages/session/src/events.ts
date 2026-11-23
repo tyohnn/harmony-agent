@@ -290,13 +290,15 @@ export const SessionEvent = Schema.Union([
         error: Schema.optionalKey(Schema.String),
     }),
     /**
-     * 담당한 세션의 턴이 실패하거나 사람이 멈춰 커널(작업 감시자)이 그 작업의 담당을 놓게 했다(2026-11-23, 프로젝트 보드 3단계). 작업은 할 일로 돌아간다.
+     * 담당한 세션의 턴이 멈춰 커널(작업 감시자)이 그 작업을 바꿨다(2026-11-23, 프로젝트 보드 3단계). 오류로 실패했으면 할 일로 돌렸고(`released`),
+     * 사람이 멈췄으면 담당자를 둔 채 사람의 확인을 기다리는 막힘으로 두었다(`blocked`). `reason` 은 커널이 정한 문장이다(날것의 오류를 싣지 않는다).
      * 그 작업 스레드의 담당자 세션에 서서 스레드에 그 이유가 남는다. 턴을 실행하지 않고 녹화 파일에는 적지 않는다.
      */
     Schema.Struct({
-        kind: Schema.Literal("task.released"),
+        kind: Schema.Literal("task.stopped"),
         taskId: Schema.String,
         title: Schema.String,
+        outcome: Schema.Literals(["released", "blocked"]),
         reason: Schema.String,
     }),
     /**
