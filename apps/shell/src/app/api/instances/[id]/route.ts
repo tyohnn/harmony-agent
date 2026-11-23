@@ -1,14 +1,15 @@
 import { connection } from "next/server";
 
 import { isManaged } from "@os-playground/agents";
-import { agentVersions, getAgent, getAgentInstance } from "@os-playground/kernel";
+import { agentVersions, getAgent, getAgentInstance, hiredListing } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
 
 /**
  * 고용한 에이전트 하나(고용한 에이전트 상세 화면이 읽는다). 고용한 에이전트의 줄과, 그 고용한 에이전트가 가리키는 에이전트의 이름 · 지금 버전 · 만들어 둔 버전들.
+ * 공유받아 고용한 것이면(2026-11-23) 정의 대신 게시본의 이름 · 지금 공유 중인 버전 · 「새 버전」(`newer`)을 싣는다. 받은 사람은 정의를 볼 수 없다.
  *
- * ⚠ 볼 수 없는 고용한 에이전트(다른 조직의 것)는 404 다. 에이전트가 사라진 고용한 에이전트는 없다(고용할 때 에이전트가 서 있다).
+ * ⚠ 볼 수 없는 고용한 에이전트(다른 조직의 것 · 남이 고용한 것)는 404 다. 에이전트가 사라진 고용한 에이전트는 없다(고용할 때 에이전트가 서 있다).
  * ⚠ 하모니의 내부 줄(agent_instance)도 없는 고용한 에이전트와 같은 404 다(2026-11-19). 하모니는 고용한 에이전트로 보이지 않는다.
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
@@ -17,9 +18,27 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
     const deployment = await getAgentInstance(id, kernel);
-    const agent = deployment?.agentId === undefined ? undefined : await getAgent(deployment.agentId, kernel);
 
-    if (deployment === undefined || agent === undefined || isManaged(agent.config))
+    if (deployment === undefined)
+    {
+        return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
+    }
+
+    if (deployment.listingId !== undefined)
+    {
+        const hired = await hiredListing(deployment, kernel);
+
+        return hired === undefined
+            ? Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 })
+            : Response.json({
+                deployment: { ...deployment, tenantId: undefined },
+                listing: { id: hired.listing.id, name: hired.listing.name, version: hired.listing.version, status: hired.listing.status, ...(hired.newer === undefined ? {} : { newer: hired.newer }) },
+            });
+    }
+
+    const agent = deployment.agentId === undefined ? undefined : await getAgent(deployment.agentId, kernel);
+
+    if (agent === undefined || isManaged(agent.config))
     {
         return Response.json({ error: "고용한 에이전트가 없어요." }, { status: 404 });
     }
