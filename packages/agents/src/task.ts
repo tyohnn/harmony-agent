@@ -118,6 +118,8 @@ export interface TaskPatch
      * 그 쪽에게 다시 보고하지 않으려고 읽는다
      */
     readonly by?: Actor;
+    /** 이 고침을 시킨 사람(사람 행위자이거나 그 턴의 사람, 3단계 리뷰). `by` 처럼 로그의 토픽(`onBehalfTopic`)에만 싣는다 */
+    readonly onBehalfOf?: string;
 }
 
 export const isFinished = (status: TaskStatus): boolean => status === "done" || status === "failed" || status === "canceled";

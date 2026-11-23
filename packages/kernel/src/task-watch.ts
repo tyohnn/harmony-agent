@@ -4,6 +4,7 @@ import {
     channelAgents,
     coordinatorOf,
     isFinished,
+    onBehalfOfTopics,
     readiness,
     readyRuns,
     settledReport,
@@ -16,7 +17,7 @@ import {
     type WatchPool,
 } from "@os-playground/agents";
 
-import type { SessionEvent } from "@os-playground/session";
+import type { SessionEvent, SpeakerRef } from "@os-playground/session";
 
 import { channelInfo } from "./channel-context";
 import { systemKernel, type KernelConfig } from "./config";
@@ -41,7 +42,8 @@ import { noteIdOf } from "./thread-notes";
  *    (`tenant-log:<번호>`)를 실어 그 번호가 이미 선 세션에는 다시 보내지 않는다.
  * ⚠ 빠른 길: 작업을 바꾸는 커널의 길(`createProjectTask` · `actOnTask` · `completeThreadTask`)과 멈춘 턴의 끝(`recordStoppedTurn`)이 바로 이 함수를 부른다.
  *    받침: 시계(`/api/cron/tick` · 로컬 30초 시계)가 저장된 커서 뒤부터 이어 넘긴다. 같은 조직은 이 프로세스 안에서 한 줄로 선다.
- * ⚠ 사람 없이 실행되는 길이라 시스템(`channel`)의 설정으로 실행한다. 감시자가 실행한 턴은 사람이 없는 턴이다.
+ * ⚠ 사람 없이 실행되는 길이라 시스템(`channel`)의 설정으로 실행한다. 감시자가 맡긴 작업 스레드의 첫 턴은, 그 할 일을 준비되게 만든 쓰기를 사람이 시켰으면
+ *    (사람 행위자 · 사람이 말한 턴, 로그의 `for:` 토픽) 그 사람이 있는 턴이고 그 밖에는 사람 없는 턴이다(보안 리뷰 2026-11-23). 「늘 묻기」 도구를 그 사람에게 묻는다.
  */
 const PAGE = 100;
 
@@ -106,8 +108,25 @@ const poolOf = async (project: Project, tasks: ReadonlyArray<Task>, config: Kern
 };
 
 /** 그 프로젝트의 준비된 할 일을 맡긴다 */
-const assignReady = async (seq: number, projectId: string, config: KernelConfig): Promise<ReadonlyArray<WatchStep>> =>
+/**
+ * 그 이벤트의 쓰기를 시킨 사람(로그의 `for:` 토픽)을 그 사람이 있는 턴의 꼬리표로 옮긴다. 이름은 조직의 사람에서 읽는다. 사람 없는 쓰기면 없다
+ */
+const writerOf = async (event: TenantEvent, config: KernelConfig): Promise<SpeakerRef | undefined> =>
 {
+    const userId = onBehalfOfTopics(event.topics);
+    const member = userId === undefined ? undefined : (await config.store.listMembers(config.tenantId)).find((each) => each.userId === userId);
+
+    return member === undefined ? undefined : { userId: member.userId, name: member.name ?? "" };
+};
+
+/**
+ * 그 프로젝트의 준비된 할 일을 맡긴다. 그 이벤트가 준비되게 만든 할 일(그 작업이나 그 작업을 기다리던 작업)은 그 쓰기를 시킨 사람이 있는 턴으로 맡기고(보안 리뷰 2026-11-23),
+ * 다른 할 일과 사람 없는 쓰기로 준비된 할 일은 사람 없는 턴으로 맡긴다
+ */
+const assignReady = async (event: TenantEvent, source: Task, config: KernelConfig): Promise<ReadonlyArray<WatchStep>> =>
+{
+    const seq = event.seq;
+    const projectId = source.projectId;
     const project = await config.store.getProject(config.tenantId, projectId);
     const tasks = await config.store.listTasks(config.tenantId, { projectId });
 
@@ -117,11 +136,14 @@ const assignReady = async (seq: number, projectId: string, config: KernelConfig)
     }
 
     const steps: Array<WatchStep> = [];
+    const writer = await writerOf(event, config);
+    const madeReady = (taskId: string): boolean => taskId === source.id || tasks.some((each) => each.id === taskId && each.needs.includes(source.id));
 
     for (const run of readyRuns(tasks, await poolOf(project, tasks, config)))
     {
+        const onBehalfOf = writer !== undefined && madeReady(run.taskId) ? writer : undefined;
         // ⚠ 감시자 안에서는 감시자를 다시 부르지 않는 몸통(`applyTaskAction`)으로 담당한다. 같은 줄에서 저 자신을 기다리게 된다
-        const outcome = await applyTaskAction(run.taskId, { kind: "claim" }, { type: "instance", instanceId: run.instanceId }, config);
+        const outcome = await applyTaskAction(run.taskId, { kind: "claim" }, { type: "instance", instanceId: run.instanceId }, config, onBehalfOf === undefined ? {} : { onBehalfOf });
 
         if (outcome.kind === "ok")
         {
@@ -169,7 +191,7 @@ const handle = async (event: TenantEvent, config: KernelConfig): Promise<Readonl
 
     const reported = isFinished(task.status) && (event.kind === "task.done" || event.kind === "task.failed" || event.kind === "task.canceled") ? await reportStep(event, task, config) : [];
 
-    return [...reported, ...await assignReady(event.seq, task.projectId, config)];
+    return [...reported, ...await assignReady(event, task, config)];
 };
 
 /** 그 조직의 저장된 커서 뒤에 쌓인 작업 이벤트를 넘긴다. 이번에 한 일을 돌려준다 */

@@ -15,7 +15,7 @@ import { interruptSession } from "./turn-controls";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { recordStoppedTurn } from "./task-stops";
 import { watchTasks } from "./task-watch";
-import { actOnTask } from "./tasks";
+import { actOnTask, createProjectTask } from "./tasks";
 import { callTool, eventsIn, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
 
@@ -123,7 +123,7 @@ describe("준비된 할 일", () =>
         expect(await taskNow(copy.id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.copy } });
         expect(await taskNow(free.id)).toMatchObject({ status: "in_progress", assignee: { type: "instance", instanceId: cast.design } });
 
-        // 담당하기와 같이 하모니의 이름으로 작업 스레드가 열리고 그 에이전트의 세션이 브리프로 실행된다. 사람이 없는 턴이다
+        // 담당하기와 같이 하모니의 이름으로 작업 스레드가 열리고 그 에이전트의 세션이 브리프로 실행된다. 하모니의 이 턴은 사람이 말하지 않은 턴이라 사람 없는 턴이다
         const opened = await assigneeSession(copy.id);
 
         expect((await said(opened.sessionId))[0]).toMatchObject({ text: "가을 카피 세 줄을 써 줘", relay: { via: "task.claim", from: { instanceId: cast.harmony } } });
@@ -132,6 +132,36 @@ describe("준비된 할 일", () =>
         expect(await config.store.listSessions(config.tenantId, { instanceId: cast.harmony, threadIds: [(await taskNow(free.id))?.threadId ?? ""] })).toEqual([]);
         // 만들기의 답도 감시자가 맡긴 지금의 작업이다
         expect(answered).toMatchObject({ ok: true, data: { task: { status: "in_progress", assignee: "카피" } } });
+    });
+
+    it("사람이 시킨 쓰기로 준비된 할 일은 감시자가 맡긴 작업 스레드의 첫 턴도 그 사람이 있는 턴이고, 사람 없는 쓰기로 준비된 것만 사람 없는 턴이다 — 사람이 시킨 일의 「늘 묻기」 도구를 그 사람에게 묻게", async () =>
+    {
+        const member = (await config.store.listMembers(config.tenantId))[0];
+        const person = { userId: member?.userId ?? "", name: member?.name ?? "" };
+        const firstSaid = async (taskId: string): Promise<Extract<SessionEvent, { kind: "user.said" }> | undefined> => (await said((await assigneeSession(taskId)).sessionId))[0];
+
+        cast.copy = await deploy("카피");
+        cast.design = await deploy("디자인");
+        cast.lead = await deploy("리드");
+
+        // ① 사람이 하모니에게 말한 턴에서 하모니가 담당 후보 단 작업을 만들었다
+        const b = await openBoard(config, "사람이 시킨 일", { coordinator: cast.harmony, invitees: [cast.copy, cast.design, cast.lead] }, person);
+        const root = await goal(b);
+        const asked = taskOf(await call("task.create", { title: "카피 쓰기", brief: "가을 카피 세 줄을 써 줘", parent: root, candidate: "카피" }, b.channel)).id;
+
+        expect((await firstSaid(asked))?.relay).toMatchObject({ via: "task.claim", onBehalfOf: person });
+
+        // ② 사람이 보드에서 만들었다(사람의 창구와 같은 길)
+        const board = await createProjectTask(b.scope.projectId, { title: "시안 그리기", brief: "시안을 봐 줘", parentId: root, candidateId: cast.design }, { type: "user", userId: person.userId }, { ...config, principal: { kind: "person", userId: person.userId, role: "owner", name: person.name } });
+        const boardTask = board.kind === "ok" ? board.task.id : "";
+
+        expect((await firstSaid(boardTask))?.relay).toMatchObject({ onBehalfOf: { userId: person.userId } });
+
+        // ③ 사람 없는 쓰기(시계)로 준비된 할 일은 사람 없는 턴이다
+        const quiet = await config.store.createTask(config.tenantId, { id: randomUUID(), projectId: b.scope.projectId, parentId: root, title: "배너 만들기", candidateId: cast.lead, createdBy: { type: "instance", instanceId: cast.harmony }, now: new Date().toISOString() });
+
+        await tickClock(config);
+        expect((await firstSaid(quiet?.id ?? ""))?.relay).not.toHaveProperty("onBehalfOf");
     });
 
     it("앞선 작업이 완료되면 기다리던 할 일이 준비되어 그 담당 후보가 실행된다 — 준비는 task.ready 로 남지 않아 앞선 작업의 task.done 에서 다시 읽는다", async () =>

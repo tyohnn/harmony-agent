@@ -6,6 +6,8 @@ import {
     type TaskActor,
 } from "@os-playground/agents";
 
+import type { SpeakerRef } from "@os-playground/session";
+
 import type { KernelConfig } from "./config";
 import { reportUp, settleThread } from "./task-reports";
 import { openTaskThread, type TaskThread } from "./task-thread-open";
@@ -32,14 +34,14 @@ export interface TaskChange
 const kindLabel = (kind: string): string => (kind === "needs_input" ? "답이 필요해요" : "사람의 승인이 필요해요");
 
 /** 작업이 바뀐 뒤의 일. 담당하기로 작업 스레드를 열었으면 그 스레드와 바뀐 작업을 돌려준다 */
-export const afterTaskChange = async (change: TaskChange, config: KernelConfig, extra: { readonly answer?: string; readonly sessionId?: string }, now: Date): Promise<{ readonly task: Task; readonly thread: TaskThread } | undefined> =>
+export const afterTaskChange = async (change: TaskChange, config: KernelConfig, extra: { readonly answer?: string; readonly sessionId?: string; readonly onBehalfOf?: SpeakerRef }, now: Date): Promise<{ readonly task: Task; readonly thread: TaskThread } | undefined> =>
 {
     const { task, action, actor, by } = change;
 
     switch (action.kind)
     {
         case "claim":
-            return actor.kind === "agent" ? openTaskThread(task, actor.instanceId, config, extra.sessionId, now) : undefined;
+            return actor.kind === "agent" ? openTaskThread(task, actor.instanceId, config, { ...(extra.sessionId === undefined ? {} : { sessionId: extra.sessionId }), ...(extra.onBehalfOf === undefined ? {} : { onBehalfOf: extra.onBehalfOf }) }, now) : undefined;
         case "block":
             if (by.type === "instance")
             {

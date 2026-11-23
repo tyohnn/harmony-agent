@@ -68,8 +68,8 @@ export interface Board
     readonly channel: ToolCaller;
 }
 
-/** 새 프로젝트와 그 코디네이터의 채널 세션. 장면마다 따로 세워 서로의 작업 · 세션이 섞이지 않게 한다 */
-export const openBoard = async (config: KernelConfig, name: string, staffing: { readonly coordinator: string; readonly invitees: ReadonlyArray<string> }): Promise<Board> =>
+/** 새 프로젝트와 그 코디네이터의 채널 세션. 장면마다 따로 세워 서로의 작업 · 세션이 섞이지 않게 한다. `by` 를 주면 채널 세션의 턴이 그 사람이 말한 턴이다 */
+export const openBoard = async (config: KernelConfig, name: string, staffing: { readonly coordinator: string; readonly invitees: ReadonlyArray<string> }, by?: { readonly userId: string; readonly name: string }): Promise<Board> =>
 {
     const projectId = await ledProjectInLedger(config, name, staffing);
     const scope: ChannelScope = { kind: "project", projectId };
@@ -77,7 +77,7 @@ export const openBoard = async (config: KernelConfig, name: string, staffing: { 
     const at = new Date().toISOString();
 
     await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 짜 줘", model: "m", recordedAt: at, sdkVersion: "0", channel: { key: `project:${projectId}` } }, createdAt: at, instanceId: staffing.coordinator });
-    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 짜 줘" } }, at);
+    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 짜 줘", ...(by === undefined ? {} : { by }) } }, at);
 
     return { scope, channel: { sessionId, instanceId: staffing.coordinator } };
 };

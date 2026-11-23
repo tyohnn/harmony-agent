@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { actorOfTask, canCreate, channelAgents, readiness, transition, type Actor, type ChannelScope, type Project, type Task, type TaskAction, type TaskActor } from "@os-playground/agents";
 
-import type { KernelConfig } from "./config";
+import type { SpeakerRef } from "@os-playground/session";
+
+import { personOf, type KernelConfig } from "./config";
+import { turnPerson } from "./system-tools/relay-chain";
 import { applyTaskAction, projectOf, projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome } from "./task-act";
 import { raisedThreadAgent } from "./task-thread-open";
 import { watchAfterWrite } from "./task-watch";
@@ -36,7 +39,25 @@ export interface TaskDraft
     readonly idempotencyKey?: string;
     /** 이미 있는 스레드를 작업으로 올린다. 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자다 */
     readonly threadId?: string;
+    /** 만들기를 부른 세션(작업 도구). 그 턴의 사람이 만들기를 시킨 사람이다 */
+    readonly sessionId?: string;
 }
+
+/**
+ * 그 쓰기를 시킨 사람(3단계 리뷰). 사람이 행위자면 그 사람, 에이전트가 사람이 말한 턴에서 쓴 것이면 그 사람(`turnPerson`)이고, 사람 없는 턴이면 없다. 로그의 토픽에 실려
+ * 작업 감시자가 그 쓰기로 준비된 할 일의 작업 스레드를 그 사람이 있는 턴으로 연다
+ */
+const writerPerson = async (by: Actor, sessionId: string | undefined, config: KernelConfig): Promise<SpeakerRef | undefined> =>
+{
+    if (by.type === "user")
+    {
+        const name = personOf(config)?.userId === by.userId ? personOf(config)?.name : (await config.store.listMembers(config.tenantId)).find((member) => member.userId === by.userId)?.name;
+
+        return { userId: by.userId, name: name ?? "" };
+    }
+
+    return sessionId === undefined ? undefined : turnPerson(sessionId, config);
+};
 
 /** 프로젝트의 에이전트 구성원(코디네이터와 더한 에이전트)인가 */
 const staffs = (project: Project, instanceId: string): boolean => channelAgents(project).includes(instanceId);
@@ -83,6 +104,7 @@ export const createProjectTask = async (projectId: string, draft: TaskDraft, by:
 
 const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date): Promise<TaskOutcome> =>
 {
+    const person = await writerPerson(by, draft.sessionId, config);
     const project = await projectOf(projectId, config);
 
     if (project === undefined)
@@ -121,6 +143,7 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
         ...(draft.dueAt === undefined ? {} : { dueAt: draft.dueAt }),
         ...(draft.idempotencyKey === undefined ? {} : { idempotencyKey: draft.idempotencyKey }),
         createdBy: by,
+        ...(person === undefined ? {} : { onBehalfOf: person.userId }),
         now: now.toISOString(),
     });
 
@@ -135,7 +158,7 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
     }
 
     // ⚠ 올린 스레드는 이미 그 에이전트가 일하는 자리라 담당하기의 판정(앞선 작업 · 동시 진행)을 지나지 않고 그 에이전트를 담당자로 적는다
-    const updated = await config.store.updateTask(config.tenantId, created.id, created.revision, { status: "in_progress", assignee: raised.assignee, threadId: draft.threadId, now: now.toISOString() });
+    const updated = await config.store.updateTask(config.tenantId, created.id, created.revision, { status: "in_progress", assignee: raised.assignee, threadId: draft.threadId, now: now.toISOString(), by, ...(person === undefined ? {} : { onBehalfOf: person.userId }) });
     // ⚠ 둘이 함께 같은 스레드를 올렸으면 그 스레드를 먼저 가진 작업이 있는 쪽이 진다. 올리지 못한 작업은 지워 반쯤 선 작업을 남기지 않는다(리뷰 2026-11-23)
     const taken = updated.kind === "updated" && (await projectTasks(projectId, config)).some((task) => task.threadId === draft.threadId && task.id !== created.id);
 
@@ -152,7 +175,8 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
 /** 작업 하나에 동작 하나를 하고(`applyTaskAction`), 바뀌었으면 작업 감시자를 곧바로 부른다(빠른 길, 3단계) */
 export const actOnTask = async (taskId: string, action: TaskAction, by: Actor, config: KernelConfig, extra: TaskActExtra = {}, now: Date = new Date()): Promise<TaskOutcome> =>
 {
-    const outcome = await applyTaskAction(taskId, action, by, config, extra, now);
+    const person = extra.onBehalfOf ?? await writerPerson(by, extra.sessionId, config);
+    const outcome = await applyTaskAction(taskId, action, by, config, { ...extra, ...(person === undefined ? {} : { onBehalfOf: person }) }, now);
 
     if (outcome.kind === "ok")
     {
@@ -180,7 +204,7 @@ export type ThreadTaskDone =
  * 작업 스레드를 끝내면(에이전트의 `thread.done` · 사람의 「완료하기」) 그 작업의 완료로 센다. 판정은 도메인의 `transition` 이고, 스레드는 부른 쪽이 닫는다.
  * 작업 스레드가 아니면 `none` 이다.
  */
-export const completeThreadTask = async (root: { readonly id: string; readonly channel: ChannelScope }, actor: TaskActor, result: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadTaskDone> =>
+export const completeThreadTask = async (root: { readonly id: string; readonly channel: ChannelScope }, actor: TaskActor, result: string, config: KernelConfig, caller: { readonly sessionId?: string } = {}, now: Date = new Date()): Promise<ThreadTaskDone> =>
 {
     const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
     const task = tasks.find((each) => each.threadId === root.id);
@@ -197,7 +221,9 @@ export const completeThreadTask = async (root: { readonly id: string; readonly c
         return verdict;
     }
 
-    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), ...(actor.kind === "system" ? {} : { by: actorOfTask(actor) }) });
+    const by = actor.kind === "system" ? undefined : actorOfTask(actor);
+    const person = by === undefined ? undefined : await writerPerson(by, caller.sessionId, config);
+    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), ...(by === undefined ? {} : { by }), ...(person === undefined ? {} : { onBehalfOf: person.userId }) });
 
     if (updated.kind !== "updated")
     {

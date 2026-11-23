@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { threadFits, type Actor, type Callable, type ChannelScope, type Task } from "@os-playground/agents";
+import type { SpeakerRef } from "@os-playground/session";
 
 import { channelInfo, type ChannelInfo } from "./channel-context";
 import { callIntoThread } from "./channels";
@@ -31,10 +32,13 @@ export const callableOf = (info: ChannelInfo, instanceId: string): Callable =>
 
 /**
  * 담당한 에이전트의 작업 스레드를 열고 그 아래 담당자의 세션을 브리프로 실행한다. 스레드가 이미 있으면 다시 열고 그 스레드에서 잇는다.
- * `sessionId` 는 담당하기를 부른 세션이고, 그 턴의 선택한 것(모델 · 노력)을 담당자의 세션이 잇는다.
+ * `sessionId` 는 담당하기를 부른 세션이고, 그 턴의 선택한 것(모델 · 노력)을 담당자의 세션이 잇는다. `onBehalfOf` 는 담당하기를 시킨 사람이고(작업 감시자가 싣는다),
+ * 없으면 부른 세션의 그 턴의 사람이다.
  */
-export const openTaskThread = async (task: Task, instanceId: string, config: KernelConfig, sessionId: string | undefined, now: Date): Promise<{ readonly task: Task; readonly thread: TaskThread } | undefined> =>
+export const openTaskThread = async (task: Task, instanceId: string, config: KernelConfig, by: { readonly sessionId?: string; readonly onBehalfOf?: SpeakerRef }, now: Date): Promise<{ readonly task: Task; readonly thread: TaskThread } | undefined> =>
 {
+    const sessionId = by.sessionId;
+
     const info = await channelInfo(scopeOf(task), config);
     const coordinator = info?.coordinator;
 
@@ -78,9 +82,9 @@ export const openTaskThread = async (task: Task, instanceId: string, config: Ker
     }
 
     const options = sessionId === undefined ? undefined : await turnOptions(sessionId, config);
-    // ⚠ 사람이 말한 턴에서 담당했으면 그 사람을 꼬리표에 싣는다(보안 리뷰 2026-11-23, `thread.open` 과 같다). 작업 스레드의 첫 턴이 그 사람이 있는 턴이 되어
-    //   「늘 묻기」 도구를 그 사람에게 묻는다. 사람 없는 턴에서 담당했으면 싣지 않아 사람 없는 턴 그대로다
-    const person = sessionId === undefined ? undefined : await turnPerson(sessionId, config);
+    // ⚠ 사람이 말한 턴에서 담당했으면(감시자가 담당시켰으면 할 일을 준비되게 만든 쓰기의 사람) 그 사람을 꼬리표에 싣는다(보안 리뷰 2026-11-23, `thread.open` 과 같다).
+    //   작업 스레드의 첫 턴이 그 사람이 있는 턴이 되어 「늘 묻기」 도구를 그 사람에게 묻는다. 사람 없는 턴 · 사람 없는 쓰기에서 담당했으면 싣지 않아 사람 없는 턴 그대로다
+    const person = by.onBehalfOf ?? (sessionId === undefined ? undefined : await turnPerson(sessionId, config));
     const replied = await callIntoThread(threadId, instanceId, {
         text: task.brief.trim() === "" ? task.title : task.brief,
         relay: { via: "task.claim", from: coordinator, sessionId: sessionId ?? "", ...(person === undefined ? {} : { onBehalfOf: person }) },

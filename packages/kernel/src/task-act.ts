@@ -11,6 +11,8 @@ import {
     type TransitionRefusal,
 } from "@os-playground/agents";
 
+import type { SpeakerRef } from "@os-playground/session";
+
 import type { KernelConfig } from "./config";
 import type { TaskThread } from "./task-thread-open";
 import { afterTaskChange } from "./task-threads";
@@ -53,6 +55,11 @@ export interface TaskActExtra
 {
     readonly answer?: string;
     readonly sessionId?: string;
+    /**
+     * 이 동작을 시킨 사람(3단계 리뷰). 사람 행위자이거나 그 턴의 사람이고, 작업 감시자는 할 일을 준비되게 만든 쓰기의 사람을 싣는다. 로그의 토픽에 싣고,
+     * 담당하기로 연 작업 스레드의 첫 턴을 그 사람이 있는 턴으로 연다. 없으면 사람 없는 동작이다
+     */
+    readonly onBehalfOf?: SpeakerRef;
 }
 
 /**
@@ -81,7 +88,7 @@ export const applyTaskAction = async (taskId: string, action: TaskAction, by: Ac
     }
 
     // ⚠ 바꾼 쪽(`by`)은 로그의 토픽에만 실린다. 작업 감시자가 스스로 한 정리를 스스로에게 보고하지 않으려고 읽는다
-    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), by });
+    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), by, ...(extra.onBehalfOf === undefined ? {} : { onBehalfOf: extra.onBehalfOf.userId }) });
 
     switch (updated.kind)
     {

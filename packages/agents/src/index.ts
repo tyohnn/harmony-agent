@@ -185,6 +185,8 @@ export {
     LOG_RETENTION_DAYS,
     LOGGED_SESSION_EVENTS,
     LOGGED_WRITES,
+    onBehalfOfTopics,
+    onBehalfTopic,
     personTopic,
     refsOfWrite,
     sessionTopic,
