@@ -16,11 +16,13 @@ import {
     type WatchPool,
 } from "@os-playground/agents";
 
+import type { SessionEvent } from "@os-playground/session";
+
 import { channelInfo } from "./channel-context";
 import { systemKernel, type KernelConfig } from "./config";
 import { reportSettled } from "./task-reports";
-import { settleStoppedTask } from "./task-stops";
-import { actOnTask } from "./tasks";
+import { applyTaskAction } from "./task-act";
+import { recordStoppedTurn, settleStoppedTask } from "./task-stops";
 import { noteIdOf } from "./thread-notes";
 
 /**
@@ -118,8 +120,8 @@ const assignReady = async (seq: number, projectId: string, config: KernelConfig)
 
     for (const run of readyRuns(tasks, await poolOf(project, tasks, config)))
     {
-        // ⚠ 감시자 안에서 부르는 담당하기는 감시자를 다시 부르지 않는다(`watched`). 같은 줄에서 저 자신을 기다리게 된다
-        const outcome = await actOnTask(run.taskId, { kind: "claim" }, { type: "instance", instanceId: run.instanceId }, config, { watched: true });
+        // ⚠ 감시자 안에서는 감시자를 다시 부르지 않는 몸통(`applyTaskAction`)으로 담당한다. 같은 줄에서 저 자신을 기다리게 된다
+        const outcome = await applyTaskAction(run.taskId, { kind: "claim" }, { type: "instance", instanceId: run.instanceId }, config);
 
         if (outcome.kind === "ok")
         {
@@ -222,4 +224,13 @@ export const watchTasks = async (caller: KernelConfig): Promise<ReadonlyArray<Wa
 export const watchAfterWrite = async (config: KernelConfig): Promise<void> =>
 {
     await watchTasks(config).catch((error: unknown) => console.error("[kernel] 작업 감시자를 곧바로 실행하지 못했어요", error));
+};
+
+/** 턴이 끝날 때(`turns.ts` · `durable.ts`) 부른다. 담당자가 그 작업을 하던 턴이 멈췄으면 `turn.stopped` 를 덧붙이고(`recordStoppedTurn`) 감시자를 곧바로 부른다 */
+export const noteStoppedTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, config: KernelConfig): Promise<void> =>
+{
+    if ((await recordStoppedTurn(sessionId, turn, config)) !== undefined)
+    {
+        await watchAfterWrite(config);
+    }
 };

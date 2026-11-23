@@ -2,8 +2,7 @@ import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession } from "../channel-context";
-import { completeThreadTask } from "../task-threads";
-import { taskActorOf } from "../tasks";
+import { completeThreadTask, taskActorOf } from "../tasks";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { taskRefusalText } from "./task";

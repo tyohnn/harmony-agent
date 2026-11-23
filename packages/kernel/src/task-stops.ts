@@ -3,14 +3,13 @@ import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
 import { emitter, flushSession, loadSession } from "./registry";
-import { watchAfterWrite } from "./task-watch";
 
 /**
  * 멈춘 세션의 작업(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「담당」 · 「단계」 3). 담당은 끝낼 때까지 이어지지만, 담당자가 그 작업을 하던 턴이 멈추면 커널이 그 작업을 바꾼다.
  * 오류로 실패하면 할 일로 돌려 감시자가 다른 에이전트에게 다시 맡기게 하고, 사람이 멈추면 담당자를 둔 채 사람의 확인을 기다리는 막힘으로 둔다(사람의 결정).
  *
  * - 턴이 끝날 때(`turns.ts` · `durable.ts`) 그 턴이 실패(`session.failed`)나 멈춤(`turn.interrupted`)으로 끝났고 그 세션이 담당한 작업 스레드의 세션이면
- *   조직의 로그에 `turn.stopped`(멈춘 모양 `stop:` 토픽)를 덧붙인다(`recordStoppedTurn`).
+ *   조직의 로그에 `turn.stopped`(멈춘 모양 `stop:` 토픽)를 덧붙인다(`recordStoppedTurn`, 감시자를 곧바로 부르는 길은 `task-watch.ts` 의 `noteStoppedTurn`).
  * - 작업 감시자(`task-watch.ts`)가 그 이벤트를 받아 그 작업을 시스템의 이름으로 할 일로 돌리거나 막고(도메인의 `transition` 에서 시스템은 담당 해제와 막기만 한다),
  *   그 세션에 이유(`task.stopped`)를 남긴다. 작업 스레드를 여는 사람은 그 세션의 대화에서 이유를 본다(`settleStoppedTask`).
  *
@@ -71,8 +70,8 @@ const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{
 };
 
 /**
- * 턴이 끝날 때 부른다. 그 턴(`turn` 은 그 턴의 이벤트)이 실패하거나 멈췄고 그 세션이 담당한 작업 스레드의 세션이면 로그에 `turn.stopped` 를 덧붙이고 감시자를 곧바로 부른다.
- * 덧붙인 이벤트를 돌려준다.
+ * 턴이 끝날 때 부른다. 그 턴(`turn` 은 그 턴의 이벤트)이 실패하거나 멈췄고 그 세션이 담당한 작업 스레드의 세션이면 로그에 `turn.stopped` 를 덧붙인다.
+ * 덧붙인 이벤트를 돌려준다. 감시자를 곧바로 부르는 것은 `task-watch.ts` 의 `noteStoppedTurn` 이다(두 모듈이 서로를 가져오지 않게).
  */
 export const recordStoppedTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, config: KernelConfig, now: Date = new Date()): Promise<TenantEvent | undefined> =>
 {
@@ -96,8 +95,6 @@ export const recordStoppedTurn = async (sessionId: string, turn: ReadonlyArray<S
     await flushSession(sessionId);
 
     const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "turn.stopped", topics: [sessionTopic(sessionId), threadTopic(found.threadId), channelTopic({ kind: "project", projectId: found.projectId }), stopTopic(stop.kind)], at: now.toISOString() });
-
-    await watchAfterWrite(config);
 
     return appended;
 };

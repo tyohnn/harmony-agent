@@ -1,25 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import {
-    activeCount,
-    canCreate,
-    channelAgents,
-    coordinatorOf,
-    readiness,
-    transition,
-    type Actor,
-    type CreateRefusal,
-    type Project,
-    type Task,
-    type TaskAction,
-    type TaskActor,
-    type TransitionRefusal,
-} from "@os-playground/agents";
+import { actorOfTask, canCreate, channelAgents, readiness, transition, type Actor, type ChannelScope, type Project, type Task, type TaskAction, type TaskActor } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
-import { raisedThreadAgent, type TaskThread } from "./task-thread-open";
-import { afterTaskChange } from "./task-threads";
+import { applyTaskAction, projectOf, projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome } from "./task-act";
+import { raisedThreadAgent } from "./task-thread-open";
 import { watchAfterWrite } from "./task-watch";
+
+export { projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome, type TaskRefusal } from "./task-act";
 
 /**
  * 프로젝트 보드의 작업을 다루는 커널의 길(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 에이전트의 작업 도구(`system-tools/task.ts`)와
@@ -27,33 +15,9 @@ import { watchAfterWrite } from "./task-watch";
  *
  * ⚠ **판정은 도메인이 한다.** 여기서는 재료(같은 프로젝트의 작업 · 하는 쪽 · 동시 진행 수)를 모으고, 쓰기는 읽은 버전으로 `updateTask` 에 넘긴다.
  * ⚠ **하는 쪽은 프로젝트의 코디네이터면 하모니다**(`taskActorOf`). 프로젝트의 코디네이터는 늘 하모니다(2026-11-17).
- * ⚠ 바뀐 뒤의 일(작업 스레드 열기 · 보고 · 담당자 실행)은 `task-threads.ts` 의 `afterTaskChange` 가 한다.
+ * ⚠ 바뀐 뒤의 일(작업 스레드 열기 · 보고 · 담당자 실행)은 `task-threads.ts` 의 `afterTaskChange` 가 한다. 동작의 몸통은 `task-act.ts` 이고, 여기의 길은
+ *    바꾼 뒤 작업 감시자를 곧바로 부른다(빠른 길). 감시자는 몸통만 가져와 두 모듈이 서로를 가져오지 않는다.
  */
-export type TaskRefusal = TransitionRefusal | CreateRefusal | "candidate_missing" | "thread_missing" | "thread_taken" | "thread_closed";
-
-export type TaskOutcome =
-    | { readonly kind: "ok"; readonly task: Task; readonly thread?: TaskThread }
-    | { readonly kind: "refused"; readonly reason: TaskRefusal }
-    /** 버전이 어긋났다. 지금 작업을 다시 읽고 다시 판정한다 */
-    | { readonly kind: "conflict"; readonly task: Task }
-    | { readonly kind: "missing" };
-
-/** 그 프로젝트에서 작업을 다루는 쪽 */
-export const taskActorOf = (project: Pick<Project, "coordinator" | "invitees">, actor: Actor): TaskActor =>
-{
-    if (actor.type === "user")
-    {
-        return { kind: "person", userId: actor.userId };
-    }
-
-    return actor.instanceId === coordinatorOf(project) ? { kind: "harmony", instanceId: actor.instanceId } : { kind: "agent", instanceId: actor.instanceId };
-};
-
-const projectOf = async (projectId: string, config: KernelConfig): Promise<Project | undefined> =>
-    config.store.getProject(config.tenantId, projectId);
-
-/** 그 프로젝트의 작업 모두(보드). 없는 프로젝트면 빈 목록이다 */
-export const projectTasks = async (projectId: string, config: KernelConfig): Promise<ReadonlyArray<Task>> => config.store.listTasks(config.tenantId, { projectId });
 
 /** 그 스레드가 작업 스레드면 그 작업. 작업 스레드는 프로젝트의 작업 가운데 그 스레드를 가리키는 것 하나다 */
 export const taskOfThread = async (projectId: string, threadId: string, config: KernelConfig): Promise<Task | undefined> =>
@@ -185,61 +149,17 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
     return { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } };
 };
 
-/** 동작에 실을 것. 막힘을 풀 때의 답, 그 동작을 부른 세션(작업 도구), 작업 감시자가 부른 것인지 */
-export interface TaskActExtra
-{
-    readonly answer?: string;
-    readonly sessionId?: string;
-    /** 작업 감시자 안에서 부른 동작이다. 감시자를 다시 부르지 않는다(같은 줄에서 저 자신을 기다리게 된다) */
-    readonly watched?: boolean;
-}
-
-/**
- * 작업 하나에 동작 하나를 한다. 판정은 도메인의 `transition` 이고, 담당하기면 하는 쪽의 동시 진행 수(프로젝트를 넘어)를 센다. 바뀌면 그 뒤의 일
- * (작업 스레드 · 보고 · 담당자 실행)을 `afterTaskChange` 가 한다.
- */
+/** 작업 하나에 동작 하나를 하고(`applyTaskAction`), 바뀌었으면 작업 감시자를 곧바로 부른다(빠른 길, 3단계) */
 export const actOnTask = async (taskId: string, action: TaskAction, by: Actor, config: KernelConfig, extra: TaskActExtra = {}, now: Date = new Date()): Promise<TaskOutcome> =>
 {
-    const task = await config.store.getTask(config.tenantId, taskId);
-    const project = task === undefined ? undefined : await projectOf(task.projectId, config);
+    const outcome = await applyTaskAction(taskId, action, by, config, extra, now);
 
-    if (task === undefined || project === undefined)
+    if (outcome.kind === "ok")
     {
-        return { kind: "missing" };
+        await watchAfterWrite(config);
     }
 
-    const actor = taskActorOf(project, by);
-    const tasks = await projectTasks(task.projectId, config);
-    // ⚠ 동시 진행 3개는 작업 스레드에서 일하는 에이전트만 센다. 하모니는 모든 프로젝트의 뿌리를 채널 세션에서 이끌고 스레드에서 일하지 않는다(2026-11-23)
-    const active = action.kind === "claim" && actor.kind === "agent" ? activeCount(await config.store.listTasks(config.tenantId, { assignee: by }), actor.instanceId) : undefined;
-    const verdict = transition(task, action, actor, { tasks, ...(active === undefined ? {} : { active }) });
-
-    if (verdict.kind === "refused")
-    {
-        return verdict;
-    }
-
-    // ⚠ 바꾼 쪽(`by`)은 로그의 토픽에만 실린다. 작업 감시자가 스스로 한 정리를 스스로에게 보고하지 않으려고 읽는다
-    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), by });
-
-    switch (updated.kind)
-    {
-        case "updated":
-        {
-            const thread = await afterTaskChange({ task: updated.task, from: updated.from, action, actor, by, project }, config, extra, now);
-
-            if (extra.watched !== true)
-            {
-                await watchAfterWrite(config);
-            }
-
-            return { kind: "ok", task: thread?.task ?? updated.task, ...(thread?.thread === undefined ? {} : { thread: thread.thread }) };
-        }
-        case "conflict":
-            return updated;
-        default:
-            return { kind: "missing" };
-    }
+    return outcome;
 };
 
 /** 보드의 줄 하나에 준비 판정을 붙인다(기다림은 저장하지 않는다) */
@@ -248,4 +168,44 @@ export const withReadiness = (task: Task, tasks: ReadonlyArray<Task>): Task & { 
     const ready = readiness(task, tasks);
 
     return ready.kind === "waiting" ? { ...task, waitingOn: ready.on } : task;
+};
+
+export type ThreadTaskDone =
+    /** 작업 스레드가 아니다 */
+    | { readonly kind: "none" }
+    | { readonly kind: "done"; readonly task: Task }
+    | { readonly kind: "refused"; readonly reason: string };
+
+/**
+ * 작업 스레드를 끝내면(에이전트의 `thread.done` · 사람의 「완료하기」) 그 작업의 완료로 센다. 판정은 도메인의 `transition` 이고, 스레드는 부른 쪽이 닫는다.
+ * 작업 스레드가 아니면 `none` 이다.
+ */
+export const completeThreadTask = async (root: { readonly id: string; readonly channel: ChannelScope }, actor: TaskActor, result: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadTaskDone> =>
+{
+    const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
+    const task = tasks.find((each) => each.threadId === root.id);
+
+    if (task === undefined)
+    {
+        return { kind: "none" };
+    }
+
+    const verdict = transition(task, { kind: "complete", result }, actor, { tasks });
+
+    if (verdict.kind === "refused")
+    {
+        return verdict;
+    }
+
+    const updated = await config.store.updateTask(config.tenantId, task.id, task.revision, { ...verdict.patch, now: now.toISOString(), ...(actor.kind === "system" ? {} : { by: actorOfTask(actor) }) });
+
+    if (updated.kind !== "updated")
+    {
+        return { kind: "refused", reason: "conflict" };
+    }
+
+    // ⚠ 기다리던 할 일이 준비됐을 수 있다. 작업 감시자를 곧바로 부른다(빠른 길, 3단계)
+    await watchAfterWrite(config);
+
+    return { kind: "done", task: updated.task };
 };
