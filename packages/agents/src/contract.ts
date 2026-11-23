@@ -15,6 +15,7 @@ import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { skillListingContract } from "./contract-skill-listings";
 import { agentListingContract } from "./contract-agent-listings";
+import { agentMarketContract } from "./contract-agent-market";
 import { skillUsageContract } from "./contract-skill-usage";
 import { widgetCommentContract } from "./contract-widget-comments";
 import { widgetShareContract } from "./contract-widget-shares";
@@ -307,6 +308,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
         agentListingContract(ready, A, B);
+        agentMarketContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
         appCredentialContract(ready, A, B);

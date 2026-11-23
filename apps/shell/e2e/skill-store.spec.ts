@@ -28,7 +28,7 @@ test("스킬을 올려 심사자가 게시하면 이웃 조직이 탐색에서 �
     await expect(page.getByRole("list", { name: "새 스킬 목록" }).locator(`[data-store-skill="${name}"]`)).toHaveCount(0);
 
     await page.goto("/apps/review");
-    await page.locator(`[data-review-skill="${name}"]`).getByRole("button", { name: "게시" }).click();
+    await page.locator(`[data-review-skill="${name}"]`).getByRole("button", { name: "통과시키기" }).click();
     await expect(page.locator(`[data-review-skill="${name}"]`)).toHaveCount(0);
 
     const neighbor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
