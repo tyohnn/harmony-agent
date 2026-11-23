@@ -60,7 +60,7 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
         const project = await projectIn(store, tenant, "가을 캠페인");
         const maker = project.createdBy;
         const lead = await coordinatorIn(store, tenant, "리서처");
-        const thread = id();
+        const thread = (await store.addChannelMessage(tenant, { id: id(), channel: { kind: "project", projectId: project.id }, author: { type: "user", userId: maker }, text: "카피를 써 줘", at: at(0) }))?.id ?? "";
         const rows = {
             pending: id(),
             working: id(),
@@ -94,5 +94,48 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
         ]);
         expect(tasks[0]).toMatchObject({ projectId: project.id, brief: "", needs: [], ordinal: 1, revision: 1, createdBy: { type: "user", userId: maker }, createdAt: at(1), updatedAt: at(11) });
         expect(tasks[1]?.createdBy).toEqual({ type: "instance", instanceId: lead.instanceId });
+    });
+
+    it("짝지은 스레드는 같은 조직 · 같은 프로젝트의 채널 메시지일 때만 옮기고, 한 스레드를 가리키는 줄이 여럿이면 먼저 만든 하나만 남긴다", async () =>
+    {
+        const store = postgresStore(url ?? "");
+        const client = new pg.Client({ connectionString: url });
+
+        opened.push(store);
+        await client.connect();
+
+        const tenant = id();
+        const stranger = id();
+
+        await store.ensureTenant({ id: tenant, name: "스레드를 짝짓던 조직" }, at(0));
+        await store.ensureTenant({ id: stranger, name: "남의 조직" }, at(0));
+
+        const project = await projectIn(store, tenant, "가을 캠페인");
+        const other = await projectIn(store, tenant, "겨울 캠페인");
+        const foreign = await projectIn(store, stranger, "남의 캠페인");
+        const message = async (tenantId: string, projectId: string, author: string): Promise<string> =>
+            (await store.addChannelMessage(tenantId, { id: id(), channel: { kind: "project", projectId }, author: { type: "user", userId: author }, text: "스레드", at: at(0) }))?.id ?? "";
+        const own = await message(tenant, project.id, project.createdBy);
+        const elsewhere = await message(tenant, other.id, other.createdBy);
+        const theirs = await message(stranger, foreign.id, foreign.createdBy);
+        const rows = { first: id(), second: id(), elsewhere: id(), theirs: id(), gone: id() };
+        const plan = (row: string, threadId: string, minute: number): Promise<unknown> =>
+            client.query(
+                `insert into os.plan_item (id, tenant_id, project_id, title, status, thread_id, ordinal, updated_by_user_id, created_at, updated_at)
+                 values ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $8)`,
+                [row, tenant, project.id, `줄 ${minute}`, threadId, minute, project.createdBy, at(minute)],
+            );
+
+        await plan(rows.first, own, 1);
+        await plan(rows.second, own, 2);
+        await plan(rows.elsewhere, elsewhere, 3);
+        await plan(rows.theirs, theirs, 4);
+        await plan(rows.gone, id(), 5);
+        await client.query(body());
+        await client.end();
+
+        const tasks = await store.listTasks(tenant, { projectId: project.id });
+
+        expect(tasks.map((task) => [task.id, task.threadId ?? null])).toEqual([[rows.first, own], [rows.second, null], [rows.elsewhere, null], [rows.theirs, null], [rows.gone, null]]);
     });
 });

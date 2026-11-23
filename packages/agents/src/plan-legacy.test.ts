@@ -32,7 +32,7 @@ describe("계획 줄 옮기기", () =>
 
     it("맡은 이 없이 하는 중이던 줄은 할 일로 옮기고, 프로젝트 밖의 줄과 이미 옮긴 번호는 건드리지 않는다 — 두 번 열어도 하나만 선다", () =>
     {
-        const moved = withPlanTasks({ a: item("a", { status: "in_progress" }), t: item("t", { channel: { kind: "team" } }) }, {});
+        const moved = withPlanTasks({ a: item("a", { status: "in_progress" }), t: item("t", { channel: { kind: "team" } }) }, {}, []);
         const first = moved.a;
 
         expect(first?.status).toBe("todo");
@@ -40,7 +40,25 @@ describe("계획 줄 옮기기", () =>
 
         if (first !== undefined)
         {
-            expect(withPlanTasks({ a: item("a") }, { a: { ...first, title: "이미 고친 작업" } }).a?.title).toBe("이미 고친 작업");
+            expect(withPlanTasks({ a: item("a") }, { a: { ...first, title: "이미 고친 작업" } }, []).a?.title).toBe("이미 고친 작업");
         }
+    });
+
+    it("짝지은 스레드는 같은 조직 · 같은 프로젝트의 채널 메시지일 때만 옮기고, 한 스레드를 가리키는 줄이 여럿이면 먼저 만든 하나만 남긴다 — 작업 스레드가 남의 스레드를 가리키지 않게", () =>
+    {
+        const messages = [
+            { id: "m-own", tenantId: "t-1", channel: { kind: "project", projectId: "p-1" } },
+            { id: "m-other", tenantId: "t-1", channel: { kind: "project", projectId: "p-2" } },
+            { id: "m-foreign", tenantId: "t-2", channel: { kind: "project", projectId: "p-1" } },
+        ] as const;
+        const moved = withPlanTasks({
+            a: item("a", { threadId: "m-own", createdAt: "2026-11-06T00:00:00.000Z" }),
+            b: item("b", { threadId: "m-own", createdAt: "2026-11-06T01:00:00.000Z" }),
+            c: item("c", { threadId: "m-other" }),
+            d: item("d", { threadId: "m-foreign" }),
+            e: item("e", { threadId: "m-gone" }),
+        }, {}, messages);
+
+        expect(Object.values(moved).map((task) => [task.id, task.threadId ?? null])).toEqual([["a", "m-own"], ["b", null], ["c", null], ["d", null], ["e", null]]);
     });
 });

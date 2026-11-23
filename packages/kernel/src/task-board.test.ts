@@ -196,6 +196,25 @@ describe("보드와 작업 스레드", () =>
         expect((await said((await threadSessions(unattended.thread ?? ""))[0]?.id ?? ""))[0]?.relay).not.toHaveProperty("onBehalfOf");
     });
 
+    it("작업이 가리키는 스레드가 그 프로젝트의 것이 아니면 다시 쓰지 않고 새 작업 스레드를 연다 — 남의 스레드의 세션을 실행하지 않게", async () =>
+    {
+        // ⚠ 장면마다 에이전트를 새로 고용하므로 남의 프로젝트를 먼저 세운다
+        const elsewhere = await board("남의 프로젝트");
+        const stray = await mentioned(elsewhere.scope, cast.copy);
+        const b = await board("어긋난 스레드");
+        const { leaf } = await goalWithLeaf(b);
+        const before = await taskNow(leaf);
+
+        // 옮긴 계획 줄처럼 다른 프로젝트의 스레드를 가리키는 작업
+        await config.store.updateTask(config.tenantId, leaf, before?.revision ?? 0, { threadId: stray.messageId, now: new Date().toISOString() });
+
+        const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy)));
+
+        expect(claimed.thread).not.toBe(stray.messageId);
+        expect((await config.store.getChannelMessage(config.tenantId, claimed.thread ?? ""))?.channel).toEqual(b.scope);
+        expect(await said(stray.sessionId)).toHaveLength(1);
+    });
+
     it("하모니가 그냥 스레드를 작업으로 올리면 그 스레드가 작업 스레드가 된다", async () =>
     {
         const b = await board("올리기");

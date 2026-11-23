@@ -78,7 +78,9 @@ const openTaskThread = async (task: Task, instanceId: string, config: KernelConf
     }
 
     let current = task;
-    let threadId = task.threadId;
+    // ⚠ 작업이 가리키는 스레드가 그 프로젝트의 채널 메시지가 아니면(옮긴 계획 줄 · 지운 메시지) 다시 쓰지 않고 새로 연다(보안 리뷰 2026-11-23)
+    const kept = task.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, task.threadId);
+    let threadId = kept !== undefined && threadFits(task.projectId, kept) ? kept.id : undefined;
 
     if (threadId === undefined)
     {

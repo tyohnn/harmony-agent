@@ -258,7 +258,7 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 팀은 2026-11-20 에 걷었다. 팀 · 팀 템플릿의 표와 팀 공간(그 파일 · 버전 · 공유) · 팀 채널의 메시지 · 계획은 열 때 걷고, 다음 쓰기에서 파일에서도 사라진다
         const { gone, ...teamless } = withoutTeams(rest);
         // ⚠ 채널의 계획은 2026-11-23 에 프로젝트 보드로 옮겼다. 프로젝트의 계획 줄은 열 때 뿌리 작업으로 옮기고(Postgres 는 20261123002000), 다음 쓰기에서 파일에서 사라진다
-        const tasks = withPlanTasks(planItems ?? {}, teamless.tasks ?? {});
+        const tasks = withPlanTasks(planItems ?? {}, teamless.tasks ?? {}, teamless.channelMessages ?? []);
         // ⚠ 동의가 사람마다가 되기 전(2026-11-18)의 조직 하나의 줄(사람 칸이 없다)은 걷는다. Postgres 는 새 표(os.person_app_grant)에서 읽는다
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
         // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
