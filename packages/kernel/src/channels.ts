@@ -60,7 +60,7 @@ export interface ChannelPost
     readonly legacy: boolean;
     /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류(사람 · 고용한 에이전트)와 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
     readonly done?: { readonly at: string; readonly type: Actor["type"]; readonly by: string; readonly result: string };
-    /** 작업 스레드면(2026-11-23) 그 작업. 뿌리 작업만 본문에 서고 작은 작업은 보드에서만 보는 일은 화면(4단계)이 한다 */
+    /** 작업 스레드면(2026-11-23) 그 작업. 채널 본문에는 뿌리 작업만 카드(`taskCards`)로 서고 작은 작업은 보드에서만 본다(화면은 4단계) */
     readonly task?: { readonly id: string; readonly status: Task["status"]; readonly root: boolean };
 }
 
