@@ -70,26 +70,25 @@ export const marketBadge = (market: OwnMarket | undefined): { readonly label: st
 
     if (pendingMarketVersion(market) !== undefined)
     {
-        return { label: `마켓 게시 중 · v${market.version} · 새 버전 심사 중`, tone: "secondary" };
+        return { label: `마켓 v${market.version} · 새 버전 심사 중`, tone: "secondary" };
     }
 
     return market.latestReview === "rejected" && market.latestVersion > market.version
-        ? { label: `마켓 게시 중 · v${market.version} · 새 버전 거절`, tone: "secondary" }
-        : { label: `마켓 게시 중 · v${market.version}`, tone: "secondary" };
+        ? { label: `마켓 v${market.version} · 새 버전 거절`, tone: "secondary" }
+        : { label: `마켓 v${market.version}`, tone: "secondary" };
 };
 
-/** 마켓 항목을 누른 뒤의 알림 */
-export const marketToast = (action: MarketAction): { readonly done: string; readonly failed: string } =>
-{
-    switch (action)
-    {
-        case "publish":
-        case "republish":
-            return { done: "마켓플레이스에 올렸어요. 심사를 통과하면 모든 조직에 보여요.", failed: "마켓플레이스에 올리지 못했어요" };
-        case "withdraw":
-            return { done: "마켓플레이스에서 내렸어요", failed: "마켓플레이스에서 내리지 못했어요" };
-    }
-};
+/**
+ * 마켓에서 내린 뒤의 알림. 게시는 창 안에서 끝나고 배지가 「마켓 심사 중」으로 바뀌어 따로 알리지 않는다(실패는 창 안에 선다).
+ */
+export const withdrawToast = { done: "마켓플레이스에서 내렸어요", failed: "마켓플레이스에서 내리지 못했어요" } as const;
+
+/** 거절된 마지막 버전의 이유 줄. 배지 아래에 따로 서고 에이전트의 설명을 대신하지 않는다. 내렸거나 거절되지 않았으면 없다 */
+export const rejectionNote = (market: OwnMarket | undefined): string | undefined =>
+    market === undefined || market.withdrawn || market.latestReview !== "rejected" || market.rejectReason === undefined ? undefined : `거절 사유: ${market.rejectReason}`;
+
+/** 올린 쪽의 꼬리표. 앱 스토어처럼 「만든 곳 · {이름}」 꼴이다(조직 이름이거나 「기본 제공」) */
+export const madeBy = (publisherName: string): string => `만든 곳 · ${publisherName}`;
 
 const UNLISTED_LABELS: Readonly<Record<UnlistedApp["kind"], string>> = {
     org: "조직 앱",
@@ -99,8 +98,8 @@ const UNLISTED_LABELS: Readonly<Record<UnlistedApp["kind"], string>> = {
     missing: "추가하지 않은 앱",
 };
 
-/** 마켓에 올리지 못한 까닭의 글. 창구가 400 · 409 의 `error` 로 싣고 화면이 그대로 보인다 */
-export const marketRefusalText = (reason: "missing" | "archived" | "current" | "apps-unset" | "not-store", apps: ReadonlyArray<UnlistedApp> = []): string =>
+/** 마켓에 올리지 못한 까닭의 글. 창구가 400 · 409 의 `error` 로 싣고 화면이 그대로 보인다. 빼야 할 앱은 이름으로 적는다 */
+export const marketRefusalText = (reason: "missing" | "archived" | "current" | "apps-unset" | "not-store", apps: ReadonlyArray<Pick<UnlistedApp, "kind"> & { readonly name: string }> = []): string =>
 {
     switch (reason)
     {
@@ -113,6 +112,6 @@ export const marketRefusalText = (reason: "missing" | "archived" | "current" | "
         case "apps-unset":
             return "이 에이전트가 쓸 앱을 정해야 게시할 수 있어요. 구성 탭의 「앱」에서 앱을 골라 주세요.";
         case "not-store":
-            return `마켓플레이스에는 스토어 앱만 쓰는 에이전트를 게시할 수 있어요. 빼야 할 앱: ${apps.map((app) => `${app.id}(${UNLISTED_LABELS[app.kind]})`).join(", ")}`;
+            return `스토어에 있는 앱만 쓰는 에이전트를 게시할 수 있어요. 이 앱을 빼 주세요: ${apps.map((app) => `${app.name}(${UNLISTED_LABELS[app.kind]})`).join(", ")}`;
     }
 };

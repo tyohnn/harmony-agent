@@ -2,6 +2,7 @@
 
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@os-playground/ui/components/combobox";
 
+import { madeBy } from "@/lib/agentMarket";
 import { choiceValue, type DeployChoice } from "@/lib/deployChoice";
 
 import { AgentAvatar } from "./AgentAvatar";
@@ -48,7 +49,7 @@ export function AgentPicker({ choices, value, onValueChange, label, disabled = f
                             <ComboboxItem key={item} value={item} className="gap-2">
                                 <AgentAvatar name={choice?.name ?? ""} size={20} />
                                 <span className="min-w-0 flex-1 truncate">{choice?.name}</span>
-                                {choice?.kind === "market" ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{choice.publisherName}</span> : null}
+                                {choice?.kind === "market" ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{madeBy(choice.publisherName)}</span> : null}
                             </ComboboxItem>
                         );
                     }}

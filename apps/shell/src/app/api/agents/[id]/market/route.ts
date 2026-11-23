@@ -23,7 +23,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "갈래를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "분류를 골라 주세요." }, { status: 400 });
     }
 
     const published = await publishToMarket((await params).id, body.value.categories ?? [], kernel);

@@ -1,5 +1,6 @@
 import type { AgentConfig } from "@os-playground/agents";
 
+import { madeBy } from "./agentMarket";
 import type { MarketAgent, SharedAgent } from "./agentsApi";
 
 /**
@@ -50,7 +51,7 @@ export const marketTarget = (market: MarketAgent | undefined): HireTarget | unde
             ...(market.entry.description === undefined ? {} : { description: market.entry.description }),
             ...(market.entry.version === undefined ? {} : { version: market.entry.version }),
             hireable: market.hireable,
-            tags: [market.entry.publisherName, ...(market.entry.mine ? ["내가 게시함"] : [])],
+            tags: [madeBy(market.entry.publisherName), ...(market.entry.mine ? ["내가 게시함"] : [])],
             config: market.config,
             apps: market.apps,
         };

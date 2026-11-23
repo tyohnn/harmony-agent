@@ -14,6 +14,7 @@ import { Plus, Search, X } from "@os-playground/ui/icons";
 import { AgentAvatar } from "@/components/agents/AgentAvatar";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { EXPLORE_TABS, exploreItems, exploreSections, featuredItems, matchesExplore, type ExploreItem, type ExploreTab } from "@/lib/agentExplore";
+import { madeBy } from "@/lib/agentMarket";
 import type { AgentRow, MarketAgentRow, SharedAgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
@@ -27,7 +28,7 @@ import { paths } from "@/lib/paths";
  * ⚠ 읽는 동안(`agents === null`)에도 칩 · 검색은 그대로 서고, 추천과 묶음은 같은 자리에 막대로 선다.
  */
 
-/** 줄의 부제. 남이 공유한 조직 줄은 갈래 이름과 겹쳐 비우고, 마켓 줄은 올린 쪽의 이름이다 */
+/** 줄의 부제. 남이 공유한 조직 줄은 분류 이름과 겹쳐 비우고, 마켓 줄은 「만든 곳 · {올린 쪽}」이다 */
 const subtitle = (item: ExploreItem): string | undefined =>
 {
     switch (item.kind)
@@ -37,7 +38,7 @@ const subtitle = (item: ExploreItem): string | undefined =>
         case "listing":
             return item.mine ? "내가 공유함" : undefined;
         case "market":
-            return item.mine ? "내가 게시함" : item.publisherName;
+            return item.mine ? "내가 게시함" : madeBy(item.publisherName);
     }
 };
 
@@ -222,7 +223,7 @@ export function AgentExplore({ agents, shared, market }: {
                                         )
                                         : section.category === "org"
                                             ? <p className="py-4 text-muted-foreground">아직 공유된 에이전트가 없어요. 에이전트를 열고 ⋯ 에서 공유해 보세요.</p>
-                                            : <p className="py-4 text-muted-foreground">이 갈래에는 아직 에이전트가 없어요.</p>}
+                                            : <p className="py-4 text-muted-foreground">이 분류에는 아직 에이전트가 없어요.</p>}
                                 />
                             </section>
                         ))}

@@ -16,7 +16,7 @@ import { MarketReviewQueue } from "./MarketReviewQueue";
 export function SkillReviewList({ rows, agents }: { readonly rows: ReviewQueue | undefined; readonly agents: ReadonlyArray<MarketReviewRow> | undefined })
 {
     return (rows === undefined || rows.length === 0) && (agents === undefined || agents.length === 0)
-        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="심사를 기다리는 것이 없어요" />
+        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="심사를 기다리는 스킬과 에이전트가 없어요" />
         : (
             <div className="flex flex-col gap-8">
                 <SkillReviewQueue rows={rows} />

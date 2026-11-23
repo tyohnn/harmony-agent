@@ -6,7 +6,7 @@ const market: ReadonlyArray<ExploreMarket> = [
     { id: "m-review", name: "코드 리뷰어", description: "바뀐 코드를 읽어요.", categories: ["engineering"], publisherName: "기본 제공", operator: true, mine: false },
     { id: "m-test", name: "테스트 작성자", description: "테스트를 먼저 써요.", categories: ["engineering"], publisherName: "기본 제공", operator: true, mine: false },
     { id: "m-docs", name: "문서 정리", description: "README 를 고쳐요.", categories: ["docs"], publisherName: "기본 제공", operator: true, mine: false },
-    { id: "m-incident", name: "인시던트 정리", description: "Sentry 알림을 정리해요.", categories: ["operations"], publisherName: "기본 제공", operator: true, mine: false },
+    { id: "m-incident", name: "장애 정리", description: "Sentry 알림을 정리해요.", categories: ["operations"], publisherName: "기본 제공", operator: true, mine: false },
     { id: "m-research", name: "리서처", description: "웹을 찾아 정리해요.", categories: ["research"], publisherName: "기본 제공", operator: true, mine: false },
 ];
 const agents = [
@@ -44,7 +44,7 @@ describe("에이전트 탐색", () =>
             { id: "m-a", name: "경쟁사 조사", categories: ["research", "docs"], publisherName: "이웃", operator: false, mine: false },
         ];
 
-        expect(exploreItems(agents, [...others, ...market]).map((item) => item.name)).toEqual(["새 에이전트", "카피", "하모니", "코드 리뷰어", "테스트 작성자", "문서 정리", "인시던트 정리", "리서처", "경쟁사 조사", "회의록 정리"]);
+        expect(exploreItems(agents, [...others, ...market]).map((item) => item.name)).toEqual(["새 에이전트", "카피", "하모니", "코드 리뷰어", "테스트 작성자", "문서 정리", "장애 정리", "리서처", "경쟁사 조사", "회의록 정리"]);
         // 한 게시본이 여러 갈래에 선다
         expect(exploreSections(exploreItems([], others), "all").map((section) => [section.label, section.items.map((item) => item.name)])).toEqual([
             ["내 에이전트", []],
