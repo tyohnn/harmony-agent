@@ -22,6 +22,7 @@ import { createJiti } from "jiti";
 
 import { unansweredAsks } from "./record/approvals.mjs";
 import { recordProjectChannel } from "./record/channel.mjs";
+import { checkModelKey } from "./record/key-check.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -74,6 +75,17 @@ if (model === undefined)
     console.error(`모르는 모델이에요: ${scenario.model}. packages/session/src/models.ts 의 키를 씁니다(예: haiku-5.5).`);
     process.exit(2);
 }
+
+// ⚠ 창을 띄우기 전에 키를 확인한다(`record/key-check.mjs`). 거절된 키로 뜨면 클로드 코드가 몇 분 되풀이한 뒤 「Not logged in」으로만 끝난다
+const keyCheck = await checkModelKey(process.env, model);
+
+if (!keyCheck.ok)
+{
+    console.error(`뜨지 못했어요: ${keyCheck.reason} 옛 테이프는 그대로예요.`);
+    process.exit(1);
+}
+
+console.log(`${keyCheck.name} 로 뜹니다(${keyCheck.route === "gateway" ? "Vercel AI Gateway" : "Anthropic"}).`);
 
 const port = Number(process.env.RECORD_PORT ?? "3870");
 const base = `http://127.0.0.1:${port}`;
