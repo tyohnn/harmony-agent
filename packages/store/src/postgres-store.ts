@@ -10,11 +10,13 @@ import { postgresAgenda } from "./postgres-agenda";
 import { postgresCaptures } from "./postgres-captures";
 import { postgresProxyTurns } from "./postgres-proxy-turns";
 import { postgresSystemTurns } from "./postgres-system-turns";
+import { postgresTasks } from "./postgres-tasks";
 import { postgresTenantLog } from "./postgres-tenant-log";
 import { postgresTranscripts } from "./postgres-transcripts";
 import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresSkillListings } from "./postgres-skill-listings";
+import { postgresAgentListings } from "./postgres-agent-listings";
 import { postgresSkillUsage } from "./postgres-skill-usage";
 import { postgresWidgetComments } from "./postgres-widget-comments";
 import { postgresWidgetShares } from "./postgres-widget-shares";
@@ -36,8 +38,7 @@ import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresProjectTriggers } from "./postgres-project-triggers";
-import { postgresTeams } from "./postgres-teams";
-import { postgresTemplates } from "./postgres-templates";
+import { postgresMembers } from "./postgres-members";
 
 /**
  * Postgres DB(Supabase). 표는 `supabase/migrations/` 의 `os` 스키마다.
@@ -45,7 +46,7 @@ import { postgresTemplates } from "./postgres-templates";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(에이전트 정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-org-skills.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-members.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-app-installations.ts` · `postgres-link-preferences.ts` · `postgres-org-skills.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -75,6 +76,7 @@ interface AgentRow
     created_at: Date;
     updated_at: Date;
     config: AgentConfig;
+    created_by: string | null;
 }
 
 interface VersionRow
@@ -134,7 +136,16 @@ const toSession = (row: SessionRow): SessionRecord => ({
 });
 
 // ⚠ 2026-11-18 전의 에이전트 정의에 남은 MCP 서버 · 커스텀 도구 · 스킬 · 도구 권한 칸은 읽을 때 버린다(`storedConfig`)
-const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
+const toAgent = (row: AgentRow): Agent => ({
+    id: row.id,
+    tenantId: row.tenant_id,
+    version: row.version,
+    config: storedConfig(row.config),
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+    archived: row.archived,
+    ...(row.created_by === null ? {} : { createdBy: row.created_by }),
+});
 
 const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: storedConfig(row.config), createdAt: iso(row.created_at) });
 
@@ -144,7 +155,7 @@ const toMemory = (row: MemoryRow): Memory => ({ storeId: row.store_id, scope: ro
 
 const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id, storeId: row.store_id, scope: row.scope, path: row.path, operation: row.operation, content: row.content, actor: row.actor, createdAt: iso(row.created_at) });
 
-const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, v.config";
+const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, a.created_by, v.config";
 
 export interface PostgresStore extends Store
 {
@@ -157,7 +168,6 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
     const db = database(pool);
     const { rows, transaction } = db;
-    const { ensureEveryone, ...teams } = postgresTeams(db);
 
     const agentOf = async (tenantId: string, id: string): Promise<Agent | undefined> =>
     {
@@ -169,10 +179,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
     return {
         kind: "postgres",
         close: () => pool.end(),
-        ensureTenant: async (tenant, now) =>
+        ensureTenant: async (tenant) =>
         {
+            // ⚠ 「전체」 팀은 세우지 않는다(2026-11-20, 팀을 걷었다). 사람의 기본 프로젝트는 커널이 세운다
             await rows("insert into os.tenant (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name", [tenant.id, tenant.name]);
-            await ensureEveryone(tenant.id, now);
         },
 
         createSession: async (session) =>
@@ -241,18 +251,17 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         ...postgresProjects(db),
         ...postgresProjectTriggers(db),
-        ...teams,
+        ...postgresMembers(db),
         ...postgresDrive(db),
         ...postgresDriveShares(db),
-        ...postgresTemplates(db),
         ...postgresChannels(db),
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
-            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at) values ($1, $2, 1, $3, $3)", [agent.id, tenantId, agent.now]);
+            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by) values ($1, $2, 1, $3, $3, $4)", [agent.id, tenantId, agent.now, agent.createdBy ?? null]);
             await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
 
-            return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false };
+            return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
         }),
         updateAgent: async (tenantId, id, config, now, expectedVersion) => transaction(async (client) =>
         {
@@ -297,12 +306,17 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             return row === undefined ? undefined : toVersion(row);
         },
-        listAgents: async (tenantId) =>
-            (await rows<AgentRow>(`select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 order by a.created_at`, [tenantId])).map(toAgent),
+        listAgents: async (tenantId, createdBy) =>
+            (await rows<AgentRow>(
+                `select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version
+                 where a.tenant_id = $1 and ($2::text is null or a.created_by = $2) order by a.created_at`,
+                [tenantId, createdBy ?? null],
+            )).map(toAgent),
         listAgentVersions: async (tenantId, id) =>
             (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 
         ...postgresInstances(db),
+        ...postgresAgentListings(db),
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
@@ -324,6 +338,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresSystemTurns(db),
         ...postgresProxyTurns(db),
         ...postgresTenantLog(db),
+        ...postgresTasks(db),
         ...postgresMarketplace(db),
         ...postgresConnectorConnections(db),
         ...postgresEnvironments(db),

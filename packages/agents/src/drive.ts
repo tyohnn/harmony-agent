@@ -1,17 +1,18 @@
 import { Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
-import { DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
+import { DRIVE_FILE_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
 import { validMemoryPath } from "./memory";
 import type { MemoryMeta } from "./memory-meta";
-import { inOrg, isOrgOwner, type Actor, type Roster } from "./team";
+import { hiredByActor, inOrg, isOrgOwner, type Actor, type Roster } from "./roster";
 import { isChannelMember, seesChannel } from "./visibility";
 
 /**
- * 조직 드라이브(10단계). 조직마다 드라이브가 하나 있고, 그 안이 권한으로 나뉜 공간이다: 공용 공간 하나, 팀마다 팀 공간 하나,
- * 프로젝트마다 프로젝트 공간 하나(`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 3 · 4번).
+ * 조직 드라이브(10단계). 조직마다 드라이브가 하나 있고, 그 안이 권한으로 나뉜 공간이다: 공용 공간 하나, 프로젝트마다 프로젝트 공간 하나,
+ * 고용한 에이전트마다 에이전트 공간 하나(`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 3 · 4번).
  *
- * ⚠ **프로젝트 공간은 어느 팀 아래가 아니라 조직 드라이브 바로 아래에 있다.** 프로젝트 하나에 여러 팀이 참여하기 때문이다.
+ * ⚠ **팀 공간은 없다**(2026-11-20, 팀을 걷었다). 드라이브의 공간은 프로젝트와 에이전트 둘이고(공용 공간은 드라이브의 뿌리다), 걷은 팀 공간(`team:`)이 적힌
+ *    옛 줄은 이 모양으로 읽히지 않는다. DB 는 그 줄을 돌려주지 않는다.
  * ⚠ **쓰기는 모두 서버의 드라이브 API 를 지나고, 누가 어느 공간을 읽고 쓰는지는 `canRead` · `canWrite` 하나가 정한다.**
  *    에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 결과는 그 API 로 쓴다.
  * ⚠ **파일은 바꿀 때마다 불변 버전이 쌓인다**(메모리의 버전과 같다). 버전 번호는 파일마다 1 부터 오르고, 삭제한 것도 버전 하나이며,
@@ -22,7 +23,6 @@ import { isChannelMember, seesChannel } from "./visibility";
  */
 export const SpaceScope = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("org") }),
-    Schema.Struct({ kind: Schema.Literal("team"), teamId: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("project"), projectId: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("agent"), instanceId: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("dm"), instanceId: Schema.String, userId: Schema.String }),
@@ -136,9 +136,6 @@ export const byteSize = (content: string): number => new TextEncoder().encode(co
 /** 글 하나가 파일 하나의 상한(`DRIVE_FILE_LIMIT`) 안인가 */
 export const fitsDrive = (content: string): boolean => byteSize(content) <= DRIVE_FILE_LIMIT;
 
-/** 글 하나가 글로 주고받는 상한(`DRIVE_TEXT_LIMIT`, 1MB) 안인가. 팀 템플릿의 프레임처럼 글로만 받는 자리가 쓴다 */
-export const fitsText = (content: string): boolean => byteSize(content) <= DRIVE_TEXT_LIMIT;
-
 /** 몸의 바이트 수 */
 export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));
 
@@ -157,8 +154,6 @@ export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
     {
         case "org":
             return right.kind === "org";
-        case "team":
-            return right.kind === "team" && right.teamId === left.teamId;
         case "project":
             return right.kind === "project" && right.projectId === left.projectId;
         case "agent":
@@ -168,14 +163,14 @@ export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
     }
 };
 
-export type { Roster } from "./team";
+export type { Roster } from "./roster";
 
-type ChannelSpace = Extract<SpaceScope, { readonly kind: "team" | "project" }>;
+type ChannelSpace = Extract<SpaceScope, { readonly kind: "project" }>;
 
-/** 팀 · 프로젝트 공간의 채널 */
-const channelOf = (space: ChannelSpace): ChannelScope => (space.kind === "team" ? { kind: "team", teamId: space.teamId } : { kind: "project", projectId: space.projectId });
+/** 프로젝트 공간의 채널 */
+const channelOf = (space: ChannelSpace): ChannelScope => ({ kind: "project", projectId: space.projectId });
 
-/** 팀 · 프로젝트 공간이 짝을 이루는 채널. 공용 · 에이전트 · DM 공간은 채널이 없다 */
+/** 프로젝트 공간이 짝을 이루는 채널. 공용 · 에이전트 · DM 공간은 채널이 없다 */
 export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
 {
     switch (space.kind)
@@ -184,7 +179,6 @@ export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
         case "agent":
         case "dm":
             return undefined;
-        case "team":
         case "project":
             return channelOf(space);
     }
@@ -194,13 +188,13 @@ export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
  * 그 공간을 읽을 수 있는가.
  *
  * - 공용 공간: 조직의 사람과 에이전트 모두.
- * - 팀 · 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
- *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 ·
- *   코디네이터)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
- * - 에이전트 공간: 조직의 사람 모두와 그 고용한 에이전트. 다른 고용한 에이전트는 읽지 않는다. 고용한 에이전트끼리 기억이 섞이지 않게 한다.
+ * - 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
+ *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(더한 이 · 코디네이터)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
+ * - 에이전트 공간: 그 에이전트를 고용한 사람과 그 고용한 에이전트(2026-11-20, 사람의 결정). 조직 소유자도 남의 에이전트 공간은 읽지 못한다.
+ *   다른 고용한 에이전트는 읽지 않는다. 고용한 에이전트끼리 기억이 섞이지 않게 한다.
  *   하모니에게는 에이전트 공간이 없다(`hasAgentSpace`, 2026-11-19). 아무도 읽지 못하고 그래서 쓰지도 공유의 대상으로 삼지도 못한다.
  * - DM 공간: 그 사람과 그 고용한 에이전트뿐이다. 조직의 소유자도 읽지 못한다(사람의 결정, 2026-11-06).
- * - 조직의 소유자는 DM 공간 밖의 모든 공간을 읽는다. 명부에 없는 팀 · 프로젝트 · 고용한 에이전트의 공간은 소유자도 읽지 못한다.
+ * - 조직의 소유자는 DM 공간 · 남의 에이전트 공간 밖의 모든 공간을 읽는다. 명부에 없는 프로젝트 · 고용한 에이전트의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
@@ -209,12 +203,12 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
         case "org":
             return inOrg(roster, actor);
         case "agent":
-            return hasAgentSpace(roster, space.instanceId) && inOrg(roster, actor) && (actor.type === "user" || actor.instanceId === space.instanceId);
+            return hasAgentSpace(roster, space.instanceId) && inOrg(roster, actor)
+                && (actor.type === "user" ? hiredByActor(roster, space.instanceId, actor) : actor.instanceId === space.instanceId);
         case "dm":
             return inOrg(roster, { type: "user", userId: space.userId })
                 && inOrg(roster, { type: "instance", instanceId: space.instanceId })
                 && (actor.type === "user" ? actor.userId === space.userId : actor.instanceId === space.instanceId);
-        case "team":
         case "project":
             return seesChannel(roster, actor, channelOf(space));
     }
@@ -224,14 +218,12 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  * 그 공간에 쓸 수 있는가.
  *
  * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 자리라 에이전트 하나가 쓴 것이 모두에게 번진다.
- * - 팀 공간: 그 채널의 구성원 모두. 그 팀의 사람과 에이전트 팀원이 어디에나 쓴다(사람의 결정, 10a 의 「팀장만」을 바꿨다).
- *   팀원이 결과를 쓸 자리가 없으면 홈 폴더에 써서 팀이 읽지 못한다. 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못하고, 채널에 들어오면 쓴다.
- * - 프로젝트 공간: 사람은 그 프로젝트를 만든 사람만 쓴다(2026-11-18, `canControlProject`). 소유자 · 참여한 팀의 사람 · 초대받은 사람은 읽기만 하고,
- *   「참여하기」로 들어와도 같다. 에이전트는 그 채널의 구성원이면 쓴다. 그 프로젝트의 턴(만든 사람이 실행 주체다)이 결과를 쓰는 자리다.
- * - 에이전트 공간: 조직의 소유자만(사람). 그 고용한 에이전트의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
+ * - 프로젝트 공간: 사람은 그 프로젝트를 만든 사람만 쓴다(2026-11-18, `canControlProject`). 소유자 · 초대받은 사람은 읽기만 한다.
+ *   에이전트는 그 채널의 구성원이면 쓴다. 그 프로젝트의 턴(만든 사람이 실행 주체다)이 결과를 쓰는 자리다.
+ * - 에이전트 공간: 그 에이전트를 고용한 사람만(2026-11-20, 조직 소유자에서 바꿨다). 그 고용한 에이전트의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
  *   쓴 것이 다른 사람의 DM 턴에 실려 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
  * - DM 공간: 읽는 이(그 사람과 그 고용한 에이전트)가 쓴다.
- * - 조직의 소유자는 남이 만든 프로젝트의 공간 밖에서 읽을 수 있는 모든 공간에 쓴다.
+ * - 조직의 소유자는 남이 만든 프로젝트의 공간 · 에이전트 공간 밖에서 읽을 수 있는 모든 공간에 쓴다.
  */
 export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
@@ -245,6 +237,11 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         return roster.projects.find((project) => project.id === space.projectId)?.createdBy === actor.userId;
     }
 
+    if (space.kind === "agent")
+    {
+        return hiredByActor(roster, space.instanceId, actor);
+    }
+
     if (space.kind === "dm" || isOrgOwner(roster, actor))
     {
         return true;
@@ -254,9 +251,6 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
     {
         case "org":
             return actor.type === "user";
-        case "agent":
-            return false;
-        case "team":
         case "project":
             return isChannelMember(roster, channelOf(space), actor);
     }
@@ -277,7 +271,7 @@ export interface ReadableSpace
 }
 
 /**
- * 호출한 이가 읽을 수 있는 공간. 공용 공간, 명부의 팀 턴, 명부의 프로젝트 차례로 싣는다. 에이전트가 드라이브 도구로 어느 공간을
+ * 호출한 이가 읽을 수 있는 공간. 공용 공간, 명부의 프로젝트 차례로 싣는다. 에이전트가 드라이브 도구로 어느 공간을
  * 쓸 수 있는지 알아내는 자리고, 사람이 파일을 공유할 대상을 선택하는 자리다.
  *
  * ⚠ 판정은 `canRead` · `canWrite` 를 그대로 호출한다. 여기서 따로 정하면 목록과 문이 어긋난다.
@@ -287,7 +281,6 @@ export interface ReadableSpace
 export const readableSpaces = (roster: Roster, actor: Actor): ReadonlyArray<ReadableSpace> =>
     [
         { kind: "org" } as const,
-        ...roster.teams.map((team) => ({ kind: "team", teamId: team.id } as const)),
         ...roster.projects.map((project) => ({ kind: "project", projectId: project.id } as const)),
     ]
         .filter((scope) => canRead(roster, actor, scope))

@@ -7,7 +7,6 @@ import { createAgent, hire } from "./instances";
 import { inviteToProject } from "./projects";
 import { tickClock } from "./scheduler";
 import { runTenantClock } from "./tenant-clock";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
@@ -24,7 +23,7 @@ const MIDNIGHT = new Date("2026-11-05T14:50:20.000Z");
 
 let temp: TempRoot;
 let config: KernelConfig;
-const cast = { morning: "", lead: "" };
+const cast = { morning: "" };
 
 beforeAll(async () =>
 {
@@ -32,15 +31,8 @@ beforeAll(async () =>
     config = temp.config;
 
     const morning = await createAgent({ ...blankConfig("아침 정리"), triggers: [{ kind: "schedule", cron: "0 9 * * *", timezone: "Asia/Seoul", message: TODAY }] }, config);
-    const lead = await createAgent(blankConfig("저녁 팀장"), config);
 
     cast.morning = (await hire(morning.id, { name: "아침 정리" }, config, HIRED))?.id ?? "";
-    cast.lead = (await hire(lead.id, { name: "저녁 팀장" }, config, HIRED))?.id ?? "";
-
-    const team = await createTeam("저녁", config);
-
-    await addTeamMember(team?.id ?? "", { type: "instance", instanceId: cast.lead }, config);
-    await setTeamLead(team?.id ?? "", cast.lead, config);
 
     // ⚠ 스케줄러는 프로젝트의 트리거다(2026-11-18). 아침 정리를 프로젝트에 더하면 그 에이전트 정의의 스케줄러 트리거가 줄로 복사된다
     const project = await projectInLedger("아침", config, { now: HIRED });
@@ -61,7 +53,7 @@ describe("시계 한 번", () =>
         expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0 });
     });
 
-    it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
+    it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 코디네이터의 실행이 서지 않는다", async () =>
     {
         expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0 });
     });

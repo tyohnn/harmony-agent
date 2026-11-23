@@ -9,6 +9,7 @@ import {
     memberChangeVerdict,
     normalizeEmail,
     organizationName,
+    projectsMadeBy,
     type AcceptVerdict,
     type Invitation,
     type InvitationStatus,
@@ -18,9 +19,9 @@ import {
     type Tenant,
 } from "@os-playground/agents";
 
-import { kernelFor, personOf, type KernelConfig, type KernelEnv } from "./config";
+import { kernelFor, personOf, systemKernel, type KernelConfig, type KernelEnv } from "./config";
+import { ensureDefaultProject } from "./default-projects";
 import { personalDefaultEnvironment } from "./environments";
-import { ensureHarmony } from "./harmony";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거하기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 DB 를 읽어 판정에 넘기고 그 답대로 적는다
@@ -41,8 +42,8 @@ export interface Person
 }
 
 /**
- * 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경 · 하모니(2026-11-08). 다시 호출해도 덮지 않고 이름과 소유자의 역할만 맞춘다.
- * 하모니도 하나만 선다(`ensureHarmony`).
+ * 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경 · 하모니(2026-11-08) · 소유자의 기본 프로젝트(2026-11-20). 다시 호출해도 덮지 않고
+ * 이름과 소유자의 역할만 맞춘다. 하모니와 기본 프로젝트도 하나만 선다(`ensureDefaultProject`).
  */
 export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Person, "userId" | "name">, now: Date): Promise<void> =>
 {
@@ -51,7 +52,8 @@ export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Pe
     await env.store.ensureTenant(tenant, now.toISOString());
     await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
     await personalDefaultEnvironment(owner.userId, config, now);
-    await ensureHarmony(config, now);
+    // ⚠ 기본 프로젝트를 세우며 하모니도 고용한다(`ensureDefaultProject` 가 `ensureHarmony` 를 부른다, 2026-11-20)
+    await ensureDefaultProject(config, owner.userId, now);
 };
 
 export type CreatedOrganization = { readonly kind: "created"; readonly tenant: Tenant } | { readonly kind: "invalid"; readonly error: string };
@@ -191,12 +193,12 @@ export type MemberChangeResult = { readonly kind: "changed" } | { readonly kind:
  * 구성원을 빼거나 역할을 바꾼다. 마지막 소유자는 빼거나 내리지 못한다.
  *
  * ⚠ 그 조직에 남은 프로젝트를 만든 사람은 빼지 못하고 스스로 나가지도 못한다(`project-maker`, 2026-11-18). 프로젝트의 턴은 만든 사람의 연결로 돌아,
- *    빼도 그 사람의 토큰이 계속 쓰인다. 세는 프로젝트는 이 조직의 것뿐이다.
+ *    빼도 그 사람의 토큰이 계속 쓰인다. 세는 프로젝트는 이 조직의 것뿐이고, 사람마다 늘 있는 기본 프로젝트는 세지 않는다(`projectsMadeBy`, 2026-11-20).
  */
 export const changeMember = async (config: KernelConfig, userId: string, change: MemberChange, now: Date = new Date()): Promise<MemberChangeResult> =>
 {
     const [members, projects] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listProjects(config.tenantId)]);
-    const verdict = memberChangeVerdict(config.principal, members, userId, change, projects.filter((project) => project.createdBy === userId).length);
+    const verdict = memberChangeVerdict(config.principal, members, userId, change, projectsMadeBy(projects, userId));
 
     switch (verdict.kind)
     {
@@ -228,6 +230,8 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
     if (done && change.kind === "remove")
     {
         await config.store.forgetPersonPermissionRules(config.tenantId, userId);
+        // ⚠ 뺀 사람의 조직 공유 게시본은 내려간다(새 고용 불가). 이미 고용한 에이전트는 그 버전으로 돈다(2026-11-23, `agent-listings.ts`)
+        await config.store.withdrawAgentListingsBy(config.tenantId, userId, now.toISOString());
     }
 
     return done ? { kind: "changed" } : { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
@@ -283,6 +287,9 @@ export const acceptInvitation = async (env: KernelEnv, person: Person, token: st
     {
         await env.store.ensureMember(invitation.tenantId, { userId: person.userId, role: verdict.role, name: person.name }, at);
     }
+
+    // ⚠ 조직에 들어온 사람에게 기본 프로젝트가 선다(2026-11-20). 이미 있으면 그대로다
+    await ensureDefaultProject(systemKernel(invitation.tenantId, "script", env), person.userId, now);
 
     return { kind: verdict.kind === "join" ? "joined" : "already-member", tenantId: invitation.tenantId };
 };

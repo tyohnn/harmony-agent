@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, memoryStore, sessionTopic, type TenantEvent } from "@os-playground/agents";
+import { projectIn } from "@os-playground/agents/contract";
 import type { SessionEvent } from "@os-playground/session";
 
 import { changeBus, loggingStore, memoryChangeBus } from "./changes";
@@ -28,7 +29,7 @@ const watched = (tenantId: string): { readonly bus: ReturnType<typeof memoryChan
     return { bus, seen };
 };
 
-const message = { id: "m1", channel: { kind: "team", teamId: "t1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW } as const;
+const message = { id: "m1", channel: { kind: "project", projectId: "p1" }, author: { type: "user", userId: "u1" }, text: "안녕", at: NOW } as const;
 
 describe("조직의 로그를 남기는 DB", () =>
 {
@@ -42,7 +43,7 @@ describe("조직의 로그를 남기는 DB", () =>
 
         const read = await store.readTenantEvents(A, 0);
 
-        expect(read.events.map((event) => [event.seq, event.kind, event.topics])).toEqual([[1, "message.posted", ["channel:team:t1"]], [2, "message.posted", ["channel:team:t1"]]]);
+        expect(read.events.map((event) => [event.seq, event.kind, event.topics])).toEqual([[1, "message.posted", ["channel:project:p1"]], [2, "message.posted", ["channel:project:p1"]]]);
         expect(seen).toEqual([1, 2]);
     });
 
@@ -62,7 +63,7 @@ describe("조직의 로그를 남기는 DB", () =>
         const { bus, seen } = watched(B);
         const store = loggingStore(memoryStore(), bus.publish);
 
-        await store.listChannelMessages(A, { kind: "team", teamId: "t1" });
+        await store.listChannelMessages(A, { kind: "project", projectId: "p1" });
         await store.ensureTenant({ id: A, name: "가" }, NOW);
         await store.addChannelMessage(A, message);
 
@@ -77,17 +78,51 @@ describe("조직의 로그를 남기는 DB", () =>
 
         await store.ensureTenant({ id: A, name: "가" }, NOW);
         await store.ensureMember(A, { userId: "u1", role: "owner", name: "가" }, NOW);
-        await store.createTeam(A, { id: "00000000-0000-4000-8000-0000000000f1", name: "팀", createdAt: NOW });
 
-        const item = await store.addPlanItem(A, { id: "p1", channel: { kind: "team", teamId: "00000000-0000-4000-8000-0000000000f1" }, title: "할 일", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: "u1" }, createdAt: NOW });
+        const project = await projectIn(store, A, "캠페인");
+        const item = await store.addPlanItem(A, { id: "p1", channel: { kind: "project", projectId: project.id }, title: "할 일", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: "u1" }, createdAt: NOW });
 
         await store.removePlanItem(A, item?.id ?? "");
 
         const events = (await store.readTenantEvents(A, 0)).events;
 
         expect(item).toBeDefined();
-        expect(events.map((event) => event.kind)).toEqual(["team.changed", "plan.changed", "plan.changed"]);
-        expect(events.at(-1)?.topics).toEqual(["channel:team:00000000-0000-4000-8000-0000000000f1"]);
+        expect(events.map((event) => event.kind).slice(-2)).toEqual(["plan.changed", "plan.changed"]);
+        expect(events.at(-1)?.topics).toEqual([`channel:project:${project.id}`]);
+    });
+
+    it("작업을 만들고 담당하고 끝내면 그 전이의 종류가 프로젝트 · 작업 · 부모의 토픽으로 로그에 서고, 충돌한 쓰기는 남지 않는다", async () =>
+    {
+        const store = loggingStore(memoryStore(), () => undefined);
+
+        await store.ensureTenant({ id: A, name: "가" }, NOW);
+        await store.ensureMember(A, { userId: "u1", role: "owner", name: "가" }, NOW);
+
+        const definition = await store.createAgent(A, { id: "a1", config: blankConfig("카피"), now: NOW });
+        const memory = await store.createMemoryStore(A, { id: "ms1", name: "카피", createdAt: NOW });
+        const copy = await store.hire(A, { id: "d1", agentId: definition.id, name: "카피", home: "/homes/카피", memoryStoreId: memory.id, hiredAt: NOW });
+        const project = await store.createProject(A, { id: "p1", name: "랜딩 개편", createdAt: NOW, pinned: false, createdBy: "u1", coordinator: { type: "instance", instanceId: copy?.id ?? "" } });
+        const before = (await store.readTenantEvents(A, 0)).head;
+        const person = { type: "user", userId: "u1" } as const;
+        const root = await store.createTask(A, { id: "k1", projectId: project?.id ?? "", title: "랜딩 개편", createdBy: person, now: NOW });
+        const leaf = await store.createTask(A, { id: "k2", projectId: project?.id ?? "", parentId: root?.id, title: "카피", createdBy: person, now: NOW });
+
+        await store.claimNextTask(A, "p1", { type: "instance", instanceId: "d1" }, NOW);
+        await store.updateTask(A, "k2", 1, { status: "in_progress", assignee: person, now: NOW });
+        await store.updateTask(A, "k1", 2, { status: "blocked", block: { kind: "needs_input", reason: "어느 톤으로 쓸까요?" }, now: NOW });
+
+        const events = (await store.readTenantEvents(A, before)).events;
+
+        expect(leaf).toBeDefined();
+        expect(events.map((event) => [event.kind, event.topics])).toEqual([
+            ["task.created", ["channel:project:p1", "task:k1"]],
+            ["task.created", ["channel:project:p1", "task:k2", "task:k1"]],
+            ["task.started", ["channel:project:p1", "task:k1"]],
+            ["task.started", ["channel:project:p1", "task:k2", "task:k1"]],
+            ["task.blocked", ["channel:project:p1", "task:k1"]],
+        ]);
+        expect((await store.updateTask(A, "k2", 1, { status: "done", result: "옛 버전으로 끝냄", now: NOW })).kind).toBe("conflict");
+        expect((await store.readTenantEvents(A, 0)).head).toBe(before + events.length);
     });
 });
 

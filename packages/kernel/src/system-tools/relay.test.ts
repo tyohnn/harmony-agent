@@ -11,8 +11,7 @@ import type { KernelConfig } from "../config";
 import { listInbox } from "../inbox";
 import { createAgent, hire } from "../instances";
 import { live } from "../registry";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { sessionInLedger } from "../testing/fixtures";
+import { ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { PROJECT_TOOLS } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
@@ -23,7 +22,7 @@ import { threadOpen } from "./thread-open";
  * 말을 전하는 시스템 도구(10c-4). 코디네이터는 이미 있는 스레드에 말을 전하고(`thread.send`), 스레드의 에이전트는 코디네이터에게 말을
  * 전한다(`coordinator.send`, 그날 채널 세션에 닿는다). 사람이 끼지 않은 전하기는 사람의 메시지 하나 뒤에 세 번까지다. 재생으로 실행한다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 디자인팀: 디자이너(코디네이터 없음).
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피 · 조사. 디자인 프로젝트: 디자이너(코디네이터).
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -58,7 +57,7 @@ const scope = (found: ChannelScope | undefined): ChannelScope =>
     return found;
 };
 
-const keyOf = (channel: ChannelScope): string => (channel.kind === "team" ? `team:${channel.teamId}` : `project:${channel.projectId}`);
+const keyOf = (channel: ChannelScope): string => `project:${channel.projectId}`;
 
 const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(sessionId)?.events.map((timed) => timed.event) ?? [];
 
@@ -92,18 +91,8 @@ beforeAll(async () =>
     cast.research = await deploy("조사");
     cast.designer = await deploy("디자이너");
 
-    const marketing = await createTeam("마케팅", config);
-    const design = await createTeam("디자인", config);
-
-    for (const member of [cast.lead, cast.copy, cast.research])
-    {
-        await addTeamMember(marketing?.id ?? "", { type: "instance", instanceId: member }, config);
-    }
-
-    await addTeamMember(design?.id ?? "", { type: "instance", instanceId: cast.designer }, config);
-    await setTeamLead(marketing?.id ?? "", cast.lead, config);
-    scopes.marketing = { kind: "team", teamId: marketing?.id ?? "" };
-    scopes.design = { kind: "team", teamId: design?.id ?? "" };
+    scopes.marketing = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy, cast.research] }) };
+    scopes.design = { kind: "project", projectId: await ledProjectInLedger(config, "디자인", { coordinator: cast.designer }) };
 });
 
 afterAll(() => temp.cleanup());
@@ -143,13 +132,11 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         expect(relayed).toContain(thread.messageId);
     });
 
-    it("채널 스레드가 아닌 세션 · 코디네이터가 없는 채널 · 코디네이터 자신은 보내지 못하고 고칠 길을 알린다", async () =>
+    it("채널 스레드가 아닌 세션 · 코디네이터 자신은 보내지 못하고 고칠 길을 알린다", async () =>
     {
-        const design = await threadSession(scope(scopes.design), cast.designer);
         const own = await threadSession(scope(scopes.marketing), cast.lead);
 
         expect(await call("coordinator.send", { text: "질문" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "채널 스레드의 에이전트만 코디네이터에게 말을 전할 수 있어요." });
-        expect(await call("coordinator.send", { text: "질문" }, { sessionId: design.sessionId, instanceId: cast.designer })).toEqual({ ok: false, message: expect.stringContaining("이 채널에는 팀 코디네이터가 없어요") });
         expect(await call("coordinator.send", { text: "질문" }, { sessionId: own.sessionId, instanceId: cast.lead })).toEqual({ ok: false, message: "다른 스레드의 에이전트에게 전해 주세요. 자기에게는 말을 전할 수 없어요." });
     });
 });
@@ -194,7 +181,7 @@ describe("스레드에 전하기(thread.send)", () =>
         const elsewhere = await threadSession(scope(scopes.design), cast.designer);
         const lead = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
 
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 팀 코디네이터만 쓸 수 있는 도구예요." });
+        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 코디네이터만 쓸 수 있는 도구예요." });
         expect(await call("thread.send", { channel: keyOf(marketing), thread: elsewhere.messageId, text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("스레드를 찾지 못했어요") });
         expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, member: "팀장", text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
     });

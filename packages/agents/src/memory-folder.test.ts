@@ -17,40 +17,30 @@ import {
     toolPathOf,
     type MemoryPlace,
 } from "./memory-folder";
-import type { Actor, Roster, Team } from "./team";
+import type { Actor, Roster } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
  * 메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06, 사람의 결정). `memory/MEMORY.md` 는 핵심 메모리 그 자체이고 세션마다 늘 들어가며,
  * 다른 `memory/*.md` 는 frontmatter 의 `name` · `description` 만 목록으로 들어가고 본문은 에이전트가 필요할 때 연다.
  *
- * 명부: 고용한 에이전트 카피는 마케팅 팀 · 디자인 팀의 팀원이고 법무 팀에는 들지 않았다. 캠페인 프로젝트에는 세 팀이 참여하고 코디네이터는 마케팅팀장이다.
- * 세션의 메모리 자리는 프로젝트와 에이전트 둘이라(2026-11-17) 팀에 속했는지는 자리를 바꾸지 않는다.
+ * 명부: 캠페인 프로젝트에 민지와 고용한 에이전트 카피 · 법무봇을 더했고 코디네이터는 마케팅팀장이다. 세션의 메모리 자리는 프로젝트와 에이전트 둘이다
+ * (2026-11-17, 팀 자리는 2026-11-20 에 팀과 함께 걷었다).
  */
 const at = "2026-11-06T00:00:00.000Z";
 
 const user = (userId: string): Actor => ({ type: "user", userId });
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 
-const team = (id: string, name: string, members: ReadonlyArray<Actor>, leadInstanceId?: string): Team => ({
-    id,
-    tenantId: "t",
-    name,
-    slug: name,
-    createdAt: at,
-    members: members.map((member) => ({ ...member, joinedAt: at })),
-    ...(leadInstanceId === undefined ? {} : { leadInstanceId }),
-});
-
 const roster: Roster = {
     members: [{ userId: "민지", role: "member" }],
     instanceIds: ["카피", "마케팅팀장", "법무봇"],
-    teams: [
-        team("marketing", "마케팅", [user("민지"), agent("카피"), agent("마케팅팀장")], "마케팅팀장"),
-        team("design", "디자인", [agent("카피")]),
-        team("legal", "법무", [agent("법무봇")], "법무봇"),
-    ],
-    projects: [{ id: "campaign", createdBy: "u-maker", teamIds: ["marketing", "design", "legal"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "마케팅팀장" }, invitees: [] }],
+    projects: [{
+        id: "campaign",
+        createdBy: "민지",
+        coordinator: { type: "instance", instanceId: "마케팅팀장" },
+        invitees: [user("민지"), agent("카피"), agent("법무봇")].map((member) => ({ ...member, invitedAt: at })),
+    }],
 };
 
 /** 하모니가 프로젝트의 코디네이터인 명부. 하모니는 운영의 에이전트라 명부의 `managedInstanceIds` 에 서고 에이전트 공간이 없다(2026-11-19) */
@@ -62,7 +52,6 @@ const withHarmony: Roster = {
 };
 
 const inCampaign: Audience = { kind: "channel", channel: { kind: "project", projectId: "campaign" } };
-const inMarketing: Audience = { kind: "channel", channel: { kind: "team", teamId: "marketing" } };
 const dmMinji: Audience = { kind: "person", userId: "민지" };
 const nobody: Audience = { kind: "org" };
 
@@ -112,13 +101,12 @@ describe("메모리 파일의 자리와 모양", () =>
 
 describe("세션에 넣는 메모리의 자리", () =>
 {
-    it("메모리의 자리는 /memories/project 와 /memories/agent 둘이고, team · dm 경로는 거절한다", () =>
+    it("메모리의 자리는 /memories/project 와 /memories/agent 둘이고, 걷은 team · dm 경로는 거절한다", () =>
     {
         const places = memoryPlaces(inCampaign, "카피", roster);
 
         expect(roots(places)).toEqual(["/memories/project", "/memories/agent"]);
         expect(places.map((place) => place.space)).toEqual([{ kind: "project", projectId: "campaign" }, { kind: "agent", instanceId: "카피" }]);
-        expect(roots(memoryPlaces(inMarketing, "카피", roster))).toEqual(["/memories/agent"]);
         expect(roots(memoryPlaces(dmMinji, "카피", roster))).toEqual(["/memories/agent"]);
         expect(roots(memoryPlaces(nobody, "카피", roster))).toEqual(["/memories/agent"]);
         expect(resolveMemoryPath(places, "/memories/team/마케팅/tone.md")).toEqual({ kind: "missing" });
@@ -146,7 +134,7 @@ describe("세션에 넣는 메모리의 자리", () =>
         const places = memoryPlaces(inCampaign, "하모니", withHarmony);
 
         expect(roots(places)).toEqual(["/memories/project"]);
-        expect(memoryPlaces(inMarketing, "하모니", withHarmony)).toEqual([]);
+        expect(memoryPlaces(dmMinji, "하모니", withHarmony)).toEqual([]);
         expect(memoryPlaces(nobody, "하모니", withHarmony)).toEqual([]);
         expect(resolveMemoryPath(places, "/memories/agent/MEMORY.md")).toEqual({ kind: "missing" });
         expect(roots(memoryPlaces(inCampaign, "카피", withHarmony))).toEqual(["/memories/project", "/memories/agent"]);

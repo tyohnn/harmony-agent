@@ -1,70 +1,20 @@
 import { Schema } from "effect";
 
-import { GET as purposeGet } from "@/app/api/channels/[kind]/[id]/purpose/route";
-import { GET as togglesGet } from "@/app/api/channels/[kind]/[id]/toggles/route";
 import { GET as instancesGet } from "@/app/api/instances/route";
-import { GET as teamTemplateGet } from "@/app/api/teams/[id]/template/route";
 import { InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
-import type { Sent } from "@/lib/request";
-import { ChannelPurpose } from "@/lib/teamsApi";
-import { TeamTemplateView } from "@/lib/templatesApi";
-import { ChannelToggles } from "@/lib/toggles";
-import { choiceFrom, type Params } from "@/lib/urlState";
 
 import { readRoute } from "./route";
 
 /**
- * 팀 채널의 창(팀 정보)은 주소에 두고, 서버가 연 창의 값만 읽는다(2026-11-12, `.claude/rules/data-fetching.md`).
+ * 프로젝트 화면이 함께 읽는 조직의 고용한 에이전트. 설정 · 연결은 프로젝트 화면의 「설정」 · 「앱」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`, 2026-11-18).
+ * 팀 정보 창(`?details=`)은 팀과 함께 걷었다(2026-11-20).
  *
- * - 팀: `?details=info|members|settings` 가 팀 정보 창과 처음 선택할 탭이다. 창 안에서 탭을 옮겨도 다시 읽지 않게 창을 열 때 탭 셋의 값을 함께 읽는다.
- * - 프로젝트: 창이 없다. 설정 · 연결은 프로젝트 화면의 「설정」 · 「앱」 탭이 읽는다(`projects/_lib/loadProjectTab.ts`, 2026-11-18).
- *
- * ⚠ 읽지 못한 값은 `undefined` 이고 창은 그 조각에 「읽지 못했어요」를 세운다. 고용한 에이전트 목록은 읽지 못하면 비어 있다.
+ * ⚠ 읽지 못하면 비어 있다.
  */
-export const TEAM_DETAILS_TABS = ["info", "members", "settings"] as const;
-
-export type TeamDetailsTab = typeof TEAM_DETAILS_TABS[number];
-
-export interface TeamDialogValues
-{
-    readonly purpose: ChannelPurpose | undefined;
-    /** 설정 탭의 커넥터 · 스킬 켜기 */
-    readonly toggles: ChannelToggles | undefined;
-    /** 이 팀이 넣어진 템플릿. 템플릿에서 오지 않았거나 읽지 못했으면 `null` */
-    readonly template: TeamTemplateView;
-    readonly deployments: ReadonlyArray<InstanceChoice>;
-}
-
-/** 팀 정보 창. 닫혀 있으면 아무것도 읽지 않는다 */
-export type TeamDialogs = { readonly details: undefined } | ({ readonly details: TeamDetailsTab } & TeamDialogValues);
-
-const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : undefined);
-
-/** 조직의 고용한 에이전트. 팀 정보 창의 초대 목록과 프로젝트 화면의 「에이전트」 · 「앱」 탭이 읽는다 */
 export const deployments = async (): Promise<ReadonlyArray<InstanceChoice>> =>
-    valueOf(await readRoute(Schema.Array(InstanceChoice), instancesGet, paths.instancesApi(), { params: {} })) ?? [];
-
-const purpose = async (kind: "team" | "project", id: string): Promise<ChannelPurpose | undefined> =>
-    valueOf(await readRoute(ChannelPurpose, purposeGet, paths.channelPurposeApi(kind, id), { params: { kind, id } }));
-
-const toggles = async (kind: "team" | "project", id: string): Promise<ChannelToggles | undefined> =>
-    valueOf(await readRoute(ChannelToggles, togglesGet, paths.channelTogglesApi(kind, id), { params: { kind, id } }));
-
-export const loadTeamDialogs = async (id: string, search: Params): Promise<TeamDialogs> =>
 {
-    if (search.get("details") === null)
-    {
-        return { details: undefined };
-    }
+    const read = await readRoute(Schema.Array(InstanceChoice), instancesGet, paths.instancesApi(), { params: {} });
 
-    const details = choiceFrom(search, "details", TEAM_DETAILS_TABS, "info");
-    const [purposeOf, togglesOf, template, choices] = await Promise.all([
-        purpose("team", id),
-        toggles("team", id),
-        readRoute(TeamTemplateView, teamTemplateGet, paths.teamTemplateApi(id), { params: { id } }),
-        deployments(),
-    ]);
-
-    return { details, purpose: purposeOf, toggles: togglesOf, template: valueOf(template) ?? null, deployments: choices };
+    return read.ok ? read.value : [];
 };

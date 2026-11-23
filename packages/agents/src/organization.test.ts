@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
 import { acceptVerdict, canManageGithub, canManageMembers, canManageToolPermissions, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, organizationName, type Invitation } from "./organization";
-import type { Member } from "./team";
+import type { Member } from "./roster";
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const OWNER = "00000000-0000-4000-8000-000000000101";

@@ -4,7 +4,7 @@ import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres DB 의 고용한 에이전트(`os.agent_instance`) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 DB 에 펼친다.
- * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`)이 여기 있다. 실행 기록(`os.deployment_run`)은 `20261119008000` 이 지웠다.
+ * 고용 · 상태(8단계) · 도구 권한(2026-11-18, `tool_permissions`) · 게시본으로 고용하기와 그 버전 옮기기(2026-11-23, `listing_id`)가 여기 있다. 실행 기록(`os.deployment_run`)은 `20261119008000` 이 지웠다.
  * 스케줄러 · 웹훅 · 앱 이벤트는 프로젝트의 트리거가 갖는다(2026-11-18). 고용한 에이전트의 옛 칸 · 표는 `20261119004000` 이 지웠다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
@@ -14,7 +14,8 @@ interface AgentInstanceRow
 {
     id: string;
     tenant_id: string;
-    agent_id: string;
+    agent_id: string | null;
+    listing_id: string | null;
     agent_version: number | null;
     initial_message: string | null;
     budget_usd: string | null;
@@ -27,12 +28,14 @@ interface AgentInstanceRow
     status_changed_at: Date | null;
     environment_id: string | null;
     tool_permissions: DeploymentToolPermissions;
+    hired_by: string | null;
 }
 
 const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     id: row.id,
     tenantId: row.tenant_id,
-    agentId: row.agent_id,
+    ...(row.agent_id === null ? {} : { agentId: row.agent_id }),
+    ...(row.listing_id === null ? {} : { listingId: row.listing_id }),
     name: row.name,
     home: row.home,
     memoryStoreId: row.memory_store_id,
@@ -45,6 +48,7 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     ...(row.paused_reason === null ? {} : { pausedReason: row.paused_reason }),
     ...(row.status_changed_at === null ? {} : { statusChangedAt: iso(row.status_changed_at) }),
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
+    ...(row.hired_by === null ? {} : { hiredBy: row.hired_by }),
     // ⚠ 정한 것이 없으면 `{}` 이고 칸을 싣지 않는다(메모리 DB 와 같은 읽기)
     ...(Object.keys(row.tool_permissions).length === 0 ? {} : { toolPermissions: row.tool_permissions }),
 });
@@ -55,12 +59,15 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
-             where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+             where ($3::uuid is null) <> ($13::uuid is null)
+               and ($3::uuid is null or exists (select 1 from os.agent where tenant_id = $2 and id = $3))
+               and ($13::uuid is null or exists (select 1 from os.agent_listing_version where tenant_id = $2 and listing_id = $13 and version = $8))
+               and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
              returning *`,
-            [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null],
+            [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null],
         );
 
         return row === undefined ? undefined : toAgentInstance(row);
@@ -71,8 +78,11 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
 
         return row === undefined ? undefined : toAgentInstance(row);
     },
-    listAgentInstances: async (tenantId, agentId) =>
-        (await rows<AgentInstanceRow>("select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toAgentInstance),
+    listAgentInstances: async (tenantId, agentId, hiredBy) =>
+        (await rows<AgentInstanceRow>(
+            "select * from os.agent_instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) and ($3::text is null or hired_by = $3) order by hired_at",
+            [tenantId, agentId ?? null, hiredBy ?? null],
+        )).map(toAgentInstance),
     updateAgentInstance: async (tenantId, id, patch, now) =>
     {
         // ⚠ 보관한 고용한 에이전트는 바꾸지 않는다. 고친 행이 없으면 없는 고용한 에이전트인지, 보관한 고용한 에이전트인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
@@ -82,11 +92,13 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
                  paused_reason = case when $5::boolean then $6::jsonb else paused_reason end,
                  environment_id = coalesce($7::uuid, environment_id),
-                 tool_permissions = coalesce($8::jsonb, tool_permissions)
+                 tool_permissions = coalesce($8::jsonb, tool_permissions),
+                 agent_version = coalesce($9::integer, agent_version)
              where tenant_id = $1 and id = $2 and status <> 'archived'
                and ($7::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $7 and archived_at is null))
+               and ($9::integer is null or (listing_id is not null and exists (select 1 from os.agent_listing_version v where v.tenant_id = $1 and v.listing_id = agent_instance.listing_id and v.version = $9)))
              returning *`,
-            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null, patch.toolPermissions === undefined ? null : JSON.stringify(patch.toolPermissions)],
+            [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.environmentId ?? null, patch.toolPermissions === undefined ? null : JSON.stringify(patch.toolPermissions), patch.agentVersion ?? null],
         );
 
         if (row !== undefined)

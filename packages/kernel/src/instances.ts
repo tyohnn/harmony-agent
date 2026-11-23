@@ -2,14 +2,13 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { definitionChange, deploymentToolGates, isManaged, isMemoryPath, MANAGED_KEY, MEMORY_DIR, type Agent, type AgentConfig, type AgentVersion, type DeploymentToolPermissions, type FileAuthor, type TurnPresence, type AgentInstance, type MemoryStore, type SpaceScope } from "@os-playground/agents";
+import { canUseAgent, definitionChange, deploymentToolGates, isManaged, ownsInstance, isMemoryPath, MANAGED_KEY, MEMORY_DIR, type Agent, type AgentConfig, type AgentVersion, type DeploymentToolPermissions, type FileAuthor, type TurnPresence, type AgentInstance, type MemoryStore, type SpaceScope } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { chooseEnvironment } from "./environments";
 import { moveOldMemory } from "./memory-move";
-import { controlsAgent } from "./project-control";
 import { plantsOnServer, seedFolder } from "./workspace";
 import { loggedAs } from "./failure";
 
@@ -28,7 +27,10 @@ import { loggedAs } from "./failure";
  * ⚠ **메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06).** 고용한 에이전트의 메모리는 그 고용한 에이전트의 에이전트 공간에 있고, DM 에서 배운 것은 그 DM 공간에 있다.
  *    홈에 펼치지 않고 클로드 코드의 자동 메모리도 끈다. 턴 앞에 커널이 자리마다의 MEMORY.md 와 목록을 시스템 프롬프트나 브리핑에 넣고
  *    (`memory-context.ts`), 에이전트는 메모리 도구로 고친다(`system-tools/memory.ts`). 고용할 때 서는 옛 메모리 저장소는 표의 참조 때문에 남는다.
- * ⚠ 고용한 에이전트의 메모리를 들여다보는 사람은 드라이브의 판정 그대로 본다. 에이전트 공간은 조직의 사람 모두, DM 공간은 그 사람 자신만이다.
+ * ⚠ 고용한 에이전트의 메모리를 들여다보는 사람은 드라이브의 판정 그대로 본다. 에이전트 공간은 고용한 사람만(2026-11-20), DM 공간은 그 사람 자신만이다.
+ * ⚠ **정의는 만든 사람의, 고용한 에이전트는 고용한 사람의 것이다**(2026-11-20, 도메인의 `canUseAgent` · `ownsInstance`). 사람이 부르면 목록 · 읽기 · 고치기 ·
+ *    보관 · 고용 모두 주인의 것만 다루고, 남의 것은 조직 소유자에게도 없는 것(`undefined`)이다. 사람 없이(시스템) 부르면 조직의 것 모두를 읽되,
+ *    사람 없이 정의를 만들거나(던진다) 고용하지는(`undefined`) 않는다. 주인 없는 줄은 운영이 세운 하모니뿐이다(`harmony.ts`).
  */
 export const homesDir = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.KERNEL_HOMES ?? "") === "" ? join(homedir(), ".os-playground", "homes") : (env.KERNEL_HOMES ?? "");
@@ -50,24 +52,41 @@ const withoutManagedMark = (draft: AgentConfig): AgentConfig =>
 };
 
 /**
- * 조직이 에이전트 정의를 만든다. 관리 표시를 붙였으면 떼고 적는다. 창구는 그 전에 `definitionChange` 로 거절해 이유를 알린다.
+ * 사람이 에이전트 정의를 만든다. 만든 사람이 주인이다(2026-11-20). 관리 표시를 붙였으면 떼고 적는다. 창구는 그 전에 `definitionChange` 로 거절해 이유를 알린다.
  *
  * ⚠ 운영이 관리하는 에이전트 정의(하모니)는 이 길로 세우지 않는다(`harmony.ts` 의 `ensureHarmony`).
+ * ⚠ 사람 없이 부르면 만들지 않고 던진다. 주인 없는 정의는 하모니뿐이어야 한다. 사람 없는 길(일정 · 웹훅 · 앱 이벤트 · 운영 스크립트)에는 정의를 만드는
+ *    연산이 없어 이 호출은 커널의 잘못이다. 사람의 창구는 늘 사람으로 부른다.
  */
 export const createAgent = async (draft: AgentConfig, config: KernelConfig, now: Date = new Date()): Promise<Agent> =>
 {
+    if (config.principal.kind !== "person" || config.principal.userId === "")
+    {
+        throw new Error("에이전트 정의는 사람만 만들어요(만든 사람이 주인이에요)");
+    }
+
     await ensureTenant(config);
 
-    return config.store.createAgent(config.tenantId, { id: randomUUID(), config: withoutManagedMark(draft), now: now.toISOString() });
+    return config.store.createAgent(config.tenantId, { id: randomUUID(), config: withoutManagedMark(draft), now: now.toISOString(), createdBy: config.principal.userId });
 };
 
 /**
- * 정의를 고친다. 보관한 정의는 `archived`, 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`).
- * 다른 사람이 만든 프로젝트의 코디네이터가 쓰는 정의는 `view-only` 다(`controlsAgent`, 보안 리뷰 2026-11-18).
+ * 호출한 이가 다룰 수 있는 정의. 남의 정의는 없는 것이다(`canUseAgent`). 운영이 관리하는 정의(하모니)는 `managed` 로 거절하려고 남긴다(`withManaged`).
  */
-export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "archived" | "managed" | "forged" | "view-only" | undefined> =>
+const usableAgent = async (id: string, config: KernelConfig, withManaged: boolean = false): Promise<Agent | undefined> =>
 {
     const current = await config.store.getAgent(config.tenantId, id);
+
+    return current !== undefined && (canUseAgent(config.principal, current) || (withManaged && isManaged(current.config))) ? current : undefined;
+};
+
+/**
+ * 정의를 고친다. 남의 정의는 없는 것이다(`undefined`, 2026-11-20). 보관한 정의는 `archived`, 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면
+ * `forged` 로 거절한다(도메인의 `definitionChange`).
+ */
+export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "archived" | "managed" | "forged" | undefined> =>
+{
+    const current = await usableAgent(id, config, true);
 
     if (current === undefined)
     {
@@ -79,42 +98,41 @@ export const updateAgent = async (id: string, draft: AgentConfig, expectedVersio
         return "archived";
     }
 
-    if (!await controlsAgent(id, config))
-    {
-        return "view-only";
-    }
-
     const change = definitionChange(current.config, draft);
 
     return change === "allowed" ? config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion) : change;
 };
 
 /**
- * 정의를 보관한다. 없는 정의면 `undefined` 고, 이미 보관한 정의는 그대로 돌려준다. 운영이 관리하는 정의(하모니)는 `managed` 로, 다른 사람이 만든
- * 프로젝트의 코디네이터가 쓰는 정의는 `view-only` 로 거절한다(`controlsAgent`, 보관하면 그 프로젝트가 멈춘다)
+ * 정의를 보관한다. 없는 정의와 남의 정의는 `undefined` 고, 이미 보관한 정의는 그대로 돌려준다. 운영이 관리하는 정의(하모니)는 `managed` 로 거절한다
  */
-export const archiveAgent = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Agent | "managed" | "view-only" | undefined> =>
+export const archiveAgent = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Agent | "managed" | undefined> =>
 {
-    const current = await config.store.getAgent(config.tenantId, id);
+    const current = await usableAgent(id, config, true);
 
-    if (current !== undefined && isManaged(current.config))
+    if (current === undefined)
     {
-        return "managed";
+        return undefined;
     }
 
-    if (current !== undefined && !current.archived && !await controlsAgent(id, config))
+    if (isManaged(current.config))
     {
-        return "view-only";
+        return "managed";
     }
 
     return config.store.archiveAgent(config.tenantId, id, now.toISOString());
 };
 
-export const listAgents = async (config: KernelConfig): Promise<ReadonlyArray<Agent>> => config.store.listAgents(config.tenantId);
+/** 사람이 부르면 그 사람이 만든 정의만, 사람 없이 부르면 조직의 정의 모두다 */
+const ownerOf = (config: KernelConfig): string | undefined => (config.principal.kind === "person" ? config.principal.userId : undefined);
 
-export const getAgent = async (id: string, config: KernelConfig): Promise<Agent | undefined> => config.store.getAgent(config.tenantId, id);
+export const listAgents = async (config: KernelConfig): Promise<ReadonlyArray<Agent>> =>
+    (config.principal.kind === "person" && config.principal.userId === "" ? [] : config.store.listAgents(config.tenantId, ownerOf(config)));
 
-export const agentVersions = async (id: string, config: KernelConfig): Promise<ReadonlyArray<AgentVersion>> => config.store.listAgentVersions(config.tenantId, id);
+export const getAgent = async (id: string, config: KernelConfig): Promise<Agent | undefined> => usableAgent(id, config);
+
+export const agentVersions = async (id: string, config: KernelConfig): Promise<ReadonlyArray<AgentVersion>> =>
+    (await usableAgent(id, config) === undefined ? [] : config.store.listAgentVersions(config.tenantId, id));
 
 /** 고용한 에이전트를 만들 때 사람이 선택하는 것. 화면의 「에이전트 고용하기」 폼의 칸이다 */
 export interface DeploymentSpec
@@ -127,25 +145,32 @@ export interface DeploymentSpec
     readonly environmentId?: string;
 }
 
+/** 고용한 에이전트가 가리킬 것. 내 정의(고정한 버전이 있을 수 있다)이거나 게시본의 한 버전이다(2026-11-23) */
+export type HireSource =
+    | { readonly agentId: string; readonly agentVersion?: number }
+    | { readonly listingId: string; readonly agentVersion: number };
+
+/** 사람이 부르면 그 사람의 번호. 사람 없이 부르거나 번호가 비었으면 `undefined` 다 */
+export const hirerOf = (config: KernelConfig): string | undefined => (config.principal.kind === "person" && config.principal.userId !== "" ? config.principal.userId : undefined);
+
 /**
- * 고용한다(화면에서는 「에이전트 고용하기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 DB 에 적은 뒤 그 고용한 에이전트의 컴퓨터를 세운다.
- * 없거나 보관한 에이전트 정의 · 운영이 관리하는 에이전트 정의나 없는 버전을 선택하거나, 없거나 보관한 환경을 선택하면 `undefined` 다.
+ * 판정을 지난 고용의 몸. 메모리 저장소와 홈 폴더를 새로 세우고 고용한 에이전트를 DB 에 적은 뒤 그 컴퓨터를 세운다. 고용한 사람이 주인이다.
+ * 이름이 비었거나 없거나 보관한 환경 · 남의 환경을 고르거나 사람 없이 부르면 `undefined` 다. `label` 은 메모리 저장소의 설명에 적을 정의의 이름이다.
+ * ⚠ 무엇으로 고용할 수 있는지는 부르는 쪽이 먼저 본다(내 정의는 `hire`, 게시본은 `agent-listings.ts` 의 `hireListing`).
  */
-export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | undefined> =>
+export const seatInstance = async (source: HireSource, label: string, spec: Omit<DeploymentSpec, "agentVersion">, config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
-    const agent = await config.store.getAgent(config.tenantId, agentId);
-    const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
+    const hirer = hirerOf(config);
     const environment = await chooseEnvironment(spec.environmentId, config);
 
-    // ⚠ 운영이 관리하는 에이전트 정의(하모니)는 조직마다 내부 줄(agent_instance) 하나만 갖는다. 더 고용하지 않는다(`harmony.ts`)
-    if (agent === undefined || agent.archived || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || environment.kind !== "usable")
+    if (hirer === undefined || spec.name.trim() === "" || environment.kind !== "usable")
     {
         return undefined;
     }
 
     const id = randomUUID();
     const home = join(homesDir(), id);
-    const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(spec.name), description: `「${spec.name.trim()}」(${agent.config.name})의 기억`, createdAt: now.toISOString() });
+    const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(spec.name), description: `「${spec.name.trim()}」(${label})의 기억`, createdAt: now.toISOString() });
 
     // ⚠ 샌드박스 실행기면 서버의 디스크에 홈을 펼치지 않는다(`plantsOnServer`). 옛 홈은 경로로만 남는다
     if (plantsOnServer())
@@ -155,13 +180,13 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
 
     const hired = await config.store.hire(config.tenantId, {
         id,
-        agentId,
+        ...source,
         name: spec.name.trim(),
         home,
         memoryStoreId: memory.id,
         hiredAt: now.toISOString(),
+        hiredBy: hirer,
         ...(environment.environment === undefined ? {} : { environmentId: environment.environment.id }),
-        ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }),
         ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
         ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),
     });
@@ -175,9 +200,42 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     return hired;
 };
 
-export const listAgentInstances = async (config: KernelConfig, agentId?: string): Promise<ReadonlyArray<AgentInstance>> => config.store.listAgentInstances(config.tenantId, agentId);
+/**
+ * 고용한다(화면에서는 「에이전트 고용하기」). 고용한 사람이 주인이다(2026-11-20). 없거나 남의 것이거나 보관한 에이전트 정의 · 운영이 관리하는 에이전트 정의나
+ * 없는 버전을 선택하거나, 없거나 보관한 환경을 선택하거나, 사람 없이 부르면 `undefined` 다.
+ */
+export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | undefined> =>
+{
+    const agent = hirerOf(config) === undefined ? undefined : await usableAgent(agentId, config);
+    const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
 
-export const getAgentInstance = async (id: string, config: KernelConfig): Promise<AgentInstance | undefined> => config.store.getAgentInstance(config.tenantId, id);
+    // ⚠ 운영이 관리하는 에이전트 정의(하모니)는 조직마다 내부 줄(agent_instance) 하나만 갖는다. 더 고용하지 않는다(`harmony.ts`)
+    if (agent === undefined || agent.archived || isManaged(agent.config) || (spec.agentVersion !== undefined && pinned === undefined))
+    {
+        return undefined;
+    }
+
+    return seatInstance({ agentId, ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }) }, agent.config.name, spec, config, now);
+};
+
+/** 사람이 부르면 그 사람이 고용한 에이전트만, 사람 없이 부르면 조직의 것 모두다(2026-11-20) */
+export const listAgentInstances = async (config: KernelConfig, agentId?: string): Promise<ReadonlyArray<AgentInstance>> =>
+    (config.principal.kind === "person" && config.principal.userId === "" ? [] : config.store.listAgentInstances(config.tenantId, agentId, ownerOf(config)));
+
+/**
+ * 조직의 고용한 에이전트의 이름(번호 → 이름). 팀원 · 코디네이터 · 버전을 쓴 이처럼 남이 고용한 에이전트도 이름으로 서는 자리가 쓴다.
+ * 이름 밖의 칸(상태 · 환경 · 도구 권한 · 메모리)은 싣지 않는다(2026-11-20).
+ */
+export const agentInstanceNames = async (config: KernelConfig): Promise<Readonly<Record<string, string>>> =>
+    Object.fromEntries((await config.store.listAgentInstances(config.tenantId)).map((instance) => [instance.id, instance.name]));
+
+/** 고용한 사람만 본다. 남이 고용한 에이전트(하모니의 내부 줄도)는 없는 것이다(2026-11-20) */
+export const getAgentInstance = async (id: string, config: KernelConfig): Promise<AgentInstance | undefined> =>
+{
+    const instance = await config.store.getAgentInstance(config.tenantId, id);
+
+    return instance !== undefined && ownsInstance(config.principal, instance) ? instance : undefined;
+};
 
 export interface InstanceMemory
 {
@@ -300,6 +358,14 @@ export interface DeploymentTools
  *    구성원 한 사람이 서버와 다른 조직을 함께 뚫는다. 조직마다 격리한 컴퓨터가 서기 전에는 혼자 쓰는 로컬에서만 `KERNEL_COMMAND_HOOKS=on` 으로 켠다.
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
+
+/**
+ * 이 고용한 에이전트의 턴에 명령 훅을 싣는가. 서버가 명령 훅을 켰고(`commandHooksAllowed`) 내 정의로 고용한 것일 때만이다.
+ *
+ * ⚠ 게시본으로 고용한 에이전트(2026-11-23)는 켠 설정에서도 싣지 않는다. 게시한 사람이 적은 명령이 받은 사람의 컴퓨터와 비밀로 돌면 안 된다.
+ */
+export const runsCommandHooks = (instance: Pick<AgentInstance, "listingId">, env: NodeJS.ProcessEnv = process.env): boolean =>
+    commandHooksAllowed(env) && instance.listingId === undefined;
 
 /** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 고용한 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
 export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>

@@ -6,7 +6,7 @@ import { homesDir } from "./instances";
 import { plantsOnServer, seedFolder, seedFolderFrom, type Seed } from "./workspace";
 
 /**
- * 고용한 에이전트 × 자리의 디스크(실행 구조 C-3). 자리 하나(프로젝트 채널 · 팀 채널 · DM)마다 작업 폴더와 드라이브를 따로 둔다. 로컬 어댑터는 옛 홈 폴더 옆의
+ * 고용한 에이전트 × 자리의 디스크(실행 구조 C-3). 자리 하나(프로젝트 채널 · DM)마다 작업 폴더와 드라이브를 따로 둔다. 로컬 어댑터는 옛 홈 폴더 옆의
  * 폴더이고(`~/.os-playground/seats/<고용한 에이전트>/<자리>`. `KERNEL_SEATS` 로 바꾸고, 없으면 `KERNEL_HOMES` 의 옆이라 테스트의 임시 폴더를 따라간다), 샌드박스
  * 어댑터(C-6)는 그 자리의 지속 샌드박스 디스크다.
  *

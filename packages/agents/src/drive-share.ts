@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, type WriteVerdict } from "./audience-write";
 import { canRead, canWrite, hasAgentSpace, sameScope, type DriveEntry, type SpaceScope } from "./drive";
-import { inOrg, type Actor, type Roster } from "./team";
+import { inOrg, type Actor, type Roster } from "./roster";
 import { type Audience } from "./visibility";
 
 /**
@@ -19,7 +19,7 @@ import { type Audience } from "./visibility";
  *    「쓰기 쪽으로 새지 않기」(12b)를 에이전트가 우회하는 길이 되기 때문이다.
  * ⚠ **공유받은 공간은 다시 공유하지 못한다.** 공유는 주인 공간에 쓸 수 있는 사람만 하므로, 파일이 어디에 걸려 있는지는 주인 공간의 공유
  *    목록 하나만 보면 된다.
- * ⚠ **주인 공간이 사라지면 공유도 함께 사라진다.** 명부에 주인 공간의 팀 · 프로젝트가 없으면 공유받은 공간에서도 읽지 못한다. 주인을 다른
+ * ⚠ **주인 공간이 사라지면 공유도 함께 사라진다.** 명부에 주인 공간의 프로젝트가 없으면 공유받은 공간에서도 읽지 못한다. 주인을 다른
  *    공간으로 옮기지 않는다.
  * ⚠ 공유받은 파일의 주소는 늘 (주인 공간, 경로)다. 공유받은 공간에 같은 경로의 파일이 있어도 주소가 달라 서로 덮지 않는다.
  */
@@ -62,7 +62,7 @@ export interface FilePlacement
     readonly shares: ReadonlyArray<{ readonly target: SpaceScope; readonly access: ShareAccess }>;
 }
 
-/** 그 공간의 팀 · 프로젝트 · 고용한 에이전트(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
+/** 그 공간의 프로젝트 · 고용한 에이전트(DM 이면 사람도)가 명부에 있는가. 공용 공간은 늘 있다 */
 const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
 {
     switch (scope.kind)
@@ -73,8 +73,6 @@ const spaceExists = (roster: Roster, scope: SpaceScope): boolean =>
             return hasAgentSpace(roster, scope.instanceId);
         case "dm":
             return roster.instanceIds.includes(scope.instanceId) && roster.members.some((member) => member.userId === scope.userId);
-        case "team":
-            return roster.teams.some((team) => team.id === scope.teamId);
         case "project":
             return roster.projects.some((project) => project.id === scope.projectId);
     }

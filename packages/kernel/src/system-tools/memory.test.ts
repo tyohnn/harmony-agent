@@ -5,7 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, LOCAL_USER, localConfig } from "../config";
 import { readDriveFile, writeDriveFile } from "../drive";
 import { inviteToProject } from "../projects";
-import { addTeamMember, createTeam } from "../teams";
 import { hireInLedger, projectInLedger } from "../testing/fixtures";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 호출한다
 import { SYSTEM_TOOLS } from "./index";
@@ -18,12 +17,11 @@ import { autoAllowed, type ToolCaller, type ToolOutcome } from "./registry";
  * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/agent`, 2026-11-17 에 팀 · DM 자리를 걷었다)로 호출하고, 커널이 그 자리의
  * 드라이브 공간 `memory/` 로 옮긴다. 판정은 드라이브 API 그대로이고 도구가 더 지키는 것은 frontmatter · MEMORY.md 의 쓰는 이 · 크기다.
  *
- * 캠페인 · 기밀(비공개) 프로젝트는 이 조직의 사람이 열었고 코디네이터는 하모니다. 카피는 두 프로젝트에 참여한 고용한 에이전트이고, 마케팅 팀(옛 팀 채널)의
- * 팀원이다. 민지는 조직의 구성원이다.
+ * 캠페인 · 기밀(비공개) 프로젝트는 이 조직의 사람이 열었고 코디네이터는 하모니다. 카피는 두 프로젝트에 참여한 고용한 에이전트다. 민지는 조직의 구성원이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
-const cast = { harmony: "", copy: "", campaign: "", secret: "", marketing: "", minji: "00000000-0000-4000-8000-0000000000c1" };
+const cast = { harmony: "", copy: "", campaign: "", secret: "", minji: "00000000-0000-4000-8000-0000000000c1" };
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
@@ -60,7 +58,7 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
     return { sessionId: id, instanceId };
 };
 
-const threadIn = async (channel: { readonly kind: "team"; readonly teamId: string } | { readonly kind: "project"; readonly projectId: string }): Promise<string> =>
+const threadIn = async (channel: { readonly kind: "project"; readonly projectId: string }): Promise<string> =>
     (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" }))?.id ?? "";
 
 /** 그 프로젝트의 스레드에 선 세션 */
@@ -80,8 +78,6 @@ beforeAll(async () =>
     cast.harmony = campaign.coordinator.type === "instance" ? campaign.coordinator.instanceId : "";
     await inviteToProject(campaign.id, { type: "instance", instanceId: cast.copy }, config);
     await inviteToProject(secret.id, { type: "instance", instanceId: cast.copy }, config);
-    cast.marketing = (await createTeam("마케팅", config))?.id ?? "";
-    await addTeamMember(cast.marketing, { type: "instance", instanceId: cast.copy }, config);
     await config.store.ensureMember(config.tenantId, { userId: cast.minji, role: "member", name: "민지" });
 });
 
@@ -182,13 +178,12 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.create", { path: "/memories/project/copy.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
-    it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 프로젝트 · 비공개 프로젝트 · 옛 팀 채널 · 사람이 연 세션 모두 거절한다(보안 리뷰 2026-11-06)", async () =>
+    it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 프로젝트 · 비공개 프로젝트 · 사람이 연 세션 모두 거절한다(보안 리뷰 2026-11-06)", async () =>
     {
         const sessions = [
             await sessionOf(cast.copy),
             await inProject(cast.copy),
             await inProject(cast.copy, cast.secret),
-            await sessionOf(cast.copy, { threadId: await threadIn({ kind: "team", teamId: cast.marketing }) }),
             await sessionOf(cast.copy, { openedBy: cast.minji }),
         ];
         for (const session of sessions)
@@ -220,13 +215,12 @@ describe("메모리 도구 묶음", () =>
         expect((await readDriveFile({ kind: "project", projectId: cast.secret }, "memory/secret.md", me, config))?.content).toBe(NOTE);
     });
 
-    it("옛 팀 채널과 사람이 연 세션에는 쓸 메모리 자리가 없다. /memories/team · /memories/dm 에 쓰면 이 세션에 없는 자리라고 거절한다", async () =>
+    it("사람이 연 세션에는 쓸 메모리 자리가 없다. /memories/team · /memories/dm 에 쓰면 이 세션에 없는 자리라고 거절한다", async () =>
     {
-        const team = await sessionOf(cast.copy, { threadId: await threadIn({ kind: "team", teamId: cast.marketing }) });
         const person = await sessionOf(cast.copy, { openedBy: cast.minji });
 
-        expect(data(await call("memory.view", { path: "/memories" }, team)).places).toEqual([{ path: "/memories/agent", kind: "agent" }]);
-        expect(await call("memory.create", { path: "/memories/team/마케팅/tone.md", file_text: NOTE }, team)).toEqual({ ok: false, message: NO_PLACE });
+        expect(data(await call("memory.view", { path: "/memories" }, person)).places).toEqual([{ path: "/memories/agent", kind: "agent" }]);
+        expect(await call("memory.create", { path: "/memories/team/마케팅/tone.md", file_text: NOTE }, person)).toEqual({ ok: false, message: NO_PLACE });
         expect(await call("memory.create", { path: "/memories/dm/likes.md", file_text: NOTE }, person)).toEqual({ ok: false, message: NO_PLACE });
     });
 });

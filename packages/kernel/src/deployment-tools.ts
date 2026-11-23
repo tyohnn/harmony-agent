@@ -5,7 +5,9 @@ import { appLogos } from "./app-logos";
 import { appSkills } from "./app-skills";
 import { appToolList, listApps } from "./apps";
 import type { KernelConfig } from "./config";
+import { definitionOfInstance } from "./instance-definition";
 import { isManagedDeployment } from "./managed";
+import { ownsDeployment } from "./project-control";
 import { toolPermissionsOfTenant, type ToolPolicies } from "./tool-permissions";
 
 /**
@@ -58,14 +60,7 @@ export const appCatalog = async (config: KernelConfig, only?: ReadonlyArray<stri
 
 /** 고용한 에이전트가 쓰는 에이전트 정의. 고정한 버전이 있으면 그 버전, 없으면 최신이다 */
 const definitionOf = async (deployment: AgentInstance, config: KernelConfig): Promise<AgentConfig | undefined> =>
-{
-    if (deployment.agentVersion !== undefined)
-    {
-        return (await config.store.getAgentVersion(config.tenantId, deployment.agentId, deployment.agentVersion))?.config;
-    }
-
-    return (await config.store.getAgent(config.tenantId, deployment.agentId))?.config;
-};
+    (await definitionOfInstance(deployment, config))?.config;
 
 export interface DeploymentToolsView
 {
@@ -81,7 +76,7 @@ export interface DeploymentToolsView
 }
 
 /**
- * 고용한 에이전트의 「도구 권한」 탭. 없거나 볼 수 없는 고용한 에이전트 · 에이전트 정의를 잃은 고용한 에이전트면 `undefined` 다.
+ * 고용한 에이전트의 「도구 권한」 탭. 없거나 남이 고용한(2026-11-20) 고용한 에이전트 · 에이전트 정의를 잃은 고용한 에이전트면 `undefined` 다.
  *
  * ⚠ 하모니는 `managed` 다(2026-11-19). 하모니는 고용한 에이전트로 보이지 않고 도구 권한도 갖지 않는다. 하모니의 턴은 조직의 상한만 싣는다.
  */
@@ -98,6 +93,12 @@ export const deploymentToolsView = async (id: string, config: KernelConfig): Pro
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    // ⚠ 남이 고용한 에이전트는 없는 것이다(`ownsDeployment`, 2026-11-20)
+    if (!await ownsDeployment(id, config))
+    {
+        return undefined;
     }
 
     const installed = await listApps(config);
@@ -131,6 +132,11 @@ export const setDeploymentToolPermissions = async (id: string, permissions: Depl
     if (await isManagedDeployment(id, config))
     {
         return "managed";
+    }
+
+    if (!await ownsDeployment(id, config))
+    {
+        return undefined;
     }
 
     return config.store.updateAgentInstance(config.tenantId, id, { toolPermissions: permissions }, now.toISOString());

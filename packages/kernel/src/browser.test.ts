@@ -9,7 +9,6 @@ import { createAgent, hire } from "./instances";
 import { viewerHash } from "./runner/browser-gate";
 import type { BrowserHost, BrowserOpenRequest, RunnerHost, RunnerSeat } from "./runner/host";
 import { inlineHost } from "./runner/host";
-import { addTeamMember, createTeam } from "./teams";
 import { sessionInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { startInstanceSession, startSession } from "./turns";
@@ -68,10 +67,6 @@ describe("자리의 브라우저 열기", () =>
         const fake = fakeBrowser();
         const agent = await createAgent(blankConfig("비서"), me);
         const instanceId = (await hire(agent.id, { name: "비서" }, me))?.id ?? "";
-        const team = (await createTeam("마케팅", me))?.id ?? "";
-
-        await addTeamMember(team, { type: "instance", instanceId }, me);
-
         const session = await sessionInLedger(me, instanceId, undefined);
         const now = new Date("2026-11-08T09:00:00.000Z");
         const opened = await openSessionBrowser(session, { navigate: "HTTPS://Docs.example.com/a?b=1" }, me, { host: fake.host, now });

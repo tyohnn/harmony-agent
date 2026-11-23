@@ -16,6 +16,8 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { useRefresh } from "@/components/channel/useRefresh";
 import { createAgentAction, saveAgentAction } from "@/app/(app)/_lib/agentActions";
+import { shareAgentAction, withdrawShareAction } from "@/app/(app)/_lib/agentListingActions";
+import { shareMenu, shareToast, type ShareAction } from "@/lib/agentShare";
 import type { AgentDetail, AgentRow } from "@/lib/agentsApi";
 import type { AppCatalogRow } from "@/lib/appCatalog";
 import { paths } from "@/lib/paths";
@@ -37,8 +39,10 @@ import type { AgentTabView } from "../_lib/loadTabs";
  * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 고용한 에이전트 · 관찰 가능성).
  *
  * ⚠ 「세션 시작」은 고용한 에이전트를 선택해 그 고용한 에이전트의 새 세션을 연다. 고용한 에이전트가 없으면 고용한 에이전트 탭으로 보낸다(세션은 고용한 에이전트의 홈과 메모리에서 실행된다).
- * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 다른 사람이 만든 프로젝트가 쓰는 에이전트(`editable` 이 거짓)에는 세우지 않는다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
- * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
+ * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
+ * ⚠ 「…」의 「조직에 공유하기」 · 「새 버전 공유하기」 · 「공유 끝내기」(2026-11-23, `lib/agentShare.ts` 의 `shareMenu`)는 지금 버전을 같은 조직에 공유하고 거둔다. 공유 중이면 제목 옆에
+ *    「조직에 공유 중 · v{버전}」이 선다. 원본을 고쳐도 공유한 버전은 바뀌지 않고, 「새 버전 공유」를 눌러야 새 버전이 선다.
+ * ⚠ 저장 · 복제 · 보관 · 공유의 결과는 토스트로 알린다.
  * ⚠ 세션 탭은 기간 · 버전 · 고용한 에이전트 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 DB 에서 접은 수치를 보인다(`AgentObservability`).
  */
 /** 에이전트가 오기 전의 상세. 같은 프레임에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
@@ -89,6 +93,7 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
     });
     const [confirmArchive, setConfirmArchive] = useState(false);
     const [, startArchive] = useTransition();
+    const [sharePending, startShare] = useTransition();
     const now = useNowOnce();
     const load = useRefresh();
 
@@ -97,14 +102,24 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
         return <EmptyState className="h-full" title="에이전트가 없어요" description="삭제됐거나 볼 수 없는 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
     }
 
-    const { agent } = detail;
+    const { agent, listing } = detail;
     const archived = agent.archived === true;
+    const shares = shareMenu(agent, listing);
+    const sharing = listing?.status === "published";
+
+    const share = (action: ShareAction): void =>
+        startShare(async () =>
+        {
+            const done = action === "withdraw" && listing !== undefined ? await withdrawShareAction(listing.id) : await shareAgentAction(agent.id);
+
+            toast.add(done.ok ? { title: shareToast(action).done, type: "success" } : { title: shareToast(action).failed, description: done.error, type: "error" });
+        });
 
     return (
         <DetailFrame
             crumbs={[{ label: "에이전트", href: paths.agents() }, { label: agent.config.name }]}
             icon={<Bot className="size-6 text-muted-foreground" aria-hidden />}
-            title={<>{agent.config.name}{archived ? <Badge variant="outline">보관됨</Badge> : null}</>}
+            title={<>{agent.config.name}{archived ? <Badge variant="outline">보관됨</Badge> : null}{sharing ? <Badge variant="secondary">조직에 공유 중 · v{listing.version}</Badge> : null}</>}
             {...(agent.config.description === undefined ? {} : { description: agent.config.description })}
             id={`agent_${agent.id.replace(/-/g, "").slice(0, 24)}`}
             updated={since(agent.updatedAt, now)}
@@ -116,8 +131,10 @@ export function AgentDetailScreen({ id, detail, agents, apps, tabView }: {
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(agent.config, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => void createAgentAction({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => (created.ok ? router.push(paths.agent(created.value.id)) : toast.add({ title: "복제하지 못했어요", description: created.error, type: "error" })))}>복제</DropdownMenuItem>
-                            {archived || detail.editable === false ? null : <DropdownMenuSeparator />}
-                            {archived || detail.editable === false ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
+                            {shares.length === 0 ? null : <DropdownMenuSeparator />}
+                            {shares.map((item) => <DropdownMenuItem key={item.action} disabled={sharePending} onClick={() => share(item.action)}>{item.label}</DropdownMenuItem>)}
+                            {archived ? null : <DropdownMenuSeparator />}
+                            {archived ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </>

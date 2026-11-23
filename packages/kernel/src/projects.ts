@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canJoinProject, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listApps } from "./apps";
@@ -10,7 +10,6 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { isManagedDeployment } from "./managed";
 import { copyAgentTriggers } from "./project-triggers";
-import { listTeams } from "./teams";
 import { releaseAgentTriggers } from "./trigger-app-events";
 import { type OutgoingMessage } from "./turns";
 
@@ -20,10 +19,9 @@ import { type OutgoingMessage } from "./turns";
  * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
  *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 고용한 에이전트 없는 세션과 그 말(`os.project_message`)은 지난 DB 에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
- * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
- *    선택할 출처로만 적는다. 코디네이터는 선택하지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
- *    바꿀 때는 참여한 에이전트 가운데서 선택한다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 고용한 에이전트를 코디네이터로 꼭 선택해야 한다
- *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
+ * ⚠ **프로젝트는 늘 코디네이터 에이전트를 두고, 그 코디네이터는 조직의 하모니다(`openProject`, 2026-11-17).** 팀은 2026-11-20 에 걷어
+ *    프로젝트는 팀 없이만 열린다(`docs/decisions/2026-11-20-팀을-걷고-사람마다-기본-프로젝트를-둔다.md`).
+ * ⚠ 사람마다 기본 프로젝트가 하나 있다(`default-projects.ts`). 조직을 세우거나 조직에 들어올 때 선다.
  * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 호출하는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
  *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 멘션하려면 구성원이어야 하기 때문이다.
  */
@@ -49,7 +47,7 @@ const withOpener = async (project: Project, config: KernelConfig, now: Date): Pr
     const person = personOf(config);
     const opener: Actor | undefined = person === undefined ? undefined : { type: "user", userId: person.userId };
 
-    if (opener === undefined || isParticipant(project, await config.store.listTeams(config.tenantId), opener))
+    if (opener === undefined || isParticipant(project, opener))
     {
         return project;
     }
@@ -68,15 +66,14 @@ export interface ProjectOpening extends ProjectSpec
 
 export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
-    /** 없는 팀이 섞였거나, 선택한 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
+    /** 코디네이터를 따로 넘겼거나 조직에 하모니가 없다 */
     | Exclude<ProjectPlan, { readonly kind: "planned" }>
     | { readonly kind: "long_purpose"; readonly limit: number }
     /** 사람 없이 열려 했다. 프로젝트는 만든 사람 없이 만들지 않는다(2026-11-18) */
     | { readonly kind: "no_maker" };
 
 /**
- * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
- * 무엇을 받아들이는지는 도메인의 `planProject` 가 정한다.
+ * 프로젝트를 연다. 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다. 무엇을 받아들이는지는 도메인의 `planProject` 가 정한다.
  */
 export const openProject = async (spec: ProjectOpening, config: KernelConfig, now: Date = new Date()): Promise<OpenedProject> =>
 {
@@ -97,18 +94,17 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     await ensureTenant(config);
 
-    // ⚠ 볼 수 없는 비공개 팀은 없는 팀이다
-    // ⚠ 코디네이터는 늘 그 조직의 하모니다(2026-11-17). 팀과 함께 열어도 팀장이 맡지 않고, 코디네이터를 따로 넘기면 열지 않는다.
+    // ⚠ 코디네이터는 늘 그 조직의 하모니다(2026-11-17). 코디네이터를 따로 넘기면 열지 않는다.
     //    하모니는 조직마다 늘 있으므로, 없던 옛 조직이면 여기서 고용한다(`ensureHarmony`, 멱등)
-    const [teams, harmony] = await Promise.all([listTeams(config), ensureHarmony(config, now)]);
-    const plan = planProject(spec, teams, harmony?.id);
+    const harmony = await ensureHarmony(config, now);
+    const plan = planProject(spec, harmony?.id);
 
     if (plan.kind !== "planned")
     {
         return plan;
     }
 
-    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 그래서 `coordinatesOthersProject`(고용한 에이전트 하나는 한 사람의 프로젝트들만)를 걸지 않는다.
+    // ⚠ 코디네이터는 하모니라 모든 사람의 프로젝트를 맡는다. 하모니는 어느 사람의 것도 아니라 `canJoinProject`(만든 사람이 고용한 에이전트만)를 걸지 않는다.
     //    하모니의 자리 없는 턴은 맡은 프로젝트가 여럿이라 프로젝트 없는 턴이다(`runner.ts` 의 `projectOfDeployment`)
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
@@ -116,8 +112,6 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         createdAt: now.toISOString(),
         createdBy: maker.userId,
         pinned: true,
-        teamIds: plan.teamIds,
-        ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),
         visibility: spec.visibility ?? "public",
         purpose: purpose.purpose,
         coordinator: plan.coordinator,
@@ -125,8 +119,8 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     if (project === undefined)
     {
-        // ⚠ 판정과 쓰기 사이에 팀이나 하모니가 사라진 때다. 팀이 없는 것과 같게 답하고, 팀 없이 열었다면 하모니가 없는 것이다
-        return plan.originTeamId === undefined ? { kind: "no_coordinator" } : { kind: "unknown_team", teamId: plan.originTeamId };
+        // ⚠ 판정과 쓰기 사이에 하모니가 사라진 때다
+        return { kind: "no_coordinator" };
     }
 
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: now.toISOString() });
@@ -137,8 +131,9 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 /**
  * 조직의 에이전트를 프로젝트에 더한다. 그 프로젝트 공간을 읽고 쓰게 되고, 하모니가 일을 맡길 수 있다. 사람은 더하지 않는다(`person`, 2026-11-17).
  * 하모니는 이미 코디네이터라 따로 더하지 않는다(`managed`). 더하는 사람도 빼는 사람처럼 만든 사람 하나이고 다른 조직원은 `view-only` 다(2026-11-19).
+ * 더하는 에이전트는 만든 사람이 고용한 것만이고 남이 고용한 에이전트는 없는 에이전트와 같다(`agent_missing`, 2026-11-20).
  */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | undefined> =>
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | "person" | "view-only" | "agent_missing" | undefined> =>
 {
     // ⚠ 프로젝트를 다루는 사람은 만든 사람 한 명이다(2026-11-17 · 2026-11-18). 사람을 들이는 길은 없고, 에이전트만 더한다
     if (invitee.type === "user")
@@ -161,6 +156,14 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
     if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
         return "view-only";
+    }
+
+    // ⚠ 프로젝트에는 만든 사람이 고용한 에이전트만 더한다(2026-11-20, 도메인의 `canJoinProject`). 남이 고용한 에이전트는 없는 것과 같다
+    const agent = await config.store.getAgentInstance(config.tenantId, invitee.instanceId);
+
+    if (agent === undefined || !canJoinProject(before, agent))
+    {
+        return "agent_missing";
     }
 
     const project = await config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());

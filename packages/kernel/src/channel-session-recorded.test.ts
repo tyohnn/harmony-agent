@@ -18,7 +18,7 @@ import { createNormalizer } from "./normalize";
 import { forgetSessions, live } from "./registry";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { sdkToolName } from "./system-tools/registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
 
 /**
@@ -135,13 +135,15 @@ describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답
         expect(costs.reduce((sum, cost) => sum + cost, 0)).toBeLessThan(0.02);
     });
 
-    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
+    it("녹화에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다. 걷은 팀 채널 · 공간(team:, 2026-11-20)을 가리킨 값만 이제 꼴에서 막힌다", () =>
     {
+        const walked = (call: Called): boolean => isRecord(call.input) && [call.input.space, call.input.channel].some((value) => typeof value === "string" && value.startsWith("team:"));
+
         for (const call of callsOf([...askedEvents, ...wokenEvents, ...copyEvents]).filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 
-            expect(tool === undefined ? false : Result.isSuccess(Schema.decodeUnknownResult(tool.input)(call.input))).toBe(true);
+            expect(tool === undefined ? false : Result.isSuccess(Schema.decodeUnknownResult(tool.input)(call.input))).toBe(!walked(call));
         }
     });
 
@@ -172,15 +174,8 @@ describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답
         const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
         const lead = await deploy("팀장");
         const copy = await deploy("카피");
-        const team = await createTeam("마케팅", config);
-        const scope = { kind: "team", teamId: team?.id ?? "" } as const;
-
-        for (const member of [lead, copy])
-        {
-            await addTeamMember(scope.teamId, { type: "instance", instanceId: member }, config);
-        }
-
-        await setTeamLead(scope.teamId, lead, config);
+        // ⚠ 뜰 때는 팀 채널이었다. 팀을 걷어(2026-11-20) 같은 구성의 프로젝트 채널에서 재생한다. 재생은 말로 녹화를 찾으므로 채널의 종류와 상관없다
+        const scope = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: lead, invitees: [copy] }) } as const;
         await writeChannelFile(scope, { path: ".channel/요약.md", content: "## 진행 중\n- 가을 캠핑 광고 카피(카피)" }, { type: "user_actor", userId: LOCAL_USER.id }, config, new Date());
 
         const replayed = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(sessionId)?.events.map((timed) => timed.event) ?? [];

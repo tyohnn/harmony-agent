@@ -32,7 +32,7 @@ export interface SecretsTurn
     readonly written: boolean;
     /**
      * 자리 없이 연 고용한 에이전트의 세션(지금 실행 · 앱이 청한 재실행)이고 그 고용한 에이전트가 맡은 프로젝트가 하나인가. 그런 세션은 그 프로젝트를 만든 사람만 턴을 시작한다
-     * (커널의 `controlsDeployment` · `controlsSession` 이 다른 사람을 `view-only` 로 막고, 사람 없이 시작한 턴의 실행 주체도 만든 사람이다)
+     * (커널의 `controlsSession` 이 다른 사람을 `view-only` 로 막고 고용한 에이전트는 고용한 사람만 움직이며(`ownsDeployment`, 2026-11-20), 사람 없이 시작한 턴의 실행 주체도 만든 사람이다)
      */
     readonly projectRun: boolean;
 }
@@ -50,7 +50,7 @@ export interface SecretsTurn
  *    - 사람이 연 세션(채널 밖, 2026-11-17 전의 DM 과 그 스레드): 그 세션을 연 사람이 시작한 턴에만 싣는다. 사람 없이 실행한 턴(재실행 · 알림)은
  *      남이 보낸 말에서 이어졌을 수 있어 싣지 않는다.
  *    - 사람 없이 연 그 프로젝트를 맡은 고용한 에이전트의 세션(`projectRun`): 만든 사람만 턴을 시작한다. 고용한 에이전트에 적힌 환경만 싣는다.
- *    - 팀 채널 세션과 맡은 프로젝트가 없는 고용한 에이전트의 자리 없는 세션: 여러 사람이 턴을 시작할 수 있어 싣지 않는다.
+ *    - 맡은 프로젝트가 없는 고용한 에이전트의 자리 없는 세션: 여러 사람이 턴을 시작할 수 있어 싣지 않는다(팀 채널은 2026-11-20 에 걷었다).
  */
 export const carriesEnvironmentSecrets = (turn: SecretsTurn, environment: { readonly createdBy: string }): boolean =>
 {

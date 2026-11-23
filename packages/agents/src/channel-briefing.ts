@@ -7,7 +7,7 @@ import { composeMemory, type PlacedMemory } from "./memory-folder";
  * 멘션된 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
  * 도구로 꺼내 본다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - **첫 턴**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 팀 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
+ * - **첫 턴**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
  *   코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내 보는 도구.
  * - **다음 턴**: 지난 턴을 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
@@ -36,13 +36,11 @@ export interface ThreadLine
 
 export interface BriefingChannel
 {
-    /** 모델과 주고받는 채널의 글(`team:<번호>` · `project:<번호>`) */
+    /** 모델과 주고받는 채널의 글(`project:<번호>`) */
     readonly key: string;
     readonly name: string;
-    readonly kind: "team" | "project";
-    /** 팀 채널이면 그 팀의 슬러그. 메모리 경로(`/memories/team/<슬러그>`)가 쓴다. 프로젝트 채널에는 없다 */
-    readonly slug?: string;
-    /** 채널의 목적(팀 · 프로젝트의 칸, 200자). 비었거나 없으면 「아직 없다」고 적는다 */
+    readonly kind: "project";
+    /** 채널의 목적(프로젝트의 칸, 200자). 비었거나 없으면 「아직 없다」고 적는다 */
     readonly purpose?: string;
     readonly members: ReadonlyArray<string>;
     readonly coordinator?: string;
@@ -117,7 +115,7 @@ const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__project_read: "프로젝트의 대화(사람이 코디네이터에게 한 말)와 스레드(세션 하나의 전체 대화)를 차례대로 읽는다. 팀 채널도 같다",
     mcp__os__project_search: "프로젝트의 대화와 스레드 제목, 그 공간의 파일(공유받은 파일도) 경로를 찾는다",
     mcp__os__drive_read: "채널 공간의 파일을 연다",
-    mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
+    mcp__os__thread_open: "프로젝트의 에이전트에게 위임장을 쓰고 스레드를 연다",
     mcp__os__agent_list: "일을 넘길 수 있는 에이전트 구성원과 그 설명을 본다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
@@ -325,7 +323,7 @@ export const channelSection = (channel: BriefingChannel): string =>
 
     return [
         "## 채널",
-        `- ${channel.kind === "team" ? "팀" : "프로젝트"} 「${channel.name}」의 채널이다(${channel.key}). 이 채널의 드라이브 공간도 같은 번호다.`,
+        `- 프로젝트 「${channel.name}」의 채널이다(${channel.key}). 이 채널의 드라이브 공간도 같은 번호다.`,
         `- 목적: ${channel.purpose === undefined || channel.purpose.trim() === "" ? "(아직 없다)" : channel.purpose.trim().replace(/\s*\n\s*/g, " ")}`,
         `- 에이전트 구성원: ${members === "" ? "없음" : `${members}${more}`}`,
         `- 코디네이터: ${channel.coordinator ?? "없음"}`,

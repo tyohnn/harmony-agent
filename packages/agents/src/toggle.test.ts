@@ -30,7 +30,6 @@ describe("사람이 끈 앱과 스킬", () =>
     it("자리의 키는 DM 이면 고용한 에이전트와 사람, 채널이면 채널 하나다", () =>
     {
         expect(toggleSeatKey({ kind: "dm", instanceId: "i1", userId: "u1" })).toBe("dm:i1:u1");
-        expect(toggleSeatKey({ kind: "team", teamId: "t1" })).toBe("team:t1");
         expect(toggleSeatKey({ kind: "project", projectId: "p1" })).toBe("project:p1");
     });
 

@@ -18,7 +18,7 @@ const turn = (instanceId: string | undefined, originRef: string, minute: number)
     kind: "thread_turn",
     text: "사람: 보고서는 해요체로\n\n에이전트: 알겠어요",
     source: { type: "turn", sessionId: id(), turn: 0, threadId: id() },
-    audience: { kind: "channel", channel: { kind: "team", teamId: id() } },
+    audience: { kind: "channel", channel: { kind: "project", projectId: id() } },
     ...(instanceId === undefined ? {} : { instanceId }),
     originRef,
     createdAt: at(minute),

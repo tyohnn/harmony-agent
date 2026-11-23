@@ -35,7 +35,7 @@ export interface DigestLine
 
 /** 스레드로 가는 링크. 채널 화면의 주소에 스레드의 뿌리 메시지를 붙인다. 창의 `paths.channel` 과 같은 모양이다 */
 export const threadHref = (channel: ChannelScope, messageId: string): string =>
-    `${channel.kind === "team" ? `/teams/${encodeURIComponent(channel.teamId)}` : `/projects/${encodeURIComponent(channel.projectId)}`}?thread=${encodeURIComponent(messageId)}`;
+    `/projects/${encodeURIComponent(channel.projectId)}?thread=${encodeURIComponent(messageId)}`;
 
 const linkText = (title: string): string => title.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
 

@@ -1,6 +1,7 @@
 import type { MemberRole, Tenant } from "@os-playground/agents";
 
-import { LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
+import { LOCAL_TENANT, LOCAL_USER, systemKernel, type KernelEnv } from "../config";
+import { ensureDefaultProject } from "../default-projects";
 import { foundTenant } from "../organizations";
 import { hashPassword } from "./password";
 
@@ -63,6 +64,7 @@ export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): 
 
             await store.ensureTenant(tenant, now.toISOString());
             await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name }, now.toISOString());
+            await ensureDefaultProject(systemKernel(tenant.id, "script", kernel), account.userId, now);
         }
 
         const found = await store.findLocalAccount(account.email);

@@ -41,13 +41,13 @@ export const toggleContract = (ready: () => Promise<ToggleStore>, A: string, B: 
         const [me, colleague, harmony, writer, team] = [id(), id(), id(), id(), id()];
 
         await store.setToggle(A, dm(harmony, me), { kind: "app", id: "notion" }, false, at(1));
-        await store.setToggle(A, toggleSeatKey({ kind: "team", teamId: team }), { kind: "app", id: "slack" }, false, at(2));
+        await store.setToggle(A, toggleSeatKey({ kind: "project", projectId: team }), { kind: "app", id: "slack" }, false, at(2));
 
         expect(await store.listTurnedOff(A, dm(harmony, me))).toEqual([{ kind: "app", id: "notion" }]);
         expect(await store.listTurnedOff(A, dm(writer, me))).toEqual([]);
         expect(await store.listTurnedOff(A, dm(harmony, colleague))).toEqual([]);
-        expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "team", teamId: team }))).toEqual([{ kind: "app", id: "slack" }]);
-        expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "project", projectId: team }))).toEqual([]);
+        expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "project", projectId: team }))).toEqual([{ kind: "app", id: "slack" }]);
+        expect(await store.listTurnedOff(A, toggleSeatKey({ kind: "project", projectId: writer }))).toEqual([]);
 
         // 다른 자리에서 켜도 그 자리의 줄은 삭제되지 않는다
         await store.setToggle(A, dm(writer, me), { kind: "app", id: "notion" }, true, at(3));

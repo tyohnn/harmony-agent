@@ -10,7 +10,7 @@
  * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 실행한다.
  * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 띄우고 그 주소로 다시 설치한다.
  *   댓글 단계(`comment`)는 그 세션의 마지막 앱 화면에 댓글 창구로 단다(2026-11-09, 2b).
- * ⚠ 팀 채널 시나리오(`setup.kind: "team-channel"`)는 `record/channel.mjs` 가 뜬다. 비용은 세지 않는다.
+ * ⚠ 프로젝트 채널 시나리오(`setup.kind: "project-channel"`, 2026-11-20 에 팀 채널을 갈음)는 `record/channel.mjs` 가 뜬다. 비용은 세지 않는다.
  * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
  */
 import { spawn } from "node:child_process";
@@ -21,9 +21,8 @@ import { join } from "node:path";
 import { createJiti } from "jiti";
 
 import { unansweredAsks } from "./record/approvals.mjs";
-import { recordTeamChannel } from "./record/channel.mjs";
+import { recordProjectChannel } from "./record/channel.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
-import { addTeams } from "./record/teams.mjs";
 
 const root = join(import.meta.dirname, "..");
 const recordings = join(root, "recordings");
@@ -202,7 +201,7 @@ const recipient = async () =>
     return deployment.body.id;
 };
 
-/** 그 세션에서 아직 답하지 않은 승인의 질문 번호(`record/approvals.mjs`). 팀 채널을 뜰 때 승인을 기다리는 세션에 답한다 */
+/** 그 세션에서 아직 답하지 않은 승인의 질문 번호(`record/approvals.mjs`). 프로젝트 채널을 뜰 때 승인을 기다리는 세션에 답한다 */
 const pendingAsks = (sessionId) => unansweredAsks(`${base}/api/sessions/${sessionId}/events`, cookie);
 
 /** 지금까지 본 앱 화면(도구 호출 번호). 댓글 단계가 마지막 화면에 단다 */
@@ -352,7 +351,7 @@ const record = async () =>
         return { ok: false, reason: `시드 계정으로 들어가지 못했어요(${login.status})` };
     }
 
-    // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
+    // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 프로젝트 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
     if (scenario.org === "fresh")
     {
         const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹화 ${randomUUID().slice(0, 8)}` }) });
@@ -377,10 +376,10 @@ const record = async () =>
         }
     }
 
-    // ⚠ 팀 채널은 받는 이 하나가 아니라 팀을 세우고 채널에 말을 남긴다(`record/channel.mjs`)
-    if (scenario.setup.kind === "team-channel")
+    // ⚠ 프로젝트 채널은 받는 이 하나가 아니라 프로젝트를 열고 채널에 말을 남긴다(`record/channel.mjs`)
+    if (scenario.setup.kind === "project-channel")
     {
-        const channel = await recordTeamChannel({ call, scenario, modelId: model.id, turnOptions: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) }, pendingAsks });
+        const channel = await recordProjectChannel({ call, scenario, modelId: model.id, turnOptions: { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) }, pendingAsks });
 
         return channel.ok ? finish(channel.costUsd) : channel;
     }
@@ -390,13 +389,6 @@ const record = async () =>
     if (instanceId === undefined)
     {
         return { ok: false, reason: "받는 이를 세우지 못했어요" };
-    }
-
-    const teamed = await addTeams({ call, teams: scenario.teams ?? [], instanceId });
-
-    if (!teamed.ok)
-    {
-        return teamed;
     }
 
     // ⚠ 붙이기(`/api/attachments`)는 걷었다(2026-11-11 · 2026-11-18). 고용한 에이전트의 세션은 실행 주체(뜨는 나)가 추가한 앱을 모두 싣는다

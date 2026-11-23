@@ -9,7 +9,7 @@ import { emptyLedger, memoryStore } from "@os-playground/agents";
 import { signIn } from "../auth/gate";
 import { seedLocalAuth } from "../auth/seed";
 import { kernelEnv, LOCAL_TENANT, type KernelEnv } from "../config";
-import { DEMO_TEAM_NAME, seedDemo, type DemoSeed } from "./seed";
+import { DEMO_PROJECT_NAME, seedDemo, type DemoSeed } from "./seed";
 
 /**
  * 개발 서버의 데모 데이터(캠프라인). 시드 계정 위에 한 번 채우고, 다시 호출해도 늘지 않으며, 세션을 하나도 열지 않는다.
@@ -43,26 +43,23 @@ afterAll(() =>
 
 describe("데모 데이터", () =>
 {
-    it("마케팅 팀을 템플릿으로 세우고 에이전트 다섯 가운데 캠페인 매니저가 팀 코디네이터다. 조직이 설 때 고용된 하모니가 함께 있다", async () =>
+    it("마케팅의 에이전트 다섯을 고용해 「가을 캠페인」에 더하고, 코디네이터는 조직이 설 때 고용된 하모니다", async () =>
     {
         expect(first.kind).toBe("seeded");
 
-        const teams = await env.store.listTeams(LOCAL_TENANT.id);
-        const marketing = teams.find((team) => team.name === DEMO_TEAM_NAME);
         const deployments = await env.store.listAgentInstances(LOCAL_TENANT.id);
-        const lead = deployments.find((deployment) => deployment.id === marketing?.leadInstanceId);
+        const autumn = (await env.store.listProjects(LOCAL_TENANT.id)).find((project) => project.name === DEMO_PROJECT_NAME && project.isDefault !== true);
+        const named = (id: string): string | undefined => deployments.find((deployment) => deployment.id === id)?.name;
 
         expect(deployments.map((deployment) => deployment.name).sort()).toEqual(["성과 분석가", "시장 리서처", "카피라이터", "캠페인 매니저", "콘텐츠 디자이너", "하모니"]);
-        expect(lead?.name).toBe("캠페인 매니저");
-        expect(await env.store.getTeamTemplate(LOCAL_TENANT.id, marketing?.id ?? "")).toBeDefined();
-        expect(teams.map((team) => team.name)).toEqual(expect.arrayContaining(["마케팅", "고객 경험", "경영"]));
-        expect(teams.find((team) => team.name === "경영")?.visibility).toBe("private");
+        expect(named(autumn?.coordinator.instanceId ?? "")).toBe("하모니");
+        expect(autumn?.invitees.flatMap((invitee) => (invitee.type === "instance" ? [named(invitee.instanceId)] : [])).sort()).toEqual(["성과 분석가", "시장 리서처", "카피라이터", "캠페인 매니저", "콘텐츠 디자이너"]);
     });
 
     it("공개 「가을 캠페인」과 비공개 「차박 매트 출시」를 열고 문서와 메모리를 쓴다", async () =>
     {
         const projects = await env.store.listProjects(LOCAL_TENANT.id);
-        const autumn = projects.find((project) => project.name === "가을 캠페인");
+        const autumn = projects.find((project) => project.name === "가을 캠페인" && project.isDefault !== true);
         const launch = projects.find((project) => project.name === "차박 매트 출시");
 
         expect(autumn?.visibility).toBe("public");
@@ -71,7 +68,7 @@ describe("데모 데이터", () =>
         const space = await env.store.getSpace(LOCAL_TENANT.id, { kind: "project", projectId: autumn?.id ?? "" });
         const paths = (await env.store.listDriveFiles(LOCAL_TENANT.id, space?.id ?? "")).map((file) => file.path);
 
-        expect(paths).toEqual(expect.arrayContaining(["캠페인-브리프.md", "리서치/20대-캠핑-인구.md", "카피/메인-카피-초안.md", "memory/MEMORY.md", "memory/할인-조건.md"]));
+        expect(paths).toEqual(expect.arrayContaining(["캠페인-브리프.md", "브랜드-톤-가이드.md", "리서치/20대-캠핑-인구.md", "카피/메인-카피-초안.md", "memory/MEMORY.md", "memory/할인-조건.md", "memory/촬영-일정.md"]));
     });
 
     it("더한 두 사람이 시드 비밀번호로 들어온다", async () =>
@@ -89,9 +86,9 @@ describe("데모 데이터", () =>
 
     it("다시 호출해도 아무것도 더하지 않는다", async () =>
     {
-        const before = JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)]);
+        const before = JSON.stringify([await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)]);
 
         expect(await seedDemo(env, NOW)).toEqual({ kind: "skipped" });
-        expect(JSON.stringify([await env.store.listTeams(LOCAL_TENANT.id), await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)])).toBe(before);
+        expect(JSON.stringify([await env.store.listAgentInstances(LOCAL_TENANT.id), await env.store.listProjects(LOCAL_TENANT.id)])).toBe(before);
     });
 });

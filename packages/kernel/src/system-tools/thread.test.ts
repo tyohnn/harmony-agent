@@ -6,8 +6,7 @@ import { blankConfig, type ChannelScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
 import { createAgent, hire } from "../instances";
-import { addTeamMember, createTeam, setTeamLead } from "../teams";
-import { sessionInLedger } from "../testing/fixtures";
+import { ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { systemTurn } from "./turn";
 import { THREAD_TOOLS, threadDone } from "./thread";
@@ -16,12 +15,12 @@ import { THREAD_TOOLS, threadDone } from "./thread";
  * 스레드를 끝내는 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 결과 한두 줄로 `thread.done` 을 호출하고, DB 에 그 스레드가
  * 끝남으로 선다. 코디네이터에게 알리는 일은 그 턴이 끝날 때 커널이 한다(`channel-wake.test.ts`).
  *
- * 마케팅팀: 팀장(코디네이터) · 카피.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피.
  */
 let temp: TempRoot;
 let config: KernelConfig;
 const cast = { lead: "", copy: "" };
-let channel: ChannelScope = { kind: "team", teamId: "" };
+let channel: ChannelScope = { kind: "project", projectId: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
 
@@ -44,15 +43,9 @@ beforeAll(async () =>
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
 
-    const team = await createTeam("마케팅", config);
+    const projectId = await ledProjectInLedger(config, "마케팅", { coordinator: cast.lead, invitees: [cast.copy] });
 
-    for (const member of [cast.lead, cast.copy])
-    {
-        await addTeamMember(team?.id ?? "", { type: "instance", instanceId: member }, config);
-    }
-
-    await setTeamLead(team?.id ?? "", cast.lead, config);
-    channel = { kind: "team", teamId: team?.id ?? "" };
+    channel = { kind: "project", projectId };
 });
 
 afterAll(() => temp.cleanup());

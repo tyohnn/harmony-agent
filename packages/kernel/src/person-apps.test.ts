@@ -43,7 +43,7 @@ const header = () => ({ kind: "header", version: 1, prompt: "p", model: "m", rec
 /** 그 사람이 만든 프로젝트와 그 채널에 선 고용한 에이전트의 세션. 세션은 프로젝트 안에서만 연다(2026-11-17) */
 const projectOf = async (userId: string): Promise<{ readonly projectId: string; readonly sessionId: string }> =>
 {
-    const projectId = await projectMadeBy(userId, { name: `프로젝트 ${randomUUID().slice(0, 8)}`, teamIds: [], coordinator: deployment }, me);
+    const projectId = await projectMadeBy(userId, { name: `프로젝트 ${randomUUID().slice(0, 8)}`, coordinator: deployment }, me);
     const session = await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: { ...header(), channel: { key: `project:${projectId}` } }, instanceId: deployment, createdAt: "2026-11-18T00:00:00.000Z" });
 
     return { projectId, sessionId: session.id };

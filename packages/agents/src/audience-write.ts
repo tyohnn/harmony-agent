@@ -1,6 +1,6 @@
 import { sameChannel, type ChannelScope } from "./channel";
 import { canWrite, channelOfSpace, type SpaceScope } from "./drive";
-import { inOrg, type Roster } from "./team";
+import { inOrg, type Roster } from "./roster";
 import { channelVisibility, isChannelMember, seesChannel, type Audience } from "./visibility";
 
 /**

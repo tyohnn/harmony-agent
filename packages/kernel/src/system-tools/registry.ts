@@ -29,7 +29,7 @@ export interface ToolCaller
 }
 
 /**
- * 도구를 누구에게 주나. `deployment` 는 고용한 에이전트가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 고용한 에이전트의 세션뿐이며, `thread` 는 채널
+ * 도구를 누구에게 주나. `deployment` 는 고용한 에이전트가 연 세션 모두이고, `coordinator` 는 프로젝트의 코디네이터인 고용한 에이전트의 세션뿐이며, `thread` 는 채널
  * 스레드의 세션뿐이다(10c-5). `opener` 는 스레드를 여는 자리로, 코디네이터의 채널 세션뿐이다(2026-11-11, DM 은 2026-11-17 에 걷었다). 스레드 안에서는 스레드를 열지 않는다. 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 호출할 때마다 다시 판정한다.
  */
 export type ToolAccess = "deployment" | "coordinator" | "thread" | "opener" | "personal";

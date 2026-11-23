@@ -5,7 +5,6 @@ import { copyPath, mirrorFiles, pullPlan, seatFolder, seatSlots, sharedFolder, t
 
 const AGENT = "11111111-0000-4000-8000-000000000001";
 const PROJECT = "22222222-0000-4000-8000-000000000002";
-const OTHER_TEAM = "44444444-0000-4000-8000-000000000004";
 
 const places: ReadonlyArray<MemoryPlace> = [
     { kind: "project", root: "/memories/project", space: { kind: "project", projectId: PROJECT } },
@@ -36,12 +35,9 @@ describe("자리의 디스크에 맞추는 공간", () =>
 
     it("공유받은 파일은 주인 공간마다 shared 아래 폴더에 둔다", () =>
     {
-        const teams = [{ id: OTHER_TEAM, slug: "영업-444444" }];
-
-        expect(sharedFolder({ kind: "org" }, teams)).toBe("shared/org");
-        expect(sharedFolder({ kind: "team", teamId: OTHER_TEAM }, teams)).toBe("shared/team-영업-444444");
-        expect(sharedFolder({ kind: "project", projectId: PROJECT }, teams)).toBe(`shared/project-${PROJECT}`);
-        expect(sharedFolder({ kind: "agent", instanceId: AGENT }, teams)).toBe(`shared/agent-${AGENT}`);
+        expect(sharedFolder({ kind: "org" })).toBe("shared/org");
+        expect(sharedFolder({ kind: "project", projectId: PROJECT })).toBe(`shared/project-${PROJECT}`);
+        expect(sharedFolder({ kind: "agent", instanceId: AGENT })).toBe(`shared/agent-${AGENT}`);
     });
 });
 
@@ -52,7 +48,7 @@ describe("맞출 파일의 목록", () =>
         const mirrored = mirrorFiles(slots, [
             { slot: slots[0] as SeatSlot, entries: [{ path: "보고서.md", version: 3 }, { path: "a/b.txt", version: 1, shared: { owner: { kind: "org" } } }] },
             { slot: slots[1] as SeatSlot, entries: [{ path: "memory/MEMORY.md", version: 2 }] },
-        ], []);
+        ]);
 
         expect(mirrored).toEqual([
             { file: "project/보고서.md", scope: { kind: "project", projectId: PROJECT }, path: "보고서.md", version: 3 },
@@ -66,14 +62,14 @@ describe("맞출 파일의 목록", () =>
         const mirrored = mirrorFiles(slots, [
             { slot: slots[0] as SeatSlot, entries: [{ path: "일솜씨.md", version: 1, shared: { owner: { kind: "agent", instanceId: AGENT } } }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
             { slot: slots[1] as SeatSlot, entries: [{ path: "일솜씨.md", version: 1 }, { path: "공용.md", version: 1, shared: { owner: { kind: "org" } } }] },
-        ], []);
+        ]);
 
         expect(mirrored.map((each) => each.file)).toEqual(["shared/org/공용.md", "agent/일솜씨.md"]);
     });
 
     it("경로가 드라이브의 규칙을 벗어나는 줄은 싣지 않는다", () =>
     {
-        expect(mirrorFiles(slots, [{ slot: slots[0] as SeatSlot, entries: [{ path: "../밖.md", version: 1 }] }], [])).toEqual([]);
+        expect(mirrorFiles(slots, [{ slot: slots[0] as SeatSlot, entries: [{ path: "../밖.md", version: 1 }] }])).toEqual([]);
     });
 });
 

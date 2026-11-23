@@ -9,7 +9,7 @@ import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Termi
 import { approvalItems, approvalTitle, personName, wideningNote, type Activity, type AllowRule, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
 import { alwaysAllowNote } from "@/lib/permissionRules";
-import { hasFinal } from "@/lib/templates";
+import { hasFinal } from "@/lib/josa";
 
 import { runningLine } from "./runningLine";
 

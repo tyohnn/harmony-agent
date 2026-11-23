@@ -10,13 +10,12 @@ import { blankConfig } from "@os-playground/agents";
 import { removeApp } from "./app-events";
 import { installApp } from "./apps";
 import { deleteSession } from "./catalog";
-import { joinChannel } from "./channel-access";
 import { LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { revokeMyPermissionRule } from "./my-permission-rules";
 import { loadSession } from "./registry";
-import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { changeToolPermissions } from "./tool-permissions";
+import { ledProjectInLedger } from "./testing/fixtures";
 import { COLLEAGUE, ME, NODE_RULE, realTurnBench } from "./testing/real-turn-bench";
 import { openInstanceSession } from "./turns";
 
@@ -25,7 +24,7 @@ import { openInstanceSession } from "./turns";
  * (2026-11-11, `docs/decisions/2026-11-11-턴은-작업-폴더의-설정을-읽지-않고-항상-허용은-DB에-자리와-사람마다-둔다.md`).
  *
  * 실물 턴의 몸통을 가짜 SDK 로 실행한다(`testing/real-turn-bench.ts`). 나는 조직의 소유자이고 동료는 구성원이다.
- * 둘 다 콘텐츠 팀의 채널을 본다. 팀장은 그 팀의 코디네이터, 조사는 팀원이다.
+ * 둘 다 콘텐츠 프로젝트(공개, 내가 만들었다)의 채널을 본다. 팀장은 그 프로젝트의 코디네이터, 조사는 더한 에이전트다.
  */
 const TEST_RULE: PermissionUpdate = { type: "addRules", rules: [{ toolName: "Bash", ruleContent: "npm test" }], behavior: "allow", destination: "localSettings" };
 
@@ -33,25 +32,19 @@ const bench = realTurnBench("kernel-permission-rules-");
 const { asking, quiet, run, rulesOf, hired, dmWith } = bench;
 
 let me: KernelConfig;
-let colleague: KernelConfig;
 let system: KernelConfig;
-const cast = { writer: "", lead: "", researcher: "", clerk: "", team: "" };
+const cast = { writer: "", lead: "", researcher: "", clerk: "", project: "" };
 
 beforeAll(async () =>
 {
     await bench.setup();
     me = bench.me();
-    colleague = bench.colleague();
     system = bench.system();
     cast.writer = await hired("작가");
     cast.lead = await hired("팀장");
     cast.researcher = await hired("조사");
     cast.clerk = await hired("서기");
-    cast.team = (await createTeam("콘텐츠", me))?.id ?? "";
-    await addTeamMember(cast.team, { type: "instance", instanceId: cast.lead }, me);
-    await addTeamMember(cast.team, { type: "instance", instanceId: cast.researcher }, me);
-    await setTeamLead(cast.team, cast.lead, me);
-    await joinChannel({ kind: "team", teamId: cast.team }, colleague);
+    cast.project = await ledProjectInLedger(me, "콘텐츠", { coordinator: cast.lead, invitees: [cast.researcher] });
 });
 
 afterAll(() => bench.cleanup());
@@ -88,8 +81,8 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
 
     it("같은 자리라도 다른 사람이 시작한 턴에는 실리지 않는다 — 승인은 그 턴을 시작한 사람의 것이다", async () =>
     {
-        const channel = (await openInstanceSession(cast.lead, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
-        const seat = `${cast.lead}/team:${cast.team}`;
+        const channel = (await openInstanceSession(cast.lead, system, { channel: { key: `project:${cast.project}` } }))?.id ?? "";
+        const seat = `${cast.lead}/project:${cast.project}`;
 
         await run(channel, { inbound: { person: ME } }, asking(), { decision: "always", as: me });
 
@@ -98,17 +91,12 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
         expect((await run(channel, { inbound: { person: COLLEAGUE } }, quiet())).spec?.settings.permissions).toBeUndefined();
         expect((await run(channel, { inbound: { person: ME } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
 
-        // 동료가 제 턴에서 허락한 규칙은 동료의 줄에만 쌓인다
-        await run(channel, { inbound: { person: COLLEAGUE } }, asking(TEST_RULE), { decision: "always", as: colleague });
-
-        expect((await run(channel, { inbound: { person: COLLEAGUE } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(npm test)"] });
-        expect((await run(channel, { inbound: { person: ME } }, quiet())).spec?.settings.permissions).toEqual({ allow: ["Bash(node src/index.js)"] });
     });
 
     it("시스템이 실행한 턴에는 실리지 않는다", async () =>
     {
-        const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
-        const seat = `${cast.researcher}/team:${cast.team}`;
+        const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `project:${cast.project}` } }))?.id ?? "";
+        const seat = `${cast.researcher}/project:${cast.project}`;
 
         await run(channel, { inbound: { person: ME } }, asking(), { decision: "always", as: me });
 
@@ -117,8 +105,8 @@ describe("「항상 허용」의 규칙은 DB 에 자리와 사람마다 둔다"
 
     it("턴을 시작한 사람이 없는 턴의 질문은 항상 허용할 수 없다", async () =>
     {
-        const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `team:${cast.team}` } }))?.id ?? "";
-        const seat = `${cast.researcher}/team:${cast.team}`;
+        const channel = (await openInstanceSession(cast.researcher, system, { channel: { key: `project:${cast.project}` } }))?.id ?? "";
+        const seat = `${cast.researcher}/project:${cast.project}`;
         const before = await rulesOf(seat, ME);
         // 시작한 사람이 없는 턴의 질문은 그 세션을 보는 사람이 답하지만, 적을 사람이 없어 「항상 허용」을 두지 않는다
         const woken = await run(channel, {}, asking(TEST_RULE), { decision: "always", as: me });

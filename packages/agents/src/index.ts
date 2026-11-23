@@ -31,7 +31,7 @@ export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CL
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedPlan, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
-export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
@@ -53,19 +53,10 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, canCoordinate, ChannelVisibility, EVERYONE_TEAM_NAME, inOrg, isCoordinator, isEveryoneTeam, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, teamRemoval, visibilityOf } from "./team";
-export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember, TeamRemoval } from "./team";
-export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
-export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
-export { pickSlug, SLUG_LIMIT, SLUG_TAILS, slugBase, teamSlug, withSlugs } from "./team-slug";
-export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
-export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
-export { placeholdersIn, renderTemplate } from "./template-render";
-export type { Placeholder, Rendered, TemplateValues } from "./template-render";
-export { introductionsOf, planInjection } from "./template-plan";
-export type { InjectionInput, InjectionPlan, InstalledApp, Introduction, MissingApp, PlannedMember } from "./template-plan";
-export { diffTemplates, isEmptyDiff } from "./template-diff";
-export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
+export { Actor, ChannelVisibility, hiredByActor, inOrg, isCoordinator, isOrgOwner, isParticipant, planProject, sameActor, visibilityOf } from "./roster";
+export type { AgentActor, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster } from "./roster";
+export { archiveVerdict } from "./coordinator-guard";
+export type { ArchiveVerdict } from "./coordinator-guard";
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
@@ -86,7 +77,7 @@ export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, Member
 export { mentionCandidatesOf } from "./mention-candidates";
 export { mentionedPeople, mentionNotice } from "./mention-notice";
 export type { CandidateDeployment, CandidateInput, MentionCandidate as ChannelMentionCandidate } from "./mention-candidates";
-export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
+export { audienceOf, canApprove, canCallAgents, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";
 export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace } from "./audience";
 export { browserHostAllowed, browserTarget, LINK_FRESH_MS } from "./own-browser";
@@ -94,11 +85,19 @@ export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-b
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
-export { canControlProject, coordinatesOthersProject } from "./project-control";
+export { canControlProject } from "./project-control";
+export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
+export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
+export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
+export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
+export { withOwnedAgents } from "./agent-legacy";
+export type { AgentLedgerRows } from "./agent-legacy";
+export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
+
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
-export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
+export type { EnvironmentPatch, AgentInstance, AgentInstancePatch, NewEnvironment, NewAgentInstance, NewDefaultProject, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";
@@ -132,7 +131,6 @@ export type { ProjectTriggerStore } from "./store-project-triggers";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";
-export type { TeamStore } from "./store-teams";
 export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
 export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
@@ -194,6 +192,9 @@ export {
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    taskEventKind,
+    taskTopic,
+    taskTopics,
     TENANT_EVENT_KINDS,
     THREAD_NOTES_CONSUMER,
     threadTopic,
@@ -202,3 +203,27 @@ export {
     watchedWrite,
 } from "./tenant-log";
 export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export {
+    activeCount,
+    actorOfTask,
+    applyTask,
+    BLOCK_KINDS,
+    BlockKind,
+    childrenSettled,
+    isFinished,
+    readiness,
+    soundTask,
+    Task,
+    TASK_LIMITS,
+    TASK_STATUSES,
+    TASK_TEXT_LIMITS,
+    TaskBlock,
+    TaskStatus,
+    threadFits,
+} from "./task";
+export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
+export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
+export { transition } from "./task-transition";
+export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
+export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
+export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";

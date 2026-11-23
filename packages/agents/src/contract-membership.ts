@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { coordinatorIn, makerIn } from "./contract-fixtures";
+import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { NewInvitation } from "./organization";
 import type { Store } from "./store";
@@ -119,7 +119,7 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.setMemberRole(A, removed, "owner")).toBeUndefined();
     });
 
-    it("구성원을 빼면 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대에서도 빠지며, 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션과 프로젝트의 코디네이터는 남는다", async () =>
+    it("구성원을 빼면 명부와 소속에서 빠지고 프로젝트의 초대에서도 빠지며, 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션과 프로젝트의 코디네이터는 남는다", async () =>
     {
         const store = await ready();
         const peer = id();
@@ -127,14 +127,14 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         await store.ensureMember(A, { userId: peer, role: "member", name: "동료" });
         await store.ensureMember(B, { userId: peer, role: "member", name: "동료" });
 
-        const team = await store.createTeam(A, { id: id(), name: "마케팅", createdAt: at(0) });
+        const team = await projectIn(store, A, "마케팅");
         const coordinator = await coordinatorIn(store, A);
         const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "캠페인", createdAt: at(0), pinned: false, coordinator });
 
-        await store.addTeamMember(A, team.id, { type: "user", userId: peer }, at(1));
+        await store.inviteToProject(A, team.id, { type: "user", userId: peer }, at(1));
         await store.inviteToProject(A, project?.id ?? "", { type: "user", userId: peer }, at(1));
 
-        const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "team", teamId: team.id }, author: { type: "user", userId: peer }, text: "남긴 말", at: at(2) });
+        const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "project", projectId: team.id }, author: { type: "user", userId: peer }, text: "남긴 말", at: at(2) });
         const closure = await store.closeThread(A, { messageId: message?.id ?? "", at: at(3), by: { type: "user", userId: peer }, result: "끝" });
         const header = { kind: "header", version: 1, prompt: "내 DM", model: "m", recordedAt: at(0), sdkVersion: "0" } as const;
         const session = await store.createSession({ id: id(), tenantId: A, header, createdAt: at(0), openedBy: peer });
@@ -145,15 +145,15 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
 
         expect((await store.listMembers(A)).map((member) => member.userId)).not.toContain(peer);
         expect((await store.listMemberships(peer)).map((row) => row.tenantId)).toEqual([B]);
-        expect((await store.getTeam(A, team.id))?.members).toEqual([]);
+        expect((await store.getProject(A, team.id))?.invitees).toEqual([]);
         expect(await store.getProject(A, project?.id ?? "")).toMatchObject({ invitees: [], coordinator });
-        expect((await store.listChannelMessages(A, { kind: "team", teamId: team.id })).map((row) => row.id)).toEqual([message?.id]);
+        expect((await store.listChannelMessages(A, { kind: "project", projectId: team.id })).map((row) => row.id)).toEqual([message?.id]);
         expect(await store.listThreadClosures(A, [message?.id ?? ""])).toHaveLength(1);
         expect(await store.getSession(A, session.id)).toMatchObject({ openedBy: peer });
         expect((await store.listMembers(B)).map((member) => member.userId)).toContain(peer);
     });
 
-    it("뺀 사람은 팀원 · 초대 · 메시지의 쓴 이로 다시 적히지 않고, 다시 세우면(초대를 받으면) 구성원으로 돌아온다", async () =>
+    it("뺀 사람은 초대 · 메시지의 쓴 이로 다시 적히지 않고, 다시 세우면(초대를 받으면) 구성원으로 돌아온다", async () =>
     {
         const store = await ready();
         const peer = id();
@@ -162,18 +162,17 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         await store.ensureMember(A, { userId: peer, role: "member", name: "동료" });
         await store.removeMember(A, peer, at(1));
 
-        const team = await store.createTeam(A, { id: id(), name: "디자인", createdAt: at(1) });
+        const team = await projectIn(store, A, "디자인");
         const project = await store.createProject(A, { createdBy: await makerIn(store, A), id: id(), name: "개편", createdAt: at(1), pinned: false, coordinator: await coordinatorIn(store, A) });
 
         expect(agent).toBeDefined();
-        expect(await store.addTeamMember(A, team.id, { type: "user", userId: peer }, at(2))).toBeUndefined();
         expect(await store.inviteToProject(A, project?.id ?? "", { type: "user", userId: peer }, at(2))).toBeUndefined();
-        expect(await store.addChannelMessage(A, { id: id(), channel: { kind: "team", teamId: team.id }, author: { type: "user", userId: peer }, text: "말", at: at(2) })).toBeUndefined();
+        expect(await store.addChannelMessage(A, { id: id(), channel: { kind: "project", projectId: team.id }, author: { type: "user", userId: peer }, text: "말", at: at(2) })).toBeUndefined();
 
         await store.ensureMember(A, { userId: peer, role: "member", name: "동료" });
 
         expect((await store.listMemberships(peer)).map((row) => row.tenantId)).toContain(A);
-        expect(await store.addTeamMember(A, team.id, { type: "user", userId: peer }, at(3))).toBeDefined();
+        expect(await store.inviteToProject(A, team.id, { type: "user", userId: peer }, at(3))).toBeDefined();
     });
 
     it("로컬 계정은 사람 번호로도 찾고, 없는 번호는 없는 것으로 답한다", async () =>

@@ -5,11 +5,11 @@ import type { ShellBodies } from "@/lib/shellView";
 import { shellDigest } from "./shellSnapshot";
 
 /**
- * 셸이 바뀌었다는 신호의 지문. 셸이 그리는 창구 여섯의 답 가운데 하나라도 바뀌면 지문이 바뀐다.
+ * 셸이 바뀌었다는 신호의 지문. 셸이 그리는 창구 다섯의 답 가운데 하나라도 바뀌면 지문이 바뀐다.
  */
 const body = (text: string): { readonly status: number; readonly text: string } => ({ status: 200, text });
 
-const base: ShellBodies = { sessions: body("[]"), projects: body("[]"), teams: body("[]"), instances: body("[]"), inbox: body("[]"), unread: body("[]") };
+const base: ShellBodies = { sessions: body("[]"), projects: body("[]"), instances: body("[]"), inbox: body("[]"), unread: body("[]") };
 
 describe("셸 둘레의 지문", () =>
 {
@@ -28,11 +28,11 @@ describe("셸 둘레의 지문", () =>
         expect(shellDigest({ ...base, sessions: body("[{\"id\":\"s-1\",\"status\":\"waiting\"}]") })).not.toBe(shellDigest({ ...base, sessions: body("[{\"id\":\"s-1\",\"status\":\"running\"}]") }));
     });
 
-    it("사이드바 목록 넷 가운데 어느 것이 바뀌어도 지문이 바뀐다", () =>
+    it("사이드바 목록 셋 가운데 어느 것이 바뀌어도 지문이 바뀐다", () =>
     {
-        const changed = [{ projects: body("[{\"id\":\"p-1\"}]") }, { teams: body("[{\"id\":\"t-1\"}]") }, { instances: body("[{\"id\":\"d-1\"}]") }].map((patch) => shellDigest({ ...base, ...patch }));
+        const changed = [{ projects: body("[{\"id\":\"p-1\"}]") }, { instances: body("[{\"id\":\"d-1\"}]") }].map((patch) => shellDigest({ ...base, ...patch }));
 
-        expect(new Set([...changed, shellDigest(base)]).size).toBe(4);
+        expect(new Set([...changed, shellDigest(base)]).size).toBe(3);
     });
 
     it("답이 실패로 바뀌면(볼 수 없게 되면) 몸이 같아도 지문이 바뀐다", () =>

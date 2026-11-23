@@ -24,7 +24,7 @@ import {
 import { openVault } from "./app-auth/credentials";
 import { appOwnerOf, personOf, runnerOfCall, type KernelConfig } from "./config";
 import { isManagedDeployment } from "./managed";
-import { controlsDeployment } from "./project-control";
+import { ownsDeployment } from "./project-control";
 import { projectOfDeployment } from "./runner";
 import { seal, unseal } from "./vault";
 
@@ -330,7 +330,7 @@ const ownsWrittenEnvironment = async (id: string, config: KernelConfig): Promise
 export type DeploymentEnvironmentResult = AgentInstance | "archived" | "managed" | "view-only" | "environment_missing" | "environment_archived" | undefined;
 
 /**
- * 고용한 에이전트가 가리키는 환경을 바꾼다. 보관한 고용한 에이전트는 `archived`, 하모니의 내부 줄(agent_instance)은 `managed`, 없거나 보관한 환경은
+ * 고용한 에이전트가 가리키는 환경을 바꾼다. 남이 고용한 에이전트는 없는 것(`undefined`), 보관한 고용한 에이전트는 `archived`, 하모니의 내부 줄(agent_instance)은 `managed`, 없거나 보관한 환경은
  * 그 이유이다. 남의 환경은 없는 환경이다. 지금 남의 환경이 적힌 고용한 에이전트는 `view-only` 다(그 환경의 주인만 바꾼다, `ownsWrittenEnvironment`).
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
@@ -342,8 +342,13 @@ export const setDeploymentEnvironment = async (id: string, environmentId: string
         return "managed";
     }
 
-    // ⚠ 다른 사람이 만든 프로젝트를 맡은 고용한 에이전트는 만든 사람만 움직인다(`controlsDeployment`, 2026-11-18)
-    if (!await controlsDeployment(id, config) || !await ownsWrittenEnvironment(id, config))
+    // ⚠ 남이 고용한 에이전트는 없는 것이다(`ownsDeployment`, 2026-11-20)
+    if (!await ownsDeployment(id, config))
+    {
+        return undefined;
+    }
+
+    if (!await ownsWrittenEnvironment(id, config))
     {
         return "view-only";
     }
@@ -405,7 +410,7 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
  * ⚠ **싣는지는 도메인의 `carriesEnvironmentSecrets` 하나가 정한다**(보안 리뷰 2026-11-19). 그 턴의 실행 주체가 환경의 주인이고, 그 턴을 시작한
  *    사람(`starter`, 그 턴을 연 말의 말한 이, 사람 없이 시작한 턴이면 `undefined`)이 있으면 실행 주체와 같으며, 그 자리에서 턴을 시작하는
  *    사람이 실행 주체 하나뿐일 때(프로젝트 채널 · 사람이 연 세션, 고용한 에이전트에 적힌 환경이면 사람 없이 연 그 프로젝트를 맡은 고용한 에이전트의 세션도)만
- *    싣는다. 팀 채널 세션에는 싣지 않는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
+ *    싣는다. 싣지 않아도 턴은 그 환경의 설정 · 컴퓨터로 돈다(`seatComputer`).
  * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 이벤트에 싣지 않는다.
  */
 export const seatSecrets = async (deployment: AgentInstance | undefined, seat: SessionSeat, starter: string | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>

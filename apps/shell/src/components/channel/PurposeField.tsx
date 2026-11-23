@@ -8,7 +8,7 @@ import { Label } from "@os-playground/ui/components/label";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { saveChannelPurposeAction } from "@/app/(app)/_lib/channelActions";
-import type { ChannelPurpose } from "@/lib/teamsApi";
+import type { ChannelPurpose } from "@/lib/projectApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -34,7 +34,7 @@ export function PurposeInput({ value, onChange }: { readonly value: string; read
 }
 
 export function PurposeField({ kind, id, purpose }: {
-    readonly kind: "team" | "project";
+    readonly kind: "project";
     readonly id: string;
     /** 서버가 읽은 목적. 창 · 탭을 연 주소를 보고 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts` · `projects/_lib/loadProjectTab.ts`). 읽지 못했으면 칸을 세우지 않는다 */
     readonly purpose: ChannelPurpose | undefined;

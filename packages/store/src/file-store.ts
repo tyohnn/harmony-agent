@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, withSlugs, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type Team, type TenantEvent } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -32,16 +32,56 @@ type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBo
 
 /**
  * 파일에 적힌 DB. 8단계 전의 고용한 에이전트에는 상태가 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
- * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있고, 팀에는 슬러그가 없다. 2026-11-18 전의 고용한 에이전트는 `instances` 에 있고,
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있다. 2026-11-20 전의 파일에는 팀 · 팀 템플릿의 표와 팀 공간 · 팀 채널의 줄이 있다. 2026-11-18 전의 고용한 에이전트는 `instances` 에 있고,
  * 커넥터는 API 키 인증(`api_key` · `apiKey`)을 들 수 있다
  */
+/** 칸이 팀을 가리키는가. 걷은 팀의 줄은 도메인의 모양에 없어 글로 견준다 */
+const isTeam = (value: { readonly kind: string } | undefined): boolean => value?.kind === "team";
+
+/** 걷은 팀의 표 이름(2026-11-20). 열 때 버린다 */
+const TEAM_TABLES = ["teams", "projectTeams", "templates", "templateVersions", "teamTemplates"] as const;
+
+/**
+ * 파일에 남은 팀의 줄을 걷는다(2026-11-20): 팀 · 팀 템플릿의 표, 팀 공간과 그 공간의 공유, 팀 채널의 메시지와 계획, 팀 채널의 세션(머리의 채널이 팀이거나
+ * 뿌리가 팀 채널의 메시지). 걷은 공간의 번호(`gone`)를 함께 돌려줘 그 공간의 파일과 버전도 걷게 한다.
+ *
+ * ⚠ 팀 채널의 세션을 남기면 채널도 연 사람도 없는 세션으로 읽혀 조직의 누구나 본다(보안 리뷰 2026-11-20). 그 세션의 이벤트 파일은 남아도 세션이 없어 읽히지 않는다.
+ */
+const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: LedgerState["driveShares"]; channelMessages?: LedgerState["channelMessages"]; planItems?: LedgerState["planItems"]; sessions?: LedgerState["sessions"] }>(stored: T): T & { readonly gone: ReadonlySet<string> } =>
+{
+    const kept: Record<string, unknown> = { ...stored };
+
+    for (const table of TEAM_TABLES)
+    {
+        Reflect.deleteProperty(kept, table);
+    }
+
+    const spaces = Object.entries(stored.spaces ?? {});
+    const gone = new Set(spaces.filter(([, space]) => isTeam(space.scope)).map(([id]) => id));
+    const teamRoots = new Set((stored.channelMessages ?? []).filter((message) => isTeam(message.channel)).map((message) => message.id));
+    const teamSession = (session: LedgerState["sessions"][string]): boolean =>
+        (session.header.channel?.key.startsWith("team:") ?? false) || (session.threadId !== undefined && teamRoots.has(session.threadId));
+
+    return {
+        ...(kept as T),
+        spaces: Object.fromEntries(spaces.filter(([id]) => !gone.has(id))),
+        driveShares: Object.fromEntries(Object.entries(stored.driveShares ?? {}).filter(([, share]) => !gone.has(share.spaceId) && !gone.has(share.targetSpaceId))),
+        channelMessages: (stored.channelMessages ?? []).filter((message) => !isTeam(message.channel)),
+        planItems: Object.fromEntries(Object.entries(stored.planItems ?? {}).filter(([, item]) => !isTeam(item.channel))),
+        sessions: Object.fromEntries(Object.entries(stored.sessions ?? {}).filter(([, session]) => !teamSession(session))),
+        gone,
+    };
+};
+
+/** 걷은 공간의 줄을 뺀다. 공간마다 둔 표(지금 파일 · 버전)가 쓴다 */
+const withoutSpaces = <V>(bySpace: Record<string, V>, gone: ReadonlySet<string>): Record<string, V> => Object.fromEntries(Object.entries(bySpace).filter(([space]) => !gone.has(space)));
+
 type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance, "status">> & { readonly schedule?: unknown; readonly hookTarget?: string };
 
 type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
     /** 2026-11-19 전의 실행 기록. 표를 지워(`20261119008000`) 읽을 때 버리고, 다음 저장부터는 적지 않는다 */
     runs?: unknown;
     connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
-    teams?: Record<string, Omit<Team, "slug"> & { slug?: string }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     agentInstances?: Record<string, StoredInstance>;
     /** 2026-11-18 전의 이름. 읽을 때 `agentInstances` 로 옮기고, 다음 저장부터는 적지 않는다 */
@@ -214,8 +254,8 @@ export const fileStore = (dir: string): Store =>
         const agentInstances = Object.fromEntries(Object.entries({ ...legacyInstances, ...loaded.agentInstances }).map(([key, { schedule: _schedule, hookTarget: _target, ...row }]) => [key, { ...row, status: row.status ?? "active" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
-        // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
-        const teams = withSlugs(loaded.teams ?? {});
+        // ⚠ 팀은 2026-11-20 에 걷었다. 팀 · 팀 템플릿의 표와 팀 공간(그 파일 · 버전 · 공유) · 팀 채널의 메시지 · 계획은 열 때 걷고, 다음 쓰기에서 파일에서도 사라진다
+        const { gone, ...teamless } = withoutTeams(rest);
         // ⚠ 동의가 사람마다가 되기 전(2026-11-18)의 조직 하나의 줄(사람 칸이 없다)은 걷는다. Postgres 는 새 표(os.person_app_grant)에서 읽는다
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
         // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
@@ -232,9 +272,22 @@ export const fileStore = (dir: string): Store =>
         const agents = Object.fromEntries(Object.entries(loaded.agents ?? {}).map(([key, row]) => [key, { ...row, config: storedConfig(row.config) }]));
         const versions = Object.fromEntries(Object.entries(loaded.versions ?? {}).map(([key, rows]) => [key, rows.map((row) => ({ ...row, config: storedConfig(row.config) }))]));
         // ⚠ 환경이 사람의 것이 되기 전(2026-11-19)의 주인 없는 환경(조직의 기본 환경)은 걷고 그 환경을 가리키던 칸을 비운다. Postgres 는 마이그레이션(20261119010000)이 한다
-        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: loaded.sessions ?? {} });
+        const owned = withOwnedEnvironments({ environments: loaded.environments ?? {}, environmentSecrets: loaded.environmentSecrets ?? {}, agentInstances, sessions: teamless.sessions ?? {} });
 
-        return memoryStore({ ...emptyLedger(), ...rest, projects, teams, driveFiles, driveLog, appGrants, connectors, agents, versions, ...moved, ...personOnly, ...owned }, {
+        // ⚠ 정의와 고용한 에이전트가 사람의 것이 되기 전(2026-11-20)의 주인 없는 줄(하모니 밖)과 그것을 가리키는 줄, 프로젝트를 만든 사람이 아닌 사람이 고용한 에이전트의
+        //   초대 줄과 그 트리거는 걷는다. Postgres 는 마이그레이션(20261121000000)이 한다
+        const ownedAgents = withOwnedAgents({
+            agents,
+            versions,
+            agentInstances: owned.agentInstances,
+            sessions: owned.sessions,
+            projects,
+            invitees: teamless.invitees ?? {},
+            projectTriggers: teamless.projectTriggers ?? {},
+            triggerSecrets: teamless.triggerSecrets ?? {},
+        });
+
+        return memoryStore({ ...emptyLedger(), ...teamless, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents }, {
             turnShelf: shelf,
             save: (state) =>
             {

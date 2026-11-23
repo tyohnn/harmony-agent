@@ -14,7 +14,7 @@ import { projectAgents } from "@/lib/projectAgents";
 import { projectApps, type ProjectAgentApps } from "@/lib/projectApps";
 import { serverTabFrom } from "@/lib/projectTabs";
 import type { Sent } from "@/lib/request";
-import { ChannelPurpose, ProjectRules, type Staffing } from "@/lib/teamsApi";
+import { ChannelPurpose, ProjectRules, type Staffing } from "@/lib/projectApi";
 import { ChannelToggles } from "@/lib/toggles";
 import { ProjectTriggers } from "@/lib/triggersApi";
 import type { Params } from "@/lib/urlState";
@@ -95,7 +95,7 @@ const loadApps = async (id: string, context: ProjectContext): Promise<ProjectApp
     const agents = staffing === undefined ? { coordinator: undefined, members: [] } : projectAgents(staffing, choices);
     const rows = [...(agents.coordinator === undefined ? [] : [{ ...agents.coordinator, lead: true }]), ...agents.members.map((member) => ({ ...member, lead: false }))]
         .map((agent) => ({ instanceId: agent.id, name: agent.name, lead: agent.lead }));
-    const agentIds = [...new Set(rows.flatMap((row) => choices.filter((choice) => choice.id === row.instanceId).map((choice) => choice.agentId)))];
+    const agentIds = [...new Set(rows.flatMap((row) => choices.filter((choice) => choice.id === row.instanceId).flatMap((choice) => (choice.agentId === undefined ? [] : [choice.agentId]))))];
     const definitions = await Promise.all(agentIds.map(loadDefinition));
 
     return {

@@ -34,7 +34,7 @@ test.describe("에이전트", () =>
         await expect(page).toHaveURL(/\/agents$/);
         await expect(page.getByRole("list", { name: "에이전트 메뉴" })).toHaveCount(0);
         await expect(page.locator('[data-slot="drill-layer"]')).toHaveCount(0);
-        await expect(page.getByRole("group", { name: "분류" }).getByRole("button")).toHaveText(["전체", "우리 조직", "개발", "문서", "운영", "리서치"]);
+        await expect(page.getByRole("group", { name: "분류" }).getByRole("button")).toHaveText(["전체", "내 에이전트", "우리 조직", "개발", "문서", "운영", "리서치"]);
         await expect(page.getByRole("list", { name: "추천" }).getByRole("listitem")).toHaveCount(4);
         await page.getByRole("button", { name: "만들기", exact: true }).click();
 

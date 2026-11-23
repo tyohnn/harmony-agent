@@ -10,7 +10,7 @@ import type { AgendaStore } from "./store-agenda";
 export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore =>
 {
     const channelHere = (tenantId: string, channel: ChannelScope): boolean =>
-        channel.kind === "team" ? ofTenant(state.teams, tenantId, channel.teamId) !== undefined : ofTenant(state.projects, tenantId, channel.projectId) !== undefined;
+        ofTenant(state.projects, tenantId, channel.projectId) !== undefined;
     const ownerHere = (tenantId: string, ownerId: string | null | undefined): boolean =>
         ownerId === undefined || ownerId === null || ofTenant(state.agentInstances, tenantId, ownerId) !== undefined;
     const sessionHere = (tenantId: string, sessionId: string): boolean => state.sessions[sessionId]?.tenantId === tenantId;

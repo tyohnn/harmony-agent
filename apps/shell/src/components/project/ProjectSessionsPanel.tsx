@@ -76,7 +76,7 @@ export function ProjectSessionsPanel({ groups, onOpen }: { readonly groups: Proj
     const empty = groups.waiting.length + groups.running.length + groups.idle.length + groups.done.length === 0;
 
     return empty
-        ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 세션이 없어요. 코디네이터에게 일을 맡기면 팀원의 세션이 여기에 서요.</p>
+        ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 세션이 없어요. 코디네이터에게 일을 맡기면 에이전트의 세션이 여기에 서요.</p>
         : (
             <div className="flex flex-col gap-5 px-3 py-3">
                 <Group label="내 답변 대기 중" rows={groups.waiting} onOpen={onOpen} />

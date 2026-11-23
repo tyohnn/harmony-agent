@@ -20,7 +20,7 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ kind
         return Response.json({ error: "채널이 없어요." }, { status: 404 });
     }
 
-    const channel: ChannelKind = kind === "team" ? "team" : "project";
+    const channel: ChannelKind = "project";
     const call = callerFor(request);
 
     return changeStream(request, kernel, `${kind}:${id}`, [channelTopic(scope)], async () => (await channelSnapshot(call, channel, id)).digest);
