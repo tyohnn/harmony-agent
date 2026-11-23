@@ -142,6 +142,8 @@ export type { DeveloperRecords } from "./developer";
 export type { WidgetAction, WidgetActionResult } from "./widgets";
 export { openSandbox, sandboxTemplate, widgetSandbox } from "./widget-sandbox";
 export { browserAvailable, openSessionBrowser } from "./browser";
+export { desktopAvailable, openSessionDesktop } from "./desktop";
+export type { DesktopOpening } from "./desktop";
 export type { BrowserAction } from "./runner/host";
 export { answerBrowserCommand, browserLinkValid, createBrowserLink, listBrowserLinks, LONG_POLL_MS, nextBrowserCommand, revokeBrowserLink } from "./browser-links";
 export type { BrowserLinkSummary, CreatedLink, OutgoingCommand } from "./browser-links";
