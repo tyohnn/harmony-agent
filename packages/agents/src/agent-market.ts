@@ -115,8 +115,12 @@ export const marketPublishVerdict = (
         return "publish";
     }
 
-    return listing.withdrawn || agent.version > listing.latestVersion ? "republish" : "current";
+    return listing.withdrawn || hasUnmarketedVersion(agent, listing) ? "republish" : "current";
 };
+
+/** 원본이 마켓에 마지막으로 올린 버전보다 새것인가. 정의 상세의 「새 버전을 마켓플레이스에 게시하기」가 이것으로 선다. 내린 게시본은 「게시하기」라 아니다 */
+export const hasUnmarketedVersion = (agent: Pick<Agent, "version">, listing: Pick<MarketListing, "withdrawn" | "latestVersion">): boolean =>
+    !listing.withdrawn && agent.version > listing.latestVersion;
 
 /** 마켓에 실을 수 없는 앱 하나와 그 출처. 조직 앱 · 업로드한 플러그인 · 커스텀 커넥터 · 게시 전 버전 · 추가하지 않은 앱이다 */
 export interface UnlistedApp

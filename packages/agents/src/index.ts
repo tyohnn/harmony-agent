@@ -89,7 +89,7 @@ export { canControlProject } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
-export { canHireMarketListing, MARKET_CATEGORIES, MARKET_REVIEWS, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket } from "./agent-market";
+export { canHireMarketListing, hasUnmarketedVersion, MARKET_CATEGORIES, MARKET_REVIEWS, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket } from "./agent-market";
 export { OPERATOR_AGENTS } from "./operator-agents";
 export type { OperatorAgent } from "./operator-agents";
 export type { MarketAppsVerdict, MarketCategory, MarketListing, MarketListingVersion, MarketPublisher, MarketReview, SourceKind, UnlistedApp } from "./agent-market";

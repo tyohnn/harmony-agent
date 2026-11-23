@@ -1,4 +1,4 @@
-import { pendingMarketVersion, type MarketCategory, type MarketReview, type UnlistedApp } from "@os-playground/agents";
+import { hasUnmarketedVersion, pendingMarketVersion, type MarketCategory, type MarketReview, type UnlistedApp } from "@os-playground/agents";
 
 /**
  * 에이전트 마켓플레이스가 화면에 세우는 것(2026-11-23, `docs/decisions/2026-11-23-에이전트-마켓플레이스는-심사를-거치고-스토어-앱만-쓴다.md`). 판정은 도메인의
@@ -50,7 +50,7 @@ export const marketMenu = (agent: { readonly version: number; readonly archived?
     }
 
     return [
-        ...(agent.version > market.latestVersion ? [{ action: "republish" as const, label: "새 버전을 마켓플레이스에 게시하기" }] : []),
+        ...(hasUnmarketedVersion(agent, market) ? [{ action: "republish" as const, label: "새 버전을 마켓플레이스에 게시하기" }] : []),
         { action: "withdraw", label: "마켓플레이스에서 내리기" },
     ];
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { editsDefinition, instanceSource } from "./agent-listing";
-import { canHireMarketListing, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket, type MarketListing, type SourceKind } from "./agent-market";
+import { canHireMarketListing, hasUnmarketedVersion, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket, type MarketListing, type SourceKind } from "./agent-market";
 import { blankConfig } from "./definition";
 import { harmonyConfig } from "./harmony";
 import { OPERATOR_AGENTS } from "./operator-agents";
@@ -104,6 +104,9 @@ describe("에이전트 마켓플레이스", () =>
         expect(marketPublishVerdict(person("u-maker"), agent(), { withdrawn: false, latestVersion: 1 })).toBe("current");
         expect(marketPublishVerdict(person("u-maker"), agent({ version: 2 }), { withdrawn: false, latestVersion: 1 })).toBe("republish");
         expect(marketPublishVerdict(person("u-maker"), agent(), { withdrawn: true, latestVersion: 1 })).toBe("republish");
+        // 「새 버전」은 내리지 않은 게시본보다 원본이 새것일 때만이다
+        expect(hasUnmarketedVersion({ version: 2 }, { withdrawn: false, latestVersion: 1 })).toBe(true);
+        expect(hasUnmarketedVersion({ version: 2 }, { withdrawn: true, latestVersion: 1 })).toBe(false);
     });
 
     it("마켓 게시본으로 고용한 에이전트는 그 게시본의 버전을 가리키고 정의를 고치지 못한다", () =>
