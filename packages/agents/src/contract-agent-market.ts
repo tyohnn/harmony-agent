@@ -112,6 +112,17 @@ export const agentMarketContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.listTenantMarketListings(A, { agentId: source.agentId })).toHaveLength(1);
     });
 
+    it("마켓 게시본의 올린 사람은 바뀌지 않고, 같은 정의를 다른 사람이 올리면 받지 않는다", async () =>
+    {
+        const store = await ready();
+        const source = await sourceIn(store, A);
+        const listing = await store.submitMarketVersion(A, submitting(source.agentId, 1, source.v1, 2));
+
+        expect(await store.submitMarketVersion(A, submitting(source.agentId, 2, source.v2, 3, TAKER))).toBeUndefined();
+        expect(await store.getMarketListing(listing?.id ?? "")).toMatchObject({ publisher: { userId: MAKER }, latestVersion: 1 });
+        expect(await store.getMarketVersion(listing?.id ?? "", 2)).toBeUndefined();
+    });
+
     it("두 조직: DeploymentStore.hire 는 다른 조직의 마켓 게시본도 심사를 통과한 버전으로만 고용하고, 고용한 줄은 고용한 조직의 것이다", async () =>
     {
         const store = await ready();

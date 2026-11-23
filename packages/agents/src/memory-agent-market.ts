@@ -59,6 +59,13 @@ export const memoryAgentMarket = (state: LedgerState, save: () => void): AgentMa
             }
 
             const found = all().find((row) => ofOrg(row, tenantId) && row.publisher.kind === "person" && row.publisher.agentId === input.agentId);
+
+            // ⚠ 같은 정의의 줄을 다른 사람이 올렸으면 받지 않는다(올린 사람을 덮어쓰지 않는다)
+            if (found !== undefined && found.publisher.kind === "person" && found.publisher.userId !== input.publishedBy)
+            {
+                return undefined;
+            }
+
             const id = found?.id ?? input.id;
 
             if (versionOf(state, id, input.version) === undefined)

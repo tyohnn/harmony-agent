@@ -7,6 +7,7 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 전역 표라 읽기와 심사는 조직을 가리지 않는다. 올리기 · 거두기 · 올린 줄의 목록은 올린 조직(`tenant_id`)으로 좁힌다(스킬의 `postgres-skill-listings.ts` 와 같다).
  * ⚠ 이름 · 설명 · 마지막 버전의 심사는 줄에 두지 않고 버전에서 읽는다(`LISTING`).
+ * ⚠ 올린 사람(`published_by`)은 처음 세울 때만 적고 바꾸지 않는다. 같은 정의의 줄을 다른 사람이 다시 올리면 받지 않는다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다.
  */
 interface ListingRow
@@ -118,9 +119,10 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                     [input.id, tenantId, input.agentId, input.publishedBy, [...input.categories], input.version, input.now],
                 );
 
-                const listing = (await client.query<{ id: string }>("select id from os.agent_market_listing where tenant_id = $1 and agent_id = $2 for update", [tenantId, input.agentId])).rows[0];
+                const listing = (await client.query<{ id: string; published_by: string | null }>("select id, published_by from os.agent_market_listing where tenant_id = $1 and agent_id = $2 for update", [tenantId, input.agentId])).rows[0];
 
-                if (listing === undefined)
+                // ⚠ 같은 정의의 줄을 다른 사람이 올렸으면 받지 않는다. 올린 사람을 덮어쓰면 그 사람의 게시본을 가로챈다(2026-11-23 보안 리뷰)
+                if (listing === undefined || listing.published_by !== input.publishedBy)
                 {
                     return undefined;
                 }
@@ -130,9 +132,9 @@ export const postgresAgentMarket = ({ rows, transaction }: Database): Pick<Store
                     [listing.id, input.version, JSON.stringify(input.config), input.now],
                 );
                 await client.query(
-                    `update os.agent_market_listing set published_by = $2, categories = $3, latest_version = greatest(latest_version, $4), withdrawn_at = null, updated_at = $5
+                    `update os.agent_market_listing set categories = $2, latest_version = greatest(latest_version, $3), withdrawn_at = null, updated_at = $4
                      where id = $1`,
-                    [listing.id, input.publishedBy, [...input.categories], input.version, input.now],
+                    [listing.id, [...input.categories], input.version, input.now],
                 );
 
                 return listing.id;
