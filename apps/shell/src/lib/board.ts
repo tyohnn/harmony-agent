@@ -63,6 +63,9 @@ export interface BoardRow
 
 const FINISHED: ReadonlyArray<Task["status"]> = ["done", "failed", "canceled"];
 
+/** 끝나지 않은 작업(할 일 · 진행 중 · 막힘). 보드 탭의 수와 상위 작업으로 고를 수 있는 작업이 이 판정을 쓴다 */
+export const isUnfinished = (task: Pick<Task, "status">): boolean => !FINISHED.includes(task.status);
+
 const sibling = (left: Task, right: Task): number => left.ordinal - right.ordinal || left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id);
 
 const childrenOf = (tasks: ReadonlyArray<BoardTask>): ReadonlyMap<string | undefined, ReadonlyArray<BoardTask>> =>

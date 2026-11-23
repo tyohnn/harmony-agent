@@ -11,7 +11,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { createTaskAction } from "@/app/(app)/_lib/boardActions";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { boardRows, type BoardTask } from "@/lib/board";
+import { boardRows, isUnfinished, type BoardTask } from "@/lib/board";
 
 /**
  * 작업 만들기(2026-11-23, 보드 4단계). 제목 · 브리프 · 부모 · 담당 후보를 받는다. 부모를 고르지 않으면 뿌리 작업이고, 담당 후보를 고르지 않으면
@@ -40,7 +40,7 @@ export function TaskCreateDialog({ projectId, tasks, agents, parent, open, onOpe
     const [saving, startSaving] = useTransition();
     // ⚠ 트리의 차례로 세우고 깊이만큼 들여 쓴다(선택 상자는 빈칸을 줄이므로 줄 바꿈 없는 빈칸을 쓴다)
     const parents = boardRows(tasks, new Set(tasks.map((task) => task.id)))
-        .filter((row) => row.task.depth < TASK_LIMITS.depth && (row.task.status === "todo" || row.task.status === "in_progress" || row.task.status === "blocked"));
+        .filter((row) => row.task.depth < TASK_LIMITS.depth && isUnfinished(row.task));
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

@@ -25,7 +25,7 @@ import { TaskSessionBody, TaskThreadBody, TaskThreadTitle, TaskThreadTools } fro
 import { PendingLines } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { InstanceChoice } from "@/lib/agentsApi";
-import { taskOfThread } from "@/lib/board";
+import { isUnfinished, taskOfThread } from "@/lib/board";
 import type { ChannelFeed } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import { projectAgents } from "@/lib/projectAgents";
@@ -191,7 +191,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
             tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={sessionTask === undefined ? shown.threadId : undefined} done={shown.state === "done"} viewOnly={viewOnly} />,
             body: sessionTask === undefined
                 ? <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} />
-                : <TaskSessionBody projectId={id} task={sessionTask} board={board}><ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /></TaskSessionBody>,
+                : <TaskSessionBody key={sessionTask.id} projectId={id} task={sessionTask} board={board}><ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /></TaskSessionBody>,
         };
     const candidates = feed.roster.filter((member) => member.instanceId !== feed.coordinator?.instanceId);
     const boardPanel: PanelSpec = shownTask === undefined
@@ -230,7 +230,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
             tab={tab}
             waiting={groups.waiting.length}
             total={total}
-            open={board.tasks.filter((each) => each.status === "todo" || each.status === "in_progress" || each.status === "blocked").length}
+            open={board.tasks.filter(isUnfinished).length}
             agentCount={agents.members.length + (agents.coordinator === undefined ? 0 : 1)}
             onTab={(next) => choose(tab === next ? undefined : next)}
         />

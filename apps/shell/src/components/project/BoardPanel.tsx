@@ -6,7 +6,6 @@ import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button } from "@os-playground/ui/components/button";
 import { ChevronRight, Plus } from "@os-playground/ui/icons";
 
-import { PendingLines } from "@/components/screen/Pending";
 import { actorName, boardRows, openAtFirst, taskBadge, type BoardRow, type BoardTask } from "@/lib/board";
 import { monthDay } from "@/lib/format";
 
@@ -101,10 +100,4 @@ export function BoardPanel({ projectId, tasks, names, editable, agents, opened, 
                 )}
         </div>
     );
-}
-
-/** 프로젝트를 기다리는 동안의 보드. 같은 자리에 줄 막대만 선다 */
-export function BoardPanelPending()
-{
-    return <div data-slot="board" className="px-4 py-3"><PendingLines lines={4} /></div>;
 }

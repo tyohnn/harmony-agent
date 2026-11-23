@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Task } from "@os-playground/agents";
 
-import { actorName, boardRows, openAtFirst, taskBadge, taskHandles, taskOfThread, taskPanel, type BoardTask } from "./board";
+import { actorName, boardRows, isUnfinished, openAtFirst, taskBadge, taskHandles, taskOfThread, taskPanel, type BoardTask } from "./board";
 
 const AT = "2026-11-23T01:00:00.000Z";
 
@@ -62,6 +62,11 @@ describe("작업의 상태 라벨", () =>
 
 describe("보드의 작업 트리", () =>
 {
+    it("끝나지 않은 작업은 할 일 · 진행 중 · 막힘이다 — 보드 탭의 수와 상위 작업으로 고를 수 있는 작업이 같은 판정을 쓴다", () =>
+    {
+        expect((["todo", "in_progress", "blocked", "done", "failed", "canceled"] as const).filter((status) => isUnfinished(task("a", { status })))).toEqual(["todo", "in_progress", "blocked"]);
+    });
+
     const goal = task("goal", { ordinal: 0 });
     const copy = child("copy", goal, { ordinal: 1, status: "done" });
     const draft = child("draft", goal, { ordinal: 0 });
