@@ -59,4 +59,22 @@ describe("VNC 입력 거르개", () =>
         expect(out.broken).toBe(true);
         expect(filter(key).forward.length).toBe(0);
     });
+
+    it("손잡기는 RFB 3.8 과 보안 없음만 받고, 다른 판이나 보안 종류면 아무것도 넘기지 않고 닫는다 — 3.3 으로 경계를 어긋내 입력을 넘기지 못하게", () =>
+    {
+        const v33 = rfbClientFilter({ control: false });
+
+        // 3.3 은 보안 종류를 보내지 않아 손잡기가 13바이트다. 그 뒤의 KeyEvent 가 손잡기로 섞여 넘어가지 않아야 한다
+        expect(v33(Buffer.concat([Buffer.from("RFB 003.003\n"), Buffer.from([1]), key]))).toEqual({ forward: Buffer.alloc(0), input: false, broken: true });
+
+        const otherSecurity = rfbClientFilter({ control: false });
+
+        expect(otherSecurity(Buffer.concat([Buffer.from("RFB 003.008\n"), Buffer.from([2, 1])])).broken).toBe(true);
+
+        const split = rfbClientFilter({ control: false });
+
+        // 조각으로 와도 같은 자리를 견준다
+        expect(split(Buffer.from("RFB 003.0")).broken).toBe(false);
+        expect(split(Buffer.from("07\n")).broken).toBe(true);
+    });
 });
