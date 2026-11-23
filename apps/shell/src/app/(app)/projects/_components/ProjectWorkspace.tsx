@@ -45,7 +45,7 @@ import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
  * 옛 채널 화면(「채널로 보기」 `?view=channel`)과 ⋯ 메뉴의 「프로젝트 설정」 · 「연결」 창은 이 탭들로 옮기고 걷었다. ⋯ 메뉴에는 고정만 남는다.
  * ⚠ 「보드」 탭(2026-11-23, 보드 4단계)은 옛 채널 화면 「계획」의 자리다. 작업 트리(`BoardPanel`)가 서고 줄을 누르면 같은 오른쪽 칸이 그 작업의 스레드 패널이 되며
  *   (`TaskThreadBody`: 작업 머리 + 작업 스레드의 대화나 작업의 내용) 주소에 `?tab=board&task=` 가 선다. 「세션」 탭에서 연 세션이 작업 스레드여도 같은 작업 머리가 선다.
- *   보드의 값은 채널과 함께 읽고(`loadChannel`) 같은 신호로 따라온다.
+ *   뿌리 작업의 한 줄 카드는 가운데 대화의 그 때에 선다(`CoordinatorPane`). 보드의 값은 채널과 함께 읽고(`loadChannel`) 같은 신호로 따라온다.
  * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
  *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
@@ -237,9 +237,10 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     );
     const coordinator = feed.coordinator?.name;
     const channelSession = feed.channelSession?.sessionId;
+    const cards = { list: board.cards, names: board.names, onOpen: openTask };
     const pane = channelSession === undefined
-        ? <CoordinatorIdle projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />
-        : <CoordinatorSession key={channelSession} sessionId={channelSession} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} />;
+        ? <CoordinatorIdle projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} cards={cards} />
+        : <CoordinatorSession key={channelSession} sessionId={channelSession} startedAt={feed.channelSession?.startedAt} projectId={id} coordinator={coordinator} header={head} intro={<Intro feed={feed} />} viewOnly={viewOnly} cards={cards} />;
 
     return (
         <WidgetStage {...(channelSession === undefined ? {} : { sessionId: channelSession })}>
