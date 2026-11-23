@@ -1,4 +1,4 @@
-import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
+import { speakerOf, type Relay, type SessionEvent, type SpeakerRef, type TurnOptions } from "@os-playground/session";
 
 import type { KernelConfig } from "../config";
 import { liveIn } from "../registry";
@@ -32,6 +32,18 @@ export const turnOptions = async (sessionId: string, config: KernelConfig): Prom
     const opening = (await eventsOf(sessionId, config)).flatMap((event) => (event.kind === "user.said" ? [event] : [])).at(-1);
 
     return opening?.options;
+};
+
+/**
+ * 호출한 세션의 지금 턴을 말한 사람. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그 사람이다.
+ * `thread.open` 과 담당하기(`task.claim`, 2026-11-23)가 새 스레드의 첫 말 꼬리표에 맡긴 사람(`onBehalfOf`)으로 싣는다.
+ * ⚠ 전한 말은 맡긴 사람(`relay.onBehalfOf`)이 실려 있어도 사람이 말한 턴이 아니다. 맡은 에이전트가 자기 스레드를 열거나 다시 맡기지 못한다.
+ */
+export const turnPerson = async (sessionId: string, config: KernelConfig): Promise<SpeakerRef | undefined> =>
+{
+    const said = [...await eventsOf(sessionId, config)].reverse().find((event) => event.kind === "user.said");
+
+    return said?.kind === "user.said" && said.relay === undefined ? speakerOf(said) : undefined;
 };
 
 /** 전한 말의 꼬리표 */

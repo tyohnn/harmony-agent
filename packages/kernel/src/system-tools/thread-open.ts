@@ -1,13 +1,11 @@
 import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, threadOpenPlan } from "@os-playground/agents";
-import { speakerOf, type SpeakerRef } from "@os-playground/session";
 import { Schema } from "effect";
 
 import { openOwnThreads, openThreadFor } from "../channel-context";
 import type { KernelConfig } from "../config";
-import { liveIn } from "../registry";
 import { channel, fail, NO_CHANNEL, notCoordinator, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type ToolCaller } from "./registry";
-import { relayMark, turnOptions } from "./relay-chain";
+import { relayMark, turnOptions, turnPerson } from "./relay-chain";
 
 /**
  * 스레드를 여는 시스템 도구 `thread.open`(`docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
@@ -23,20 +21,6 @@ import { relayMark, turnOptions } from "./relay-chain";
  * - 위임장을 세던 사슬(`RELAY_LIMIT`)은 걷었다(2026-11-23). 자기 스레드의 고리는 「사람이 말한 턴에서만 연다」가 막고, 맡긴 스레드의 끝은 한 방향의 보고라
  *   코디네이터의 답이 그 스레드를 다시 실행하지 않는다.
  */
-
-/**
- * 호출한 세션의 지금 턴을 말한 사람. 지금 턴을 연 말이 전한 말이 아니고 말한 사람(창의 보낸 이 · 채널에 남긴 사람)이 있으면 그 사람이다.
- * ⚠ 전한 말은 맡긴 사람(`relay.onBehalfOf`)이 실려 있어도 사람이 말한 턴이 아니다. 맡은 에이전트가 자기 스레드를 열거나 다시 맡기지 못한다.
- */
-const turnPerson = async (sessionId: string, config: KernelConfig): Promise<SpeakerRef | undefined> =>
-{
-    // ⚠ 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다
-    const live = await liveIn(config, sessionId);
-    const events = live === undefined ? (await config.store.readEvents(sessionId)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
-    const said = [...events].reverse().find((event) => event.kind === "user.said");
-
-    return said?.kind === "user.said" && said.relay === undefined ? speakerOf(said) : undefined;
-};
 
 /** 호출한 세션의 자리. 채널 세션이면 그 채널이다. 없는 세션이면 `undefined` 다 */
 const seatOfCaller = async (caller: ToolCaller, config: KernelConfig): Promise<{ readonly channel?: string } | undefined> =>

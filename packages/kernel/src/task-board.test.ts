@@ -103,8 +103,8 @@ const board = async (name: string): Promise<Board> =>
     return { scope, channel: { sessionId, instanceId: cast.harmony } };
 };
 
-/** 그 에이전트가 그 프로젝트에서 사람이 멘션해 연 스레드 세션. 작업 도구를 부르는 자리다 */
-const mentioned = async (scope: ChannelScope, instanceId: string): Promise<ToolCaller & { readonly messageId: string }> =>
+/** 그 에이전트가 그 프로젝트에서 사람이 멘션해 연 스레드 세션. 작업 도구를 부르는 자리다. `by` 를 주면 그 사람이 말한 턴이다 */
+const mentioned = async (scope: ChannelScope, instanceId: string, by?: { readonly userId: string; readonly name: string }): Promise<ToolCaller & { readonly messageId: string }> =>
 {
     const messageId = randomUUID();
     const sessionId = randomUUID();
@@ -113,7 +113,7 @@ const mentioned = async (scope: ChannelScope, instanceId: string): Promise<ToolC
 
     await config.store.addChannelMessage(config.tenantId, { id: messageId, channel: scope, author: { type: "user", userId }, text: "보드를 봐 줘", at });
     await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, threadId: messageId, instanceId });
-    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 봐 줘" } }, at);
+    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 봐 줘", ...(by === undefined ? {} : { by }) } }, at);
 
     return { sessionId, instanceId, messageId };
 };
@@ -178,6 +178,22 @@ describe("보드와 작업 스레드", () =>
         // 담당자의 첫 턴 브리핑이 그 작업과 보고를 받는 이(뿌리를 담당한 하모니)를 싣는다
         await vi.waitFor(async () => expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("작업 「카피 쓰기」") }));
         expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("보고는 하모니에게 한 방향으로 간다") });
+    });
+
+    it("사람이 말한 턴에서 담당하면 작업 스레드의 첫 턴은 그 사람이 있는 턴이고, 사람 없는 턴에서 담당하면 사람 없는 턴이다 — 「늘 묻기」 도구를 그 사람에게 묻게", async () =>
+    {
+        const b = await board("맡긴 사람");
+        const { leaf } = await goalWithLeaf(b);
+        const person = { userId: (await config.store.listMembers(config.tenantId))[0]?.userId ?? "", name: "나" };
+        const claimed = taskOf(await call("task.claim", { task: leaf }, await mentioned(b.scope, cast.copy, person)));
+        const first = (await said((await threadSessions(claimed.thread ?? ""))[0]?.id ?? ""))[0];
+
+        expect(first?.relay).toMatchObject({ via: "task.claim", onBehalfOf: person });
+
+        const other = taskOf(await call("task.create", { title: "시안 그리기", parent: (await taskNow(leaf))?.parentId }, b.channel)).id;
+        const unattended = taskOf(await call("task.claim", { task: other }, await mentioned(b.scope, cast.design)));
+
+        expect((await said((await threadSessions(unattended.thread ?? ""))[0]?.id ?? ""))[0]?.relay).not.toHaveProperty("onBehalfOf");
     });
 
     it("하모니가 그냥 스레드를 작업으로 올리면 그 스레드가 작업 스레드가 된다", async () =>

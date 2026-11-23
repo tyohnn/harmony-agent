@@ -21,7 +21,7 @@ import { channelInfo, type ChannelInfo } from "./channel-context";
 import { sendToChannel } from "./channel-session";
 import { callIntoThread } from "./channels";
 import { personOf, type KernelConfig } from "./config";
-import { relayMark, turnOptions } from "./system-tools/relay-chain";
+import { relayMark, turnOptions, turnPerson } from "./system-tools/relay-chain";
 import { appendThreadClosed } from "./thread-notes";
 
 /**
@@ -110,9 +110,12 @@ const openTaskThread = async (task: Task, instanceId: string, config: KernelConf
     }
 
     const options = sessionId === undefined ? undefined : await turnOptions(sessionId, config);
+    // ⚠ 사람이 말한 턴에서 담당했으면 그 사람을 꼬리표에 싣는다(보안 리뷰 2026-11-23, `thread.open` 과 같다). 작업 스레드의 첫 턴이 그 사람이 있는 턴이 되어
+    //   「늘 묻기」 도구를 그 사람에게 묻는다. 사람 없는 턴에서 담당했으면 싣지 않아 사람 없는 턴 그대로다
+    const person = sessionId === undefined ? undefined : await turnPerson(sessionId, config);
     const replied = await callIntoThread(threadId, instanceId, {
         text: task.brief.trim() === "" ? task.title : task.brief,
-        relay: { via: "task.claim", from: coordinator, sessionId: sessionId ?? "" },
+        relay: { via: "task.claim", from: coordinator, sessionId: sessionId ?? "", ...(person === undefined ? {} : { onBehalfOf: person }) },
         ...(options === undefined ? {} : { options }),
     }, config);
 
