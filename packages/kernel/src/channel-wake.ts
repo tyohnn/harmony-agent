@@ -111,7 +111,7 @@ const finishThread = async (
 
     if (target?.kind === "lead")
     {
-        const report = [`작업 스레드 「${title}」이 끝났어요(${end.by ?? end.agent}).`, ...(closure.result === "" ? [] : [`결과: ${closure.result}`]), ...(end.reply === undefined ? [] : [`마지막 답: ${end.reply}`])].join("\n");
+        const report = [`「${title}」 작업 스레드가 끝났어요(${end.by ?? end.agent}).`, ...(closure.result === "" ? [] : [`결과: ${closure.result}`]), ...(end.reply === undefined ? [] : [`마지막 답: ${end.reply}`])].join("\n");
         const sessionId = await noteToLead(info, target, { text: report, threadId: root.id, ...(closure.by.type === "instance" ? { agentId: closure.by.instanceId } : {}) }, config);
 
         return { info, root, closure, title, line, ...(sessionId === undefined ? {} : { noted: { kind: "noted", sessionId, woke: true } }) };

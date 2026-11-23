@@ -42,7 +42,7 @@ const Act = Schema.Struct({
     answer: Schema.optionalKey(Schema.String),
 });
 
-const MISSING = { error: "프로젝트나 작업이 없어요." };
+const MISSING = { error: "프로젝트나 작업을 찾을 수 없어요." };
 
 const actionOf = (body: typeof Act.Type): TaskAction | undefined =>
 {
@@ -70,11 +70,11 @@ const answer = (changed: BoardChangeResult): Response =>
         case "view-only":
             return viewOnlyResponse("보드를 고칠");
         case "conflict":
-            return Response.json({ error: "그사이 작업이 바뀌었어요. 다시 불러와 주세요.", reason: "conflict", task: changed.task }, { status: 409 });
+            return Response.json({ error: "그사이 작업이 바뀌었어요. 새로고침한 뒤 다시 해 주세요.", reason: "conflict", task: changed.task }, { status: 409 });
         case "refused":
-            return Response.json({ error: "지금은 할 수 없어요.", reason: changed.reason }, { status: 409 });
+            return Response.json({ error: "지금 작업 상태에서는 할 수 없어요. 새로고침해 주세요.", reason: changed.reason }, { status: 409 });
         case "invalid":
-            return Response.json({ error: "로그인한 사람만 보드를 고칠 수 있어요." }, { status: 401 });
+            return Response.json({ error: "로그인하면 보드를 고칠 수 있어요." }, { status: 401 });
     }
 };
 

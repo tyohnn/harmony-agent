@@ -20,32 +20,32 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolInput, type Tool
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다.
  */
 const REFUSALS: Readonly<Record<TaskRefusal | "conflict" | "missing", string>> = {
-    wrong_status: "지금 상태에서는 할 수 없는 동작이에요. task_list 로 상태를 확인해 주세요.",
-    forbidden: "이 작업에 그 동작을 할 수 있는 이가 아니에요. 담당자, 부모의 담당자(뿌리 작업이면 하모니), 사람만 할 수 있어요.",
+    wrong_status: "지금 작업 상태에서는 할 수 없어요. task_list 로 상태를 확인해 주세요.",
+    forbidden: "담당자, 부모 작업의 담당자(뿌리 작업이면 하모니), 사람만 할 수 있어요.",
     waiting: "앞선 작업이 아직 끝나지 않아 담당할 수 없어요.",
     candidate: "다른 에이전트가 담당 후보인 작업이에요.",
     busy: "이미 진행 중인 작업이 3개예요. 하나를 끝내거나 담당을 해제한 뒤 담당해 주세요.",
     reason_missing: "막는 이유를 적어 주세요.",
     result_missing: "결과를 한 줄로 적어 주세요.",
     result_multiline: "결과는 한 줄로 적어 주세요.",
-    too_long: "글이 너무 길어요.",
-    open_children: "끝나지 않은 자식 작업이 있어요. 자식을 정리한 뒤 완료해 주세요.",
+    too_long: "제목 · 브리프 · 결과가 너무 길어요. 줄여서 다시 해 주세요.",
+    open_children: "끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.",
     parent_missing: "그 부모 작업을 찾지 못했어요. task_list 로 번호를 확인해 주세요.",
     too_deep: "작업 트리는 4단계까지예요.",
-    too_many_children: "작업 하나의 자식은 15개까지예요.",
+    too_many_children: "작업 하나의 하위 작업은 15개까지예요.",
     too_many_tasks: "프로젝트 하나의 작업은 300개까지예요.",
     foreign_need: "앞선 작업은 같은 프로젝트의 작업만 가리킬 수 있어요.",
-    cycle: "서로를 기다리는 고리가 생겨요. 앞선 작업을 다시 골라 주세요.",
+    cycle: "서로를 기다리게 돼요. 앞선 작업을 다시 골라 주세요.",
     candidate_missing: "담당 후보는 이 프로젝트의 에이전트 구성원이어야 해요. agent_list 로 이름을 확인해 주세요.",
     thread_missing: "그 스레드를 찾지 못했어요. 이 프로젝트의 스레드만 작업으로 올릴 수 있어요.",
     thread_taken: "그 스레드는 이미 다른 작업의 스레드예요.",
-    thread_closed: "끝난 스레드는 작업으로 올리지 못해요. 새 작업으로 만들어 주세요.",
+    thread_closed: "새 작업으로 만들어 주세요. 끝난 스레드는 작업으로 올릴 수 없어요.",
     conflict: "그사이 작업이 바뀌었어요. task_list 로 다시 읽고 다시 해 주세요.",
     missing: "그 작업을 찾지 못했어요. task_list 로 번호를 확인해 주세요.",
 };
 
-/** 거절의 이유를 모델이 읽을 글로 옮긴다. 모르는 이유면 그 이유 그대로 알린다 */
-export const taskRefusalText = (reason: string): string => (reason in REFUSALS ? REFUSALS[reason as keyof typeof REFUSALS] : `할 수 없어요(${reason}).`);
+/** 거절의 이유를 모델이 읽을 글로 옮긴다. 모르는 이유면 영문 코드를 싣지 않고 다시 읽으라고만 알린다(모델이 사람에게 옮기는 글이다) */
+export const taskRefusalText = (reason: string): string => (reason in REFUSALS ? REFUSALS[reason as keyof typeof REFUSALS] : "지금은 할 수 없어요. task_list 로 상태를 다시 읽어 주세요.");
 
 const taskId = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "작업 번호(task_list · task_create 의 답)" });
 

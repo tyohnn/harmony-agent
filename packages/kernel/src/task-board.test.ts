@@ -11,7 +11,7 @@ import { createAgent, hire } from "./instances";
 import { live } from "./registry";
 import { RELAY_TOOLS } from "./system-tools/relay";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
-import { TASK_TOOLS } from "./system-tools/task";
+import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { THREAD_TOOLS } from "./system-tools/thread";
 import { actOnTask } from "./tasks";
 import { ledProjectInLedger } from "./testing/fixtures";
@@ -271,7 +271,7 @@ describe("보드와 작업 스레드", () =>
 
         taskOf(await call("task.create", { title: "카피", parent: branch }, inThread));
 
-        expect(await call("thread.done", { result: "다 했어요" }, inThread)).toEqual({ ok: false, message: expect.stringContaining("끝나지 않은 자식 작업") });
+        expect(await call("thread.done", { result: "다 했어요" }, inThread)).toEqual({ ok: false, message: expect.stringContaining("끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.") });
         expect((await config.store.listThreadClosures(config.tenantId, [claimed.thread ?? ""]))).toEqual([]);
     });
 });
@@ -343,7 +343,7 @@ describe("깨우는 규칙", () =>
         const copy = { sessionId: (await threadSessions(leafThread))[0]?.id ?? "", instanceId: cast.copy };
 
         expect((await call("task.block", { task: leaf, kind: "needs_input", reason: "톤을 정해 주세요" }, copy)).ok).toBe(true);
-        await vi.waitFor(async () => expect((await said(lead.sessionId)).at(-1)).toMatchObject({ text: expect.stringContaining("톤을 정해 주세요"), relay: { via: "coordinator.send", threadId: leafThread } }));
+        await vi.waitFor(async () => expect((await said(lead.sessionId)).at(-1)).toMatchObject({ text: "「카피 쓰기」 작업이 막혔어요(답이 필요해요): 톤을 정해 주세요", relay: { via: "coordinator.send", threadId: leafThread } }));
         // ⚠ 부모의 담당자가 하모니가 아니라서 하모니는 실행되지 않는다
         expect(await said(b.channel.sessionId)).toHaveLength(1);
 
@@ -370,8 +370,8 @@ describe("깨우는 규칙", () =>
         expect((await call("task.fail", { task: failed, result: "참고 시안이 없어요" }, designMention)).ok).toBe(true);
 
         await vi.waitFor(async () => expect((await said(lead.sessionId)).map((each) => each.text)).toEqual(expect.arrayContaining([
-            expect.stringContaining("「카피 쓰기」이 끝났어요(카피).\n결과: 카피 세 줄"),
-            expect.stringContaining("「시안 그리기」이 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
+            expect.stringContaining("「카피 쓰기」 작업 스레드가 끝났어요(카피).\n결과: 카피 세 줄"),
+            expect.stringContaining("「시안 그리기」 작업 스레드가 끝났어요(디자인).\n결과: 실패: 참고 시안이 없어요"),
         ])));
         expect(await said(b.channel.sessionId)).toHaveLength(1);
     });
@@ -406,5 +406,14 @@ describe("깨우는 규칙", () =>
 
         await actOnTask(goal, { kind: "cancel" }, { type: "instance", instanceId: cast.harmony }, config);
         expect(await cards()).toEqual([expect.objectContaining({ taskId: goal, status: "canceled" })]);
+    });
+});
+
+describe("작업 도구의 글", () =>
+{
+    it("모르는 거절의 이유는 영문 코드를 싣지 않고 다시 읽으라고만 알린다 — 모델이 사람에게 옮기는 글에 코드가 새지 않게", () =>
+    {
+        expect(taskRefusalText("thread_lost")).toBe("지금은 할 수 없어요. task_list 로 상태를 다시 읽어 주세요.");
+        expect(taskRefusalText("open_children")).toBe("끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.");
     });
 });

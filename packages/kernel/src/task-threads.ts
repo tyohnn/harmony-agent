@@ -189,7 +189,7 @@ const settleThread = async (task: Task, by: Actor, sessionId: string | undefined
     {
         if (by.type === "instance")
         {
-            await reportUp(task, `작업 「${task.title}」을 ${failed ? "실패로 끝냈어요" : "완료했어요"}${task.result === undefined ? "." : `: ${task.result}`}`, by.instanceId, sessionId, config);
+            await reportUp(task, `「${task.title}」 작업을 ${failed ? "실패로 끝냈어요" : "완료했어요"}${task.result === undefined ? "." : `: ${task.result}`}`, by.instanceId, sessionId, config);
         }
 
         return;
@@ -236,12 +236,12 @@ export const afterTaskChange = async (change: TaskChange, config: KernelConfig, 
         case "block":
             if (by.type === "instance")
             {
-                await reportUp(task, `작업 「${task.title}」이 막혔어요(${kindLabel(action.block.kind)}): ${action.block.reason.trim()}`, by.instanceId, extra.sessionId, config);
+                await reportUp(task, `「${task.title}」 작업이 막혔어요(${kindLabel(action.block.kind)}): ${action.block.reason.trim()}`, by.instanceId, extra.sessionId, config);
             }
 
             return undefined;
         case "unblock":
-            await runAssignee(task, extra.answer?.trim() || "막힘이 풀렸어요. 이어서 진행해 주세요.", by, extra.sessionId, config);
+            await runAssignee(task, extra.answer?.trim() || "막힘이 풀렸어요. 이어서 해 주세요.", by, extra.sessionId, config);
 
             return undefined;
         case "complete":
