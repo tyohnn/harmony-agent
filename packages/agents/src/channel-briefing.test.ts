@@ -230,3 +230,28 @@ describe("코디네이터가 전한 말로 시작한 스레드의 차례(10c-4)"
         expect(text).toContain("- 11-05 14:03 팀장(코디네이터가 전한 말): 근거 자료를 붙여 줘");
     });
 });
+
+describe("보드와 작업 스레드(2026-11-23)", () =>
+{
+    it("작업 스레드의 첫 턴에는 그 작업과 보고하는 길을 싣는다 — 보고는 한 방향이라 답을 기다리지 않고, 다른 에이전트를 멘션해도 실행되지 않는다", () =>
+    {
+        const text = composeBriefing(input({
+            task: { id: "t-1", title: "카피 쓰기", status: "in_progress", parent: "가을 캠페인", reportsTo: "하모니" },
+            relayed: { from: "팀장", via: "task.claim" },
+        }))?.text ?? "";
+
+        expect(text).toContain("## 작업\n- 이 스레드는 작업 「카피 쓰기」(task=t-1, 진행 중)의 작업 스레드이고 너가 담당자다. 부모 작업은 「가을 캠페인」이다.");
+        expect(text).toContain("끝나면 mcp__os__thread_done 으로 결과를 남긴다. 이 작업의 완료로 센다");
+        expect(text).toContain("보고는 하모니에게 한 방향으로 간다");
+        expect(text).toContain("다른 에이전트를 멘션해도 그 에이전트는 실행되지 않는다");
+        expect(text).not.toContain("## 전한 말");
+    });
+
+    it("작업 스레드가 아니어도 보드 도구가 있으면 보드를 쓰는 길을 적는다", () =>
+    {
+        const text = composeBriefing(input({ tools: [...input().tools, "mcp__os__task_list", "mcp__os__task_claim"] }))?.text ?? "";
+
+        expect(text).toContain("## 보드\n- 이 프로젝트의 할 일은 보드에 있다(mcp__os__task_list).");
+        expect(text).not.toContain("## 작업\n");
+    });
+});

@@ -77,6 +77,20 @@ export interface BriefingInput
     readonly relayed?: ReceivedRelay;
     /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다 */
     readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;
+    /** 작업 스레드면(2026-11-23) 그 작업과 보고를 받을 이 */
+    readonly task?: BriefingTask;
+}
+
+/** 작업 스레드의 작업. 이 스레드의 세션이 그 작업의 담당자다 */
+export interface BriefingTask
+{
+    readonly id: string;
+    readonly title: string;
+    readonly status: "todo" | "in_progress" | "blocked" | "done" | "failed" | "canceled";
+    /** 부모 작업의 제목 */
+    readonly parent?: string;
+    /** 보고(끝남 · 막힘 · 중간 알림)를 받는 이의 이름. 부모의 담당자, 뿌리 작업이면 하모니다. 사람이면 그 사람의 이름이다 */
+    readonly reportsTo: string;
 }
 
 /** 다른 공간이 이 채널 공간에 공유한 파일 하나. 그 파일의 주소는 (주인 공간, 경로)다 */
@@ -117,6 +131,7 @@ const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
     mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 호출하지 않는다",
+    mcp__os__task_create: "보드에 작업을 만든다. 담당한 작업의 아래에만 자식 작업을 만든다",
     mcp__os__memory_view: "메모리의 자리 · 목록 · 본문을 본다. 메모리를 고치는 것은 memory_create · memory_str_replace · memory_insert 다",
     mcp__os__task_list: "프로젝트의 보드(작업 트리 · 상태 · 담당자 · 기다림)를 본다",
     mcp__os__task_claim: "할 일을 담당한다. 커널이 하모니의 이름으로 작업 스레드를 열고 그 스레드의 새 세션에서 일한다",
@@ -348,9 +363,47 @@ export const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): 
         "</channel-briefing>",
     ].join("\n\n");
 
-/** 스레드의 턴이 코디네이터가 전한 말로 시작했을 때 붙이는 단락 */
+const STATUS_LABEL: Readonly<Record<BriefingTask["status"], string>> = {
+    todo: "할 일",
+    in_progress: "진행 중",
+    blocked: "막힘",
+    done: "완료",
+    failed: "실패",
+    canceled: "취소",
+};
+
+const NO_MENTION = "다른 에이전트를 멘션해도 그 에이전트는 실행되지 않는다. 다른 에이전트의 일이 필요하면 보고에 적는다.";
+
+/**
+ * 작업 스레드의 단락(2026-11-23). 그 작업과 보고하는 길이다. 보고는 한 방향이라 답을 기다리지 않고, 막힘이 풀리거나 일이 더 오면 이 스레드에서 다시 실행된다.
+ */
+export const taskSection = (task: BriefingTask | undefined): string =>
+    task === undefined
+        ? ""
+        : [
+            "## 작업",
+            `- 이 스레드는 작업 「${task.title}」(task=${task.id}, ${STATUS_LABEL[task.status]})의 작업 스레드이고 너가 담당자다.${task.parent === undefined ? " 뿌리 작업이다." : ` 부모 작업은 「${task.parent}」이다.`}`,
+            "- 끝나면 mcp__os__thread_done 으로 결과를 남긴다. 이 작업의 완료로 센다. 실패하면 mcp__os__task_fail 이다.",
+            "- 답이 필요하면 mcp__os__task_block(kind=needs_input)으로 막고 이 턴을 마친다. 풀리면 이 스레드에서 다시 실행된다.",
+            `- 보고는 ${task.reportsTo}에게 한 방향으로 간다. 중간 알림은 mcp__os__coordinator_send 로 보내고 답을 기다리지 않는다.`,
+            "- 큰 작업이면 mcp__os__task_create 에 parent=이 작업을 주어 자식 작업으로 쪼개고, 자식이 모두 끝난 뒤 검토하고 끝낸다.",
+            `- ${NO_MENTION}`,
+        ].join("\n");
+
+/** 작업 스레드가 아닌 스레드에서 보드 도구가 있을 때의 단락 */
+export const boardSection = (tools: ReadonlyArray<string>): string =>
+    !tools.includes("mcp__os__task_list")
+        ? ""
+        : [
+            "## 보드",
+            "- 이 프로젝트의 할 일은 보드에 있다(mcp__os__task_list).",
+            "- 담당 후보가 너이거나 비어 있는 할 일은 mcp__os__task_claim 으로 담당한다. 담당하면 작업 스레드가 따로 열리고 그 스레드의 새 세션에서 일한다. 이 스레드에는 담당했다고만 답한다.",
+            `- ${NO_MENTION}`,
+        ].join("\n");
+
+/** 스레드의 턴이 코디네이터가 전한 말로 시작했을 때 붙이는 단락. 작업 스레드의 브리프(`task.claim`)는 「작업」 단락이 대신한다 */
 const relayedSection = (relayed: ReceivedRelay | undefined): string =>
-    relayed === undefined
+    relayed === undefined || relayed.via === "task.claim"
         ? ""
         : [
             "## 전한 말",
@@ -366,14 +419,15 @@ const firstBriefing = (input: BriefingInput): Briefing =>
         : `## 위임\n코디네이터(${input.delegatedBy})가 이 스레드를 열어 일을 넘겼다. 첫 메시지가 위임장이다. 끝나면 결과를 이 스레드의 답으로 남긴다.`;
     const memory = memorySection(input.memory);
     const relay = relayedSection(input.relayed);
-    const fixed = [intro, channelSection(input.channel), delegation, relay, memory.text, toolsNote(input.tools)];
+    const work = input.task === undefined ? boardSection(input.tools) : taskSection(input.task);
+    const fixed = [intro, channelSection(input.channel), delegation, work, relay, memory.text, toolsNote(input.tools)];
     const left = BRIEFING_TOKEN_LIMIT - roughTokens(fixed.join("\n\n")) - 80;
     const shared = sharedFilesWithin(input.sharedFiles ?? [], left, THREAD_FLOOR);
     const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
     {
         const thread = threadSection(input.root, input.lines, Math.max(budget, THREAD_FLOOR), input.timezone);
         const cut = [...memory.cut, ...shared.cut, ...thread.cut];
-        const text = wrap([intro, channelSection(input.channel), delegation, relay, memory.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
+        const text = wrap([intro, channelSection(input.channel), delegation, work, relay, memory.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
 
         return { briefing: { mode: "first", text, tokens: roughTokens(text), cut }, used: roughTokens(thread.text) };
     };

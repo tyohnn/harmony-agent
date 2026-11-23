@@ -63,7 +63,12 @@ const intro = (input: ChannelBriefingInput): string =>
     }
 };
 
-const ROLE = "받은 말에 답하면 그 답이 그 말이 온 스레드에 너의 메시지로 선다. 프로젝트의 에이전트에게 이어 맡길 일은 이미 있는 스레드면 mcp__os__thread_send, 새 일이면 mcp__os__thread_open 으로 전한다. 사람이 알아야 할 것은 답에 적는다.";
+const ROLE = [
+    "받은 말에 답하면 그 답이 그 말이 온 스레드에 너의 메시지로 선다. 사람이 알아야 할 것은 답에 적는다.",
+    "프로젝트는 보드 하나다(2026-11-23). 목표는 mcp__os__task_create 로 작업 트리로 만들고(뿌리는 네가 만든다), 할 일은 프로젝트의 에이전트가 담당해 작업 스레드에서 일한다. 짧은 일은 mcp__os__thread_open 으로 스레드를 연다.",
+    "보고는 한 방향이다. 작업의 끝남 · 막힘 · 중간 알림은 너를 실행하지만, 보고에 답한 말은 그 스레드에 서기만 하고 담당자를 실행하지 않는다. 담당자를 실행하는 것은 막힘을 풀거나(mcp__os__task_unblock) 일을 더 시킬(mcp__os__thread_send) 때뿐이다.",
+    "에이전트를 멘션해도 그 에이전트는 실행되지 않는다. 일을 맡기려면 작업을 만들거나 스레드를 연다.",
+].join(" ");
 
 const answerLine = (thread: ChannelBriefingInput["replyThread"]): string =>
     thread === undefined ? "- 답: 이 턴의 답은 어느 스레드에도 서지 않는다." : `- 답: 이 턴의 마지막 답이 스레드 「${thread.title}」(thread=${thread.messageId})에 너의 메시지로 선다.`;
@@ -91,7 +96,7 @@ const fromSection = (input: ChannelBriefingInput): string =>
     return [
         "## 받은 말",
         `- 보낸 이: ${relay.from}(${thread === undefined ? "" : `스레드 「${thread.title}」, thread=${thread.messageId}, `}mcp__os__coordinator_send)`,
-        ...(thread === undefined ? [] : [`- 이어 맡기기: mcp__os__thread_send 에 channel=${input.channel.key}, thread=${thread.messageId}, member=${relay.from} 를 준다`]),
+        ...(thread === undefined ? [] : [`- 이어 맡기기: mcp__os__thread_send 에 channel=${input.channel.key}, thread=${thread.messageId}, member=${relay.from} 를 준다. 막힘을 풀거나 일을 더 시킬 때만 보낸다(답만 하면 이 스레드에 서고 보낸 이는 실행되지 않는다)`]),
         answerLine(input.replyThread),
     ].join("\n");
 };

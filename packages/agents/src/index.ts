@@ -42,7 +42,7 @@ export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosur
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
-export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
+export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, BriefingTask, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
 export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";

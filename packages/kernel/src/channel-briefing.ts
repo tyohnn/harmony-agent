@@ -1,4 +1,4 @@
-import { channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type PlacedMemory, type ReceivedRelay } from "@os-playground/agents";
+import { byId, channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, reportTarget, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type BriefingTask, type ChannelMessage, type ChannelScope, type PlacedMemory, type ReceivedRelay } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo, channelRhythm, delegatedBy, rootLine, threadLines, threadOfSession, type ChannelInfo } from "./channel-context";
@@ -13,7 +13,7 @@ import { spaceId } from "./system-tools/drive";
  * 채널 세션들의 턴에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
  * DB 와 채널 공간에서 재료를 읽어 넘긴다.
  *
- * - **스레드 세션**: 채널(목적 포함) · 메모리 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 턴이면
+ * - **스레드 세션**: 채널(목적 포함) · 메모리 · 스레드의 말 · 위임, 작업 스레드면 그 작업과 보고를 받는 이(2026-11-23). 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 턴이면
  *   누가 전했는지를 더한다(10c-4).
  * - **코디네이터의 채널 세션(10c-5)**: 첫 턴과 압축 뒤 첫 턴은 채널(목적 포함) · 메모리를 싣고, 턴마다 받은 말(사람이 채널에
  *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
@@ -83,6 +83,24 @@ const threadOf = async (messageId: string | undefined, info: ChannelInfo, config
     return root === undefined ? undefined : { messageId: root.id, title: threadTitle(root.text, info.roster.map((member) => member.name)) };
 };
 
+/** 작업 스레드면 그 작업과 보고를 받는 이의 이름(2026-11-23). 작업 스레드가 아니면 `undefined` 다 */
+const taskOf = async (root: ChannelMessage, info: ChannelInfo, config: KernelConfig): Promise<BriefingTask | undefined> =>
+{
+    const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
+    const task = tasks.find((each) => each.threadId === root.id);
+
+    if (task === undefined)
+    {
+        return undefined;
+    }
+
+    const target = reportTarget(task, tasks, info.coordinator?.instanceId);
+    const reportsTo = target.kind === "coordinator" ? info.coordinator?.name ?? "코디네이터" : info.names.get(target.kind === "lead" ? target.instanceId : target.userId) ?? "부모의 담당자";
+    const parent = byId(tasks, task.parentId);
+
+    return { id: task.id, title: task.title, status: task.status, reportsTo, ...(parent === undefined ? {} : { parent: parent.title }) };
+};
+
 /** 코디네이터의 채널 세션의 브리핑. 채널 세션이 아니면 `undefined` 다. 하루치 채널 세션(10c-4)도 같은 브리핑을 받는다 */
 const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<string>, config: KernelConfig): Promise<Briefing | undefined> =>
 {
@@ -149,12 +167,13 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
     const relay = openingOf(session)?.relay;
     const { root, info } = thread;
     const first = previous === undefined;
-    const [lines, rhythm, purpose, memory, sharedFiles] = await Promise.all([
+    const [lines, rhythm, purpose, memory, sharedFiles, task] = await Promise.all([
         threadLines(root, info, config, session.id),
         channelRhythm(info.scope, config),
         first ? purposeOf(info.scope, config) : Promise.resolve(undefined),
         first ? memoryOf(session.id, instanceId, config) : Promise.resolve([]),
         first ? sharedFilesOf(info.scope, session.id, config) : Promise.resolve([]),
+        first ? taskOf(root, info, config) : Promise.resolve(undefined),
     ]);
     const delegator = delegatedBy(root, info, instanceId);
 
@@ -166,6 +185,7 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
         ...(memory.length === 0 ? {} : { memory }),
         ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(delegator === undefined ? {} : { delegatedBy: delegator.name }),
+        ...(task === undefined ? {} : { task }),
         ...(relay === undefined || relay.via === "coordinator.send" ? {} : { relayed: { from: relay.from.name, via: relay.via } }),
         tools,
         timezone: rhythm.timezone,

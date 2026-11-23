@@ -165,3 +165,15 @@ describe("채널의 메모리를 고치는 때", () =>
         expect(texts.some((text) => text.includes("## 할 일"))).toBe(false);
     });
 });
+
+describe("하모니의 보드(2026-11-23)", () =>
+{
+    it("채널의 상태를 싣는 턴에는 보드를 이끄는 길과 깨우는 규칙을 적는다 — 보고에 답해도 담당자는 실행되지 않는다", () =>
+    {
+        const text = composeChannelBriefing(input({ refresh: "first" })).text;
+
+        expect(text).toContain("목표는 mcp__os__task_create 로 작업 트리로 만들고");
+        expect(text).toContain("보고에 답한 말은 그 스레드에 서기만 하고 담당자를 실행하지 않는다");
+        expect(text).toContain("에이전트를 멘션해도 그 에이전트는 실행되지 않는다");
+    });
+});

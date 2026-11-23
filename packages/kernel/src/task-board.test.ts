@@ -175,6 +175,9 @@ describe("보드와 작업 스레드", () =>
         expect((await said(sessions[0]?.id ?? ""))[0]).toMatchObject({ text: "가을 카피 세 줄을 써 줘", relay: { via: "task.claim", from: { instanceId: cast.harmony } } });
         // ⚠ 담당하기를 부른 세션(사람이 멘션한 스레드)에는 아무것도 서지 않는다. 일은 작업 스레드의 세션이 한다
         expect(await said(copy.sessionId)).toHaveLength(1);
+        // 담당자의 첫 턴 브리핑이 그 작업과 보고를 받는 이(뿌리를 담당한 하모니)를 싣는다
+        await vi.waitFor(async () => expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("작업 「카피 쓰기」") }));
+        expect((await config.store.readEvents(sessions[0]?.id ?? "")).map((entry) => entry.event).find((event) => event.kind === "channel.briefed")).toMatchObject({ text: expect.stringContaining("보고는 하모니에게 한 방향으로 간다") });
     });
 
     it("하모니가 그냥 스레드를 작업으로 올리면 그 스레드가 작업 스레드가 된다", async () =>
