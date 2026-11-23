@@ -31,6 +31,7 @@ import { myInstallations } from "./installations";
  * 에이전트 마켓플레이스(2026-11-23, `docs/decisions/2026-11-23-에이전트-마켓플레이스는-심사를-거치고-스토어-앱만-쓴다.md`). 판정은 도메인의 `agent-market.ts` 다.
  *
  * ⚠ **올리기는 정의의 주인만 하고, 앱 칸은 스토어 앱만 가리킨다.** 판정은 올리는 사람이 그 앱을 추가한 줄의 출처로 한다(`marketAppsVerdict`).
+ *    올리는 버전의 설정에서 명령 훅은 걷는다. 트리거와 도구는 남기고 심사 화면 · 고용 화면에 보이며, 받은 사람의 프로젝트에는 꺼진 채 복사된다.
  * ⚠ **심사는 스킬 · 앱과 같은 심사자(`isReviewer`, `OS_REVIEWERS`)가 하고, 거절에는 이유가 있어야 한다.** 심사 화면은 `/apps/review` 다.
  * ⚠ **다른 조직의 사람에게는 서 있는 게시본만 보이고, 게시본의 설정만 싣는다.** 원본 정의 · 올린 사람 · 그 사람의 앱 설치와 연결은 싣지 않고,
  *    올린 쪽의 이름은 조직의 이름(운영이면 「기본 제공」)만 보인다(스킬 스토어와 같다).
@@ -124,7 +125,8 @@ export const publishToMarket = async (agentId: string, categories: ReadonlyArray
         agentId,
         publishedBy: publisher,
         version: agent.version,
-        config: agent.config,
+        // ⚠ 명령 훅은 걷어 저장한다(2026-11-23 보안 리뷰). 받은 사람의 턴은 어차피 싣지 않지만(`runsCommandHooks`) 다른 조직이 읽는 줄에 남기지 않는다
+        config: { ...agent.config, hooks: [] },
         categories: marketCategoriesOf(categories),
         now: now.toISOString(),
     });
