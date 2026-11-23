@@ -75,11 +75,37 @@ export interface TaskDraft
 /** 프로젝트의 에이전트 구성원(코디네이터와 더한 에이전트)인가 */
 const staffs = (project: Project, instanceId: string): boolean => channelAgents(project).includes(instanceId);
 
+const holder = globalThis as typeof globalThis & { osPlaygroundRaises?: Map<string, Promise<unknown>> };
+
+/** 같은 스레드를 올리는 일을 이 프로세스 안에서 한 줄로 세운다. 서버가 여럿이면 올린 뒤의 확인(`taken`)이 둘째를 거절한다 */
+const inLine = async <T>(key: string, work: () => Promise<T>): Promise<T> =>
+{
+    holder.osPlaygroundRaises ??= new Map();
+
+    const lines = holder.osPlaygroundRaises;
+    const current = (lines.get(key) ?? Promise.resolve()).catch(() => undefined).then(work);
+    const settled = current.catch(() => undefined);
+
+    lines.set(key, settled);
+    void settled.then(() =>
+    {
+        if (lines.get(key) === settled)
+        {
+            lines.delete(key);
+        }
+    });
+
+    return current;
+};
+
 /**
  * 작업을 만든다. 뿌리는 하모니와 사람만, 자식은 부모의 담당자와 사람만 만든다(`canCreate`). 스레드를 주면 그 스레드를 작업으로 올린다: 그 프로젝트의 끝나지 않은
  * 스레드이고 다른 작업이 가리키지 않아야 하며, 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다.
  */
 export const createProjectTask = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date = new Date()): Promise<TaskOutcome> =>
+    (draft.threadId === undefined ? createIn(projectId, draft, by, config, now) : inLine(`${config.tenantId}/${draft.threadId}`, () => createIn(projectId, draft, by, config, now)));
+
+const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date): Promise<TaskOutcome> =>
 {
     const project = await projectOf(projectId, config);
 
@@ -134,8 +160,17 @@ export const createProjectTask = async (projectId: string, draft: TaskDraft, by:
 
     // ⚠ 올린 스레드는 이미 그 에이전트가 일하는 자리라 담당하기의 판정(앞선 작업 · 동시 진행)을 지나지 않고 그 에이전트를 담당자로 적는다
     const updated = await config.store.updateTask(config.tenantId, created.id, created.revision, { status: "in_progress", assignee: raised.assignee, threadId: draft.threadId, now: now.toISOString() });
+    // ⚠ 둘이 함께 같은 스레드를 올렸으면 그 스레드를 먼저 가진 작업이 있는 쪽이 진다. 올리지 못한 작업은 지워 반쯤 선 작업을 남기지 않는다(리뷰 2026-11-23)
+    const taken = updated.kind === "updated" && (await projectTasks(projectId, config)).some((task) => task.threadId === draft.threadId && task.id !== created.id);
 
-    return updated.kind === "updated" ? { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } } : { kind: "ok", task: created };
+    if (updated.kind !== "updated" || taken)
+    {
+        await config.store.deleteTask(config.tenantId, created.id);
+
+        return updated.kind === "conflict" ? updated : { kind: "refused", reason: taken ? "thread_taken" : "thread_missing" };
+    }
+
+    return { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } };
 };
 
 /** 동작에 실을 것. 막힘을 풀 때의 답, 그 동작을 부른 세션(작업 도구) */

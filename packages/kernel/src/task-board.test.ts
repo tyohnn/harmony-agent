@@ -244,6 +244,22 @@ describe("보드와 작업 스레드", () =>
         expect((await threadSessions(claimed.thread ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
     });
 
+    it("같은 스레드를 둘이 함께 작업으로 올려도 작업 스레드는 하나이고 늦은 쪽은 거절된다 — 한 스레드가 두 작업의 스레드가 되지 않게", async () =>
+    {
+        const b = await board("함께 올리기");
+        const design = await mentioned(b.scope, cast.design);
+        const outcomes = await Promise.all([
+            call("task.create", { title: "시안 다듬기", thread: design.messageId }, b.channel),
+            call("task.create", { title: "시안 다시 다듬기", thread: design.messageId }, b.channel),
+        ]);
+        const tasks = await config.store.listTasks(config.tenantId, { projectId: b.scope.projectId });
+
+        expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
+        expect(outcomes.find((outcome) => !outcome.ok)).toEqual({ ok: false, message: expect.stringContaining("이미 다른 작업의 스레드") });
+        expect(tasks.filter((task) => task.threadId === design.messageId)).toHaveLength(1);
+        expect(tasks).toHaveLength(1);
+    });
+
     it("작업 스레드에서 thread_done 을 부르면 그 작업의 완료로 세고, 끝나지 않은 자식이 있으면 작업도 스레드도 끝내지 않는다", async () =>
     {
         const b = await board("끝내기");
