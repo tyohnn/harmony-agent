@@ -2,6 +2,7 @@ import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
 import type { StoredPermissionRule } from "./store-permission-rules";
 import type { StoredToggle } from "./store-toggles";
+import type { QueuedByte } from "./store-byte-sweep";
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
@@ -140,6 +141,8 @@ export interface LedgerState
     permissionRules: Record<string, StoredPermissionRule>;
     /** (조직, 사람, 종류, 번호)마다 사람이 DM 에서 끈 커넥터 · 스킬(2026-11-11) */
     turnedOff: Record<string, StoredToggle>;
+    /** (조직, 객체 키)마다 지울 바이트(2026-11-23). 파일 DB 가 옛 팀 공간의 줄을 버릴 때 그 바이트를 넣는다 */
+    byteSweep: Record<string, QueuedByte>;
     /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
     githubInstallations: Record<string, GithubInstallation>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 버전(2026-11-06) */
@@ -258,6 +261,7 @@ export const emptyLedger = (): LedgerState => ({
     browserHosts: {},
     permissionRules: {},
     turnedOff: {},
+    byteSweep: {},
     githubInstallations: {},
     orgSkills: {},
     skillVersions: {},

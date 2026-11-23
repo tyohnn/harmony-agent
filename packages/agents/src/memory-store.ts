@@ -18,6 +18,7 @@ import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryBrowser } from "./memory-browser";
 import { memoryPermissionRules } from "./memory-permission-rules";
 import { memoryToggles } from "./memory-toggles";
+import { memoryByteSweep } from "./memory-byte-sweep";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
@@ -202,6 +203,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryBrowser(state, save),
         ...memoryPermissionRules(state, save),
         ...memoryToggles(state, save),
+        ...memoryByteSweep(state, save),
         ...memoryGithubInstallations(state, save),
         ...memoryAgenda(state, save),
         ...memoryOrgSkills(state, save),
