@@ -43,12 +43,12 @@ export const OPERATOR_AGENTS: ReadonlyArray<OperatorAgent> = [
     {
         key: "bug-hunter",
         categories: ["engineering"],
-        config: without(base("버그 사냥꾼", "코드베이스를 훑고, 재현으로 증명할 수 있는 버그만 알려요.", "코드를 훑어 버그를 찾되, 명령으로 재현한 것만 알립니다. 재현하지 못한 의심은 따로 적고 버그라고 부르지 않습니다."), ["write", "edit"]), // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
+        config: without(base("버그 찾기", "코드를 훑고, 직접 재현한 버그만 알려요.", "코드를 훑어 버그를 찾되, 명령으로 재현한 것만 알립니다. 재현하지 못한 의심은 따로 적고 버그라고 부르지 않습니다."), ["write", "edit"]), // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
     },
     {
         key: "incident",
         categories: ["operations"],
-        config: base("인시던트 정리", "Sentry 알림을 읽고 원인으로 보이는 커밋을 찾아 Linear 티켓을 만들어요.", "Sentry 의 이슈를 읽고 스택의 맨 위 파일과 최근 커밋을 찾습니다. 심각도와 되돌릴 커밋을 담아 Linear 티켓을 만듭니다.", ["sentry", "linear"]), // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
+        config: base("장애 정리", "Sentry 알림을 읽고 원인으로 보이는 커밋을 찾아 Linear 티켓을 만들어요.", "Sentry 의 이슈를 읽고 스택의 맨 위 파일과 최근 커밋을 찾습니다. 심각도와 되돌릴 커밋을 담아 Linear 티켓을 만듭니다.", ["sentry", "linear"]), // ux-writing: 시스템 프롬프트는 모델이 읽는 글이다
     },
     {
         key: "researcher",
