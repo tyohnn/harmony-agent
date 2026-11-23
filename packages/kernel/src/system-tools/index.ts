@@ -7,6 +7,7 @@ import { PLAN_TOOLS } from "./plan";
 import type { SystemTool } from "./registry";
 import { RELAY_TOOLS } from "./relay";
 import { SKILL_TOOLS } from "./skill";
+import { TASK_TOOLS } from "./task";
 import { THREAD_TOOLS } from "./thread";
 import { threadOpen } from "./thread-open";
 import { WAKE_TOOLS } from "./wake";
@@ -25,6 +26,7 @@ export const SYSTEM_TOOLS: ReadonlyArray<SystemTool> = [
     ...THREAD_TOOLS,
     ...MEMORY_TOOLS,
     ...PLAN_TOOLS,
+    ...TASK_TOOLS,
     ...WAKE_TOOLS,
     ...SKILL_TOOLS,
     ...BROWSER_TOOLS,

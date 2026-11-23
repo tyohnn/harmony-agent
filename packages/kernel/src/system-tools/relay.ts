@@ -1,10 +1,11 @@
-import { CHANNEL_MESSAGE_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, downwardWrite, sameChannel, type Callable } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
 import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, reach, roleOf, roleWith, WIDER_CHANNEL, widerThanAudience } from "./channel";
+import { actOnTask, projectTasks, taskActorOf } from "../tasks";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, turnOptions } from "./relay-chain";
 
@@ -20,6 +21,8 @@ import { relayMark, turnOptions } from "./relay-chain";
  *
  * ⚠ **사람의 메시지 뒤 세 번의 상한은 걷었다(2026-11-23).** 고리는 깨우는 규칙이 막는다: 위로 가는 `coordinator.send` 는 보고이고, 그 보고에
  *    코디네이터가 답한 말은 보낸 스레드에 서기만 하며 아무도 실행하지 않는다. 아래로 가는 `thread.send` 만 그 스레드의 에이전트를 실행한다.
+ * ⚠ **작업 스레드에 쓰는 `thread.send` 는 아래로 가는 말이다**(2026-11-23, 도메인의 `downwardWrite`). 부모의 담당자(뿌리 작업이면 하모니)만 쓰고, 받는 이는 늘
+ *    담당자다. 진행 중이면 일 시키기, `needs_input` 으로 막혔으면 그 말로 풀기(`task.unblock`)이고, 그 밖의 상태(할 일 · 끝남 · 승인 기다림)에는 보내지 않는다.
  * ⚠ `thread.send` 는 지금 대화의 청중보다 넓은 채널의 스레드에 말을 전하지 않는다(12b 의 쓰기 쪽, `widerThanAudience`). `coordinator.send` 는
  *    늘 그 스레드의 채널로 가므로 넓어지지 않는다.
  * ⚠ **전한 말의 글은 모델이 쓴 그대로 간다.** 보낸 이 · 스레드 · 사슬은 꼬리표에 싣고 받는 턴의 브리핑이 알린다. 글에 이름이나 번호를
@@ -28,6 +31,14 @@ import { relayMark, turnOptions } from "./relay-chain";
  *    지금의 채널 세션이 그 말을 받는다. `thread.send` 는 채널 · 스레드 번호를 입력으로 받아 재생에서 다시 호출하지 않는다.
  */
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
+
+/** 작업 스레드에 보내지 않는 까닭 */
+const DOWNWARD_REFUSALS = {
+    forbidden: "이 작업 스레드에는 부모 작업의 담당자만 말을 전할 수 있어요.",
+    not_started: "아직 아무도 담당하지 않은 작업이에요. 담당한 뒤에 전해 주세요.",
+    finished: "끝난 작업이에요. 다시 열거나(task_reopen) 새 작업으로 만들어 주세요.",
+    approval: "사람의 승인을 기다리는 작업이에요. 사람이 승인해야 풀려요.",
+} as const;
 
 /** 이름이나 고용한 에이전트 번호로 구성원을 찾는다 */
 const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
@@ -70,9 +81,32 @@ export const threadSend = defineTool({
             return fail(NO_THREAD);
         }
 
+        const tasks = await projectTasks(info.scope.projectId, config);
+        const task = tasks.find((each) => each.threadId === root.id);
+        const project = task === undefined ? undefined : (await config.store.listProjects(config.tenantId)).find((each) => each.id === task.projectId);
+
+        if (task !== undefined && project !== undefined)
+        {
+            const verdict = downwardWrite(task, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), tasks);
+
+            if (verdict.kind === "refused")
+            {
+                return fail(DOWNWARD_REFUSALS[verdict.reason]);
+            }
+
+            if (verdict.kind === "unblock")
+            {
+                const unblocked = await actOnTask(task.id, { kind: "unblock" }, { type: "instance", instanceId: caller.instanceId }, config, { answer: input.text, sessionId: caller.sessionId });
+
+                return unblocked.kind === "ok" ? ok({ channel: info.key, thread: root.id, unblocked: task.title }) : fail("막힘을 풀지 못했어요. task_list 로 상태를 다시 읽어 주세요.");
+            }
+        }
+
         // ⚠ 받는 이를 선택하지 않으면 그 스레드에서 마지막으로 연 다른 에이전트의 세션이다. 코디네이터 자신의 세션은 건너뛴다
         const answering = (await threadSessions(root.id, config)).flatMap((session) => (session.instanceId === undefined || session.instanceId === caller.instanceId ? [] : [session.instanceId]));
-        const member = input.member === undefined ? info.roster.find((each) => each.instanceId === answering.at(-1)) : named(info.roster, input.member);
+        // ⚠ 작업 스레드면 받는 이는 늘 담당자다. 다른 에이전트를 멘션해도 그 에이전트는 실행되지 않는다
+        const assignee = task?.assignee?.type === "instance" ? task.assignee.instanceId : undefined;
+        const member = assignee !== undefined ? info.roster.find((each) => each.instanceId === assignee) : input.member === undefined ? info.roster.find((each) => each.instanceId === answering.at(-1)) : named(info.roster, input.member);
 
         if (member === undefined)
         {
