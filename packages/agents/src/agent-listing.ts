@@ -15,10 +15,12 @@ import type { Principal } from "./identity";
  */
 export type AgentListingScope = "org" | "market";
 
+/** 범위의 이름. `agent_listing_scope_check` 와 짝이고 `postgres-agent-listing.test.ts` 가 견준다 */
 export const AGENT_LISTING_SCOPES: ReadonlyArray<AgentListingScope> = ["org", "market"];
 
 export type AgentListingStatus = "published" | "withdrawn" | "in_review" | "rejected";
 
+/** 상태의 이름. `agent_listing_status_check` 와 짝이고 `postgres-agent-listing.test.ts` 가 견준다 */
 export const AGENT_LISTING_STATUSES: ReadonlyArray<AgentListingStatus> = ["published", "withdrawn", "in_review", "rejected"];
 
 export interface AgentListing

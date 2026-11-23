@@ -11,7 +11,7 @@ export type { SessionSummary } from "./catalog";
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
 export { agentListingOf, hiredListing, hireListing, listingView, orgListings, publishAgent, updateHiredInstance, withdrawAgentListing } from "./agent-listings";
-export type { HiredListing, ListingApp, ListingView, PublishOutcome } from "./agent-listings";
+export type { HiredListing, ListingApp, ListingView, OrgListing, PublishOutcome } from "./agent-listings";
 export { definitionOfInstance } from "./instance-definition";
 export type { InstanceDefinition } from "./instance-definition";
 export { runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";

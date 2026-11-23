@@ -6,6 +6,7 @@ import { listingView, hireListing, hiredListing, orgListings, publishAgent, upda
 import { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, type KernelConfig } from "./config";
 import { createAgent, definitionOptions, hire, listAgents, runsCommandHooks, updateAgent } from "./instances";
+import { setDeploymentStatus } from "./wake";
 import { ensureHarmony } from "./harmony";
 import { changeMember } from "./organizations";
 import { projectTriggers } from "./project-triggers";
@@ -72,8 +73,8 @@ describe("에이전트의 조직 공유", () =>
         const listing = await publishAgent(agent.id, owner);
         const listingId = typeof listing === "string" ? "" : listing.id;
 
-        expect((await orgListings(colleague)).map((row) => row.id)).toEqual([listingId]);
-        expect((await orgListings(owner)).map((row) => row.id)).toEqual([listingId]);
+        expect((await orgListings(colleague)).map((row) => [row.id, row.mine])).toEqual([[listingId, false]]);
+        expect((await orgListings(owner)).map((row) => [row.id, row.mine])).toEqual([[listingId, true]]);
         expect(await orgListings(neighbor)).toEqual([]);
         expect(await listingView(listingId, neighbor)).toBeUndefined();
         expect(await hireListing(listingId, { name: "빌린 조사" }, neighbor)).toBeUndefined();
@@ -185,5 +186,18 @@ describe("에이전트의 조직 공유", () =>
         expect(definitionOptions(hooked, undefined, {}, runsCommandHooks(taken ?? {}, on)).hooks).toEqual({});
         // 내 정의로 고용한 것은 켠 설정에서 그대로 싣는다
         expect(runsCommandHooks(mine ?? { listingId: "없음" }, on)).toBe(true);
+    });
+
+    it("보관한 고용한 에이전트는 새 버전이 서도 업데이트하지 못한다", async () =>
+    {
+        const agent = await createAgent(draft("처음 지침"), owner);
+        const listing = await publishAgent(agent.id, owner);
+        const hired = await hireListing(typeof listing === "string" ? "" : listing.id, { name: "받은 조사" }, colleague);
+
+        await updateAgent(agent.id, draft("새 지침"), undefined, owner);
+        await publishAgent(agent.id, owner);
+        await setDeploymentStatus(hired?.id ?? "", "archive", colleague);
+
+        expect(await updateHiredInstance(hired?.id ?? "", colleague)).toBe("archived");
     });
 });

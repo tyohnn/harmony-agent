@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { blankConfig } from "@os-playground/agents";
+import { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, blankConfig } from "@os-playground/agents";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
@@ -99,5 +99,23 @@ describe.skipIf(url === undefined)("Postgres 의 에이전트 게시본", () =>
         )).toMatch(/agent_instance_source_check/);
 
         await client.end();
+    });
+
+    it("범위와 상태의 검사 제약은 도메인의 이름과 같다", async () =>
+    {
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const checks = (await client.query<{ name: string; definition: string }>(
+            "select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ('agent_listing_scope_check', 'agent_listing_status_check')",
+        )).rows;
+
+        await client.end();
+
+        const values = (name: string): ReadonlyArray<string> => [...(checks.find((row) => row.name === name)?.definition ?? "").matchAll(/'([a-z_]+)'/g)].map((match) => match[1] ?? "").sort();
+
+        expect(values("agent_listing_scope_check")).toEqual([...AGENT_LISTING_SCOPES].sort());
+        expect(values("agent_listing_status_check")).toEqual([...AGENT_LISTING_STATUSES].sort());
     });
 });

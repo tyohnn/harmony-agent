@@ -40,12 +40,24 @@ export const agentListingOf = async (agentId: string, config: KernelConfig): Pro
 export const publishAgent = async (agentId: string, config: KernelConfig, now: Date = new Date()): Promise<PublishOutcome> =>
 {
     const publisher = personOf(config);
+
+    // ⚠ 사람 없이는 게시하지 않는다. 게시본은 게시한 사람이 있어야 거두고 조직에서 빠질 때 내려간다
+    if (publisher === undefined)
+    {
+        return "missing";
+    }
+
     const agent = await config.store.getAgent(config.tenantId, agentId);
     const verdict = publishVerdict(config.principal, agent, agent === undefined ? undefined : await agentListingOf(agentId, config));
 
-    if (publisher === undefined || agent === undefined || verdict === "missing" || verdict === "archived" || verdict === "current")
+    if (verdict !== "publish" && verdict !== "republish")
     {
-        return verdict === "publish" || verdict === "republish" ? "missing" : verdict;
+        return verdict;
+    }
+
+    if (agent === undefined)
+    {
+        return "missing";
     }
 
     const listing = await config.store.publishAgentListing(config.tenantId, { id: randomUUID(), agentId, scope: "org", publishedBy: publisher, version: agent.version, config: agent.config, now: now.toISOString() });
@@ -61,9 +73,23 @@ export const withdrawAgentListing = async (listingId: string, config: KernelConf
     return listing === undefined || listing.publishedBy !== personOf(config) ? undefined : config.store.withdrawAgentListing(config.tenantId, listingId, now.toISOString());
 };
 
-/** 탐색의 「우리 조직」. 같은 조직의 게시 중인 조직 공유 게시본이고, 내가 올린 것도 선다 */
-export const orgListings = async (config: KernelConfig): Promise<ReadonlyArray<AgentListing>> =>
-    (personOf(config) === undefined ? [] : (await config.store.listAgentListings(config.tenantId, { status: "published" })).filter((row) => row.scope === "org"));
+/** 우리 조직의 게시본 한 줄. 부른 사람이 올린 것인지를 단다 */
+export type OrgListing = AgentListing & { readonly mine: boolean };
+
+/** 탐색의 「우리 조직」. 같은 조직의 게시 중인 조직 공유 게시본이고, 내가 올린 것도 선다(`mine`) */
+export const orgListings = async (config: KernelConfig): Promise<ReadonlyArray<OrgListing>> =>
+{
+    const person = personOf(config);
+
+    if (person === undefined)
+    {
+        return [];
+    }
+
+    return (await config.store.listAgentListings(config.tenantId, { status: "published" }))
+        .filter((row) => row.scope === "org")
+        .map((row) => ({ ...row, mine: row.publishedBy === person }));
+};
 
 export interface ListingApp
 {
@@ -163,17 +189,22 @@ export const hiredListing = async (instance: AgentInstance, config: KernelConfig
 };
 
 /**
- * 「업데이트」. 게시본으로 고용한 내 에이전트를 게시 중인 마지막 버전으로 옮긴다. 이미 마지막이면 `current`, 보관했으면 `archived`, 남의 것이거나
- * 게시본으로 고용하지 않았으면 `undefined` 다. 이미 열린 세션은 연 때의 버전 그대로다.
+ * 「업데이트」. 게시본으로 고용한 내 에이전트를 게시 중인 마지막 버전으로 옮긴다. 보관한 고용한 에이전트는 `archived`(바꾸지 못한다), 이미 마지막이면
+ * `current`, 남의 것이거나 게시본으로 고용하지 않았으면 `undefined` 다. 이미 열린 세션은 연 때의 버전 그대로다.
  */
 export const updateHiredInstance = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | "current" | "archived" | undefined> =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
     const hired = instance === undefined ? undefined : await hiredListing(instance, config);
 
-    if (hired === undefined)
+    if (instance === undefined || hired === undefined)
     {
         return undefined;
+    }
+
+    if (instance.status === "archived")
+    {
+        return "archived";
     }
 
     if (hired.newer === undefined)
