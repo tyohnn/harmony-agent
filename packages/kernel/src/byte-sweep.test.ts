@@ -98,4 +98,19 @@ describe("지울 바이트의 대기열", () =>
         expect(await sweepBytes(config)).toMatchObject({ swept: 1, failed: 0 });
         expect(await config.store.listByteSweep(config.tenantId, 10)).toEqual([]);
     });
+
+    it("바이트 저장소가 지우지 못한 이유는 키를 가린 글로 종류마다 센다 — 로그에 키 · 경로가 섞이지 않게", async () =>
+    {
+        const bytes = memoryBytes();
+        const failing: ByteStore = { ...bytes, remove: (each) => Promise.reject(new Error(`지우지 못했어요: ${each}`)) };
+        const config = await fresh(failing);
+        const [first, second] = [key(config.tenantId, "a"), key(config.tenantId, "b")];
+
+        await config.store.queueByteSweep(config.tenantId, [first, second], at);
+
+        const round = await sweepBytes(config);
+
+        expect(round).toEqual({ swept: 0, skipped: 0, failed: 2, failures: { "지우지 못했어요: <키>": 2 } });
+        expect(JSON.stringify(round)).not.toContain(config.tenantId);
+    });
 });
