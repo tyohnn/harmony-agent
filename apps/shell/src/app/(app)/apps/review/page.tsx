@@ -8,17 +8,19 @@ import { paths } from "@/lib/paths";
 
 import { SkillReviewList } from "../_components/SkillReviewList";
 import { loadReviewQueue } from "../../skills/_lib/loadSkills";
+import { loadMarketReview } from "../../agents/_lib/loadAgents";
 
-export const metadata: Metadata = { title: "스킬 심사" };
+export const metadata: Metadata = { title: "심사" };
 
 /**
- * 스킬의 심사 대기(2026-11-17, 「내 앱」 목록 밑에서 옮겼다). 스토어에 올린 스킬을 심사자가 게시하거나 거절한다. 「앱」 제목 옆 `···` 에서 온다.
+ * 심사 대기(2026-11-17, 「내 앱」 목록 밑에서 옮겼다). 스토어에 올린 스킬과 마켓플레이스에 올린 에이전트(2026-11-23)를 같은 심사자(`isReviewer`)가 게시 · 통과하거나 거절한다.
+ * 「앱」 제목 옆 `···` 의 「심사」에서 온다.
  */
 export default function Page()
 {
     return (
         <PageTransition>
-            <ScreenFrame title="스킬 심사" back={{ label: "내 앱", href: paths.myApps() }} width="content">
+            <ScreenFrame title="심사" back={{ label: "내 앱", href: paths.myApps() }} width="content">
                 <Suspense fallback={<ul aria-busy className="flex flex-col"><PendingFlatRows /></ul>}>
                     <Queue />
                 </Suspense>
@@ -29,5 +31,7 @@ export default function Page()
 
 async function Queue()
 {
-    return <SkillReviewList rows={await loadReviewQueue()} />;
+    const [skills, agents] = await Promise.all([loadReviewQueue(), loadMarketReview()]);
+
+    return <SkillReviewList rows={skills} agents={agents} />;
 }

@@ -10,6 +10,8 @@
  * ⚠ DB 를 넣은 뒤 인증을 준비한다(`prepareAuth`). 어느 어댑터인지는 `AUTH_ADAPTER` 가 정한다(커널의 `auth/gate.ts`).
  * ⚠ 그다음 조직마다 하모니와 사람마다의 기본 프로젝트를 맞춘다(커널의 `ensureHarmonyAndDefaultProjects`, 2026-11-20). 하모니가 없거나 기본 프로젝트가 없는 사람이 있는
  *    옛 조직(마이그레이션이 채우지 못한 조직 · 파일 DB)을 고친다.
+ * ⚠ 그다음 운영이 올리는 마켓 게시본(예전에 화면에 박혀 있던 템플릿, 2026-11-23)을 열쇠마다 맞춘다(커널의 `ensureOperatorListings`). 설정이 바뀌었으면 새 버전을 더하고
+ *    지운 열쇠의 것은 거둔다. 기동을 막지 않게 기다리지 않는다.
  * ⚠ 개발 서버의 로컬 어댑터면 그다음 데모 조직을 한 번 채운다(커널의 `demo/seed.ts`). 세션은 열지 않는다.
  * ⚠ **일정은 이 서버 안에서 30초마다 실행한다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
  *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 호출하는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
@@ -24,7 +26,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, installByteStore, installChangeBus, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, installByteStore, installChangeBus, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
@@ -59,6 +61,10 @@ export async function register(): Promise<void>
 
     // ⚠ 조직마다 하모니를 맞춘다(2026-11-10). 그 전에 만든 조직에도 메인 봇이 「전체」 팀의 코디네이터로 선다. 실패는 로그만 남기고 기동을 막지 않는다
     await ensureHarmonyAndDefaultProjects(kernelEnv(), new Date()).catch((error: unknown) => console.error("[shell] 하모니와 기본 프로젝트를 맞추지 못했어요", error));
+
+    // ⚠ 운영이 올리는 마켓 게시본(예전의 템플릿)을 맞춘다(2026-11-23). 전역 줄이라 조직마다가 아니라 한 번이고 멱등이다. 실패는 로그만 남긴다
+    //    기다리지 않는다. 늦은 DB(1.2초 지연)에서 첫 요청이 40초 넘게 밀렸다. 맞추기 전에 온 요청은 지난번에 맞춘 줄(처음이면 빈 마켓)을 본다
+    void ensureOperatorListings(kernelEnv().store, new Date()).catch((error: unknown) => console.error("[shell] 운영의 마켓 게시본을 맞추지 못했어요", error));
 
     // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포한 서버 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
     if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off")

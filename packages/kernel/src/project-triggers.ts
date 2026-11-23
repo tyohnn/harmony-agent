@@ -7,6 +7,7 @@ import type { KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders } from "./hooks";
 import { subscribeTrigger, unsubscribeTrigger, type TriggerSubscribeFailure } from "./trigger-app-events";
 import { fire, type FireResult } from "./trigger-fire";
+import { instanceWithDefinition } from "./instance-definition";
 
 /**
  * 프로젝트의 트리거(2026-11-18, 옮기는 차례 4). 스케줄러 · 웹훅 · 앱 이벤트는 고용한 에이전트가 아니라 프로젝트가 갖고, 줄마다 어느 에이전트를 무슨 말로 실행할지가 붙는다
@@ -38,24 +39,25 @@ const access = async (projectId: string, config: KernelConfig): Promise<{ readon
     return { visible: canSeeChannel(config.principal, scopeOf(projectId), roster), editable: canEditPurpose(config.principal, scopeOf(projectId), roster) };
 };
 
-/** 그 고용한 에이전트가 고정한 에이전트 정의의 트리거. 없는 고용한 에이전트 · 에이전트 정의면 빈 목록이다 */
+/** 그 고용한 에이전트가 고정한 에이전트 정의의 트리거와 게시본(조직 공유 · 마켓)으로 고용했는지. 없는 고용한 에이전트 · 에이전트 정의면 빈 목록이다 */
 const templatesOf = async (instanceId: string, config: KernelConfig) =>
 {
-    const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
-    const pinned = instance?.agentVersion === undefined || agent === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agent.id, instance.agentVersion);
+    const found = await instanceWithDefinition(instanceId, config);
+    const listed = found !== undefined && (found.definition.listingId !== undefined || found.definition.marketListingId !== undefined);
 
-    return definitionParts(pinned?.config ?? agent?.config ?? {}).triggers;
+    return { triggers: definitionParts(found?.definition.config ?? {}).triggers, origin: listed ? "listing" as const : "own" as const };
 };
 
 /**
  * 에이전트를 프로젝트에 더한 뒤 그 에이전트 정의의 트리거를 줄로 복사한다. 에이전트 정의의 트리거 하나가 켜진 줄 하나다. 더한 줄을 돌려준다.
  *
  * ⚠ 복사한 줄은 에이전트 정의와 끊어진다. 에이전트 정의의 본을 고쳐도 이미 복사된 줄은 그대로다(사람의 결정, 결정 노트 4번).
+ * ⚠ 게시본(조직 공유 · 마켓)으로 고용한 에이전트의 줄은 모두 꺼진 채로 선다(2026-11-23 보안 리뷰, 도메인의 `triggersFromTemplates`). 받은 사람이 직접 켠다.
  */
 export const copyAgentTriggers = async (projectId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<ProjectTrigger>> =>
 {
-    const rows = triggersFromTemplates(await templatesOf(instanceId, config), { projectId, instanceId }, { id: randomUUID, now: now.toISOString() });
+    const { triggers, origin } = await templatesOf(instanceId, config);
+    const rows = triggersFromTemplates(triggers, { projectId, instanceId }, { id: randomUUID, now: now.toISOString() }, origin);
 
     return rows.length === 0 ? [] : (await config.store.addProjectTriggers(config.tenantId, rows)) ?? [];
 };

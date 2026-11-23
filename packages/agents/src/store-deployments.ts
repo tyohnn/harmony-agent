@@ -9,8 +9,18 @@ export interface AgentInstance
 {
     readonly id: string;
     readonly tenantId: string;
-    readonly agentId: string;
-    /** 고정한 에이전트 정의의 버전. 없으면 세션을 열 때의 최신 버전을 쓴다 */
+    /**
+     * 내 정의로 고용했으면 그 정의. 게시본으로 고용했으면 비고 `listingId` 가 찬다(2026-11-23, `agent-listing.ts`). 둘 가운데 하나만 찬다
+     * (표 `os.agent_instance` 의 `agent_instance_source_check`)
+     */
+    readonly agentId?: string;
+    /** 게시본으로 고용했으면 그 게시본. 그때 `agentVersion` 은 게시본의 버전이고 늘 있다 */
+    readonly listingId?: string;
+    /** 마켓 게시본으로 고용했으면 그 게시본(2026-11-23, `agent-market.ts`). 다른 조직이 올린 것일 수 있다. 그때 `agentVersion` 은 심사를 통과한 버전이고 늘 있다 */
+    readonly marketListingId?: string;
+    /**
+     * 고정한 버전. 내 정의면 그 정의의 버전이고 없으면 세션을 열 때의 최신 버전을 쓴다. 게시본이면 그 게시본의 버전이고 「업데이트」만 옮긴다
+     */
     readonly agentVersion?: number;
     /** 실행마다 에이전트에게 보내는 첫 메시지(Managed Agents 의 initial_events 의 user.message) */
     readonly initialMessage?: string;
@@ -55,6 +65,8 @@ export interface AgentInstancePatch
     readonly environmentId?: string;
     /** 도구 권한을 통째로 바꾼다. 빈 객체면 모두 자동으로 돌아가 칸이 빠진다 */
     readonly toolPermissions?: DeploymentToolPermissions;
+    /** 게시본으로 고용한 줄을 그 게시본의 다른 버전으로 옮긴다(「업데이트」). 내 정의로 고용한 줄이거나 그 게시본에 없는 버전이면 바꾸지 않는다 */
+    readonly agentVersion?: number;
 }
 
 /**
@@ -62,13 +74,16 @@ export interface AgentInstancePatch
  */
 export interface DeploymentStore
 {
-    /** 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 아니면 `undefined` 다 */
+    /**
+     * 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 정의(`agentId`)나 게시본과 그 버전(`listingId` · `agentVersion`)이나 마켓 게시본과 심사를 통과한 그 버전(`marketListingId`) 가운데 하나만
+     * 가리키고, 그것이 그 테넌트에 있어야 한다. 아니면 `undefined` 다. 게시 중인지는 커널이 본다
+     */
     hire(tenantId: string, instance: NewAgentInstance): Promise<AgentInstance | undefined>;
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;
-    /** 고용한 차례다. `hiredBy` 를 주면 그 사람이 고용한 줄만 돌려준다(2026-11-20) */
+    /** 고용한 차례다. `hiredBy` 를 주면 그 사람이 고용한 줄만 돌려준다(2026-11-20). `agentId` 를 주면 그 정의로 고용한 줄만이다(게시본으로 고용한 줄은 들지 않는다) */
     listAgentInstances(tenantId: string, agentId?: string, hiredBy?: string): Promise<ReadonlyArray<AgentInstance>>;
     /**
-     * 상태 · 이유 · 환경 · 도구 권한을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 고용한 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
+     * 상태 · 이유 · 환경 · 도구 권한 · 게시본의 버전을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 고용한 에이전트는 바꾸지 않고 `archived` 를 돌려준다.
      * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
      */
     updateAgentInstance(tenantId: string, id: string, patch: AgentInstancePatch, now: string): Promise<AgentInstance | "archived" | undefined>;

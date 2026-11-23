@@ -16,6 +16,8 @@ import { postgresTranscripts } from "./postgres-transcripts";
 import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresSkillListings } from "./postgres-skill-listings";
+import { postgresAgentListings } from "./postgres-agent-listings";
+import { postgresAgentMarket } from "./postgres-agent-market";
 import { postgresSkillUsage } from "./postgres-skill-usage";
 import { postgresWidgetComments } from "./postgres-widget-comments";
 import { postgresWidgetShares } from "./postgres-widget-shares";
@@ -315,6 +317,8 @@ export const postgresStore = (connectionString: string): PostgresStore =>
             (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 
         ...postgresInstances(db),
+        ...postgresAgentListings(db),
+        ...postgresAgentMarket(db),
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),

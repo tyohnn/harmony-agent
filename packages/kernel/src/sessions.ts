@@ -10,5 +10,11 @@ export { deleteSession, hasSession, listSessions, readSessionFile, renameSession
 export type { SessionSummary } from "./catalog";
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
+export { agentListingOf, hiredListing, hireListing, listingView, orgListings, publishAgent, updateHiredInstance, withdrawAgentListing } from "./agent-listings";
+export { decideMarketListing, ensureOperatorListings, hiredMarket, hireMarketListing, marketListings, marketListingView, marketReviewQueue, myMarketListing, OPERATOR_NAME, publishToMarket, withdrawFromMarket } from "./agent-market";
+export type { HiredMarket, MarketApp, MarketEntry, MarketPublishOutcome, MarketReviewItem, MarketView } from "./agent-market";
+export type { HiredListing, ListingApp, ListingView, OrgListing, PublishOutcome } from "./agent-listings";
+export { definitionOfInstance } from "./instance-definition";
+export type { InstanceDefinition } from "./instance-definition";
 export { runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 export type { AppWakeRun, EventResult, StatusResult, WakeEvent } from "./wake";

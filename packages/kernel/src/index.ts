@@ -38,6 +38,10 @@ export {
 } from "./sessions";
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
+export { agentListingOf, definitionOfInstance, hiredListing, hireListing, listingView, orgListings, publishAgent, updateHiredInstance, withdrawAgentListing } from "./sessions";
+export { decideMarketListing, ensureOperatorListings, hiredMarket, hireMarketListing, marketListings, marketListingView, marketReviewQueue, myMarketListing, OPERATOR_NAME, publishToMarket, withdrawFromMarket } from "./sessions";
+export type { HiredMarket, MarketApp, MarketEntry, MarketPublishOutcome, MarketReviewItem, MarketView } from "./sessions";
+export type { HiredListing, InstanceDefinition, ListingApp, ListingView, OrgListing, PublishOutcome } from "./sessions";
 export { setDeploymentStatus, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";

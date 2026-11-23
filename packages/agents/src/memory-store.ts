@@ -11,6 +11,8 @@ import { memoryOrgSkills } from "./memory-org-skills";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memorySkillListings } from "./memory-skill-listings";
+import { memoryAgentListings, sourceOk } from "./memory-agent-listings";
+import { memoryAgentMarket } from "./memory-agent-market";
 import { memorySkillUsage } from "./memory-skill-usage";
 import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryWidgetShares } from "./memory-widget-shares";
@@ -188,6 +190,8 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDrive(state, save),
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
+        ...memoryAgentListings(state, save),
+        ...memoryAgentMarket(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
@@ -291,7 +295,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         {
             const environmentOk = instance.environmentId === undefined || usableEnvironment(state, tenantId, instance.environmentId);
 
-            if (ofTenant(state.agents, tenantId, instance.agentId) === undefined || ofTenant(state.memoryStores, tenantId, instance.memoryStoreId) === undefined || !environmentOk)
+            if (!sourceOk(state, tenantId, instance) || ofTenant(state.memoryStores, tenantId, instance.memoryStoreId) === undefined || !environmentOk)
             {
                 return undefined;
             }
