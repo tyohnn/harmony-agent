@@ -24,8 +24,10 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             return undefined;
         }
 
-        // ⚠ 버전을 옮기는 것은 게시본으로 고용한 줄뿐이고 그 게시본에 있는 버전이어야 한다(「업데이트」, 2026-11-23)
-        if (patch.agentVersion !== undefined && (found.listingId === undefined || !sourceOk(state, tenantId, { listingId: found.listingId, agentVersion: patch.agentVersion })))
+        // ⚠ 버전을 옮기는 것은 게시본으로 고용한 줄뿐이고 그 게시본에 있는 버전이어야 한다(「업데이트」, 2026-11-23). 마켓 게시본이면 심사를 통과한 버전이다
+        const moved = found.listingId !== undefined ? { listingId: found.listingId } : found.marketListingId !== undefined ? { marketListingId: found.marketListingId } : undefined;
+
+        if (patch.agentVersion !== undefined && (moved === undefined || !sourceOk(state, tenantId, { ...moved, agentVersion: patch.agentVersion })))
         {
             return undefined;
         }

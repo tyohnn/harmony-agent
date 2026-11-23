@@ -18,6 +18,8 @@ export interface InstanceDefinition
     readonly agentId?: string;
     /** 게시본으로 고용했으면 그 게시본 */
     readonly listingId?: string;
+    /** 마켓 게시본으로 고용했으면 그 게시본 */
+    readonly marketListingId?: string;
     /** 원본 정의를 보관했는가. 게시본으로 고용한 것은 원본과 상관없이 돈다 */
     readonly archived: boolean;
 }
@@ -32,17 +34,19 @@ export const definitionOfInstance = async (instance: AgentInstance, config: Kern
         return undefined;
     }
 
-    // ⚠ 마켓 게시본(2026-11-23)은 아직 읽을 표가 없다. 표와 포트가 서는 다음 커밋이 그 버전을 읽는다
-    if (source.kind === "market")
-    {
-        return undefined;
-    }
-
     if (source.kind === "listing")
     {
         const version = await config.store.getAgentListingVersion(config.tenantId, source.listingId, source.version);
 
         return version === undefined ? undefined : { config: version.config, version: version.version, listingId: source.listingId, archived: false };
+    }
+
+    // ⚠ 마켓 게시본은 전역 표라 조직을 가리지 않고 읽는다. 고용한 에이전트가 심사를 통과한 버전만 가리키는 것은 DB 가 지킨다(2026-11-23)
+    if (source.kind === "market")
+    {
+        const version = await config.store.getMarketVersion(source.listingId, source.version);
+
+        return version === undefined ? undefined : { config: version.config, version: version.version, marketListingId: source.listingId, archived: false };
     }
 
     const agent = await config.store.getAgent(config.tenantId, source.agentId);
@@ -75,6 +79,11 @@ export const sessionDefinition = async (instance: AgentInstance, agentId: string
     if (agentId === undefined && instance.listingId !== undefined)
     {
         return (await config.store.getAgentListingVersion(config.tenantId, instance.listingId, version))?.config;
+    }
+
+    if (agentId === undefined && instance.marketListingId !== undefined)
+    {
+        return (await config.store.getMarketVersion(instance.marketListingId, version))?.config;
     }
 
     const source = agentId ?? instance.agentId;

@@ -94,6 +94,7 @@ export { OPERATOR_AGENTS } from "./operator-agents";
 export type { OperatorAgent } from "./operator-agents";
 export type { MarketAppsVerdict, MarketCategory, MarketListing, MarketListingVersion, MarketPublisher, MarketReview, SourceKind, UnlistedApp } from "./agent-market";
 export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
+export type { AgentMarketStore, MarketDecision, MarketListingFilter, NewMarketVersion, OperatorMarketListing } from "./store-agent-market";
 export { withOwnedAgents } from "./agent-legacy";
 export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";

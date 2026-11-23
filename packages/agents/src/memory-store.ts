@@ -12,6 +12,7 @@ import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memorySkillListings } from "./memory-skill-listings";
 import { memoryAgentListings, sourceOk } from "./memory-agent-listings";
+import { memoryAgentMarket } from "./memory-agent-market";
 import { memorySkillUsage } from "./memory-skill-usage";
 import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryWidgetShares } from "./memory-widget-shares";
@@ -190,6 +191,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
         ...memoryAgentListings(state, save),
+        ...memoryAgentMarket(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
