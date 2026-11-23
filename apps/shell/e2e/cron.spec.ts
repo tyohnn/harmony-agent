@@ -22,6 +22,6 @@ test.describe("시계 창구", () =>
         expect([missing.status(), wrong.status(), bare.status()]).toEqual([401, 401, 401]);
         expect(await missing.json()).toEqual({ error: "시계를 호출할 비밀이 맞지 않아요." });
         expect(right.status()).toBe(200);
-        expect(woke).toEqual({ deployments: expect.any(Number), woke: woke.deployments, rescanned: expect.any(Number), sessions: expect.any(Number), compiled: 0, reviewed: 0, queued: 0, notes: expect.any(Number), pruned: expect.any(Number) });
+        expect(woke).toEqual({ deployments: expect.any(Number), woke: woke.deployments, rescanned: expect.any(Number), sessions: expect.any(Number), compiled: 0, reviewed: 0, queued: 0, notes: expect.any(Number), pruned: expect.any(Number), tasks: expect.any(Number) });
     });
 });
