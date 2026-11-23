@@ -67,6 +67,8 @@ export const InstanceChoice = Schema.Struct({
     /** 내 정의로 고용했으면 그 정의. 게시본으로 고용했으면 비고 `listingId` 가 찬다(2026-11-23) */
     agentId: Schema.optionalKey(Schema.String),
     listingId: Schema.optionalKey(Schema.String),
+    /** 게시본으로 고용했으면 그 게시본 버전의 앱 칸. 칸이 없는 버전이면 없다(프로젝트 「앱」 탭이 읽는다) */
+    listingApps: Schema.optionalKey(Schema.Array(Schema.String)),
     agentName: Schema.String,
     version: Schema.Number,
     status: Schema.Literals(["active", "paused", "archived"]),

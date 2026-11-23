@@ -30,7 +30,7 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
                 id: instance.id,
                 name: instance.name,
                 ...(definition.agentId === undefined ? {} : { agentId: definition.agentId }),
-                ...(definition.listingId === undefined ? {} : { listingId: definition.listingId }),
+                ...(definition.listingId === undefined ? {} : { listingId: definition.listingId, ...(definition.config.apps === undefined ? {} : { listingApps: definition.config.apps }) }),
                 agentName: definition.config.name,
                 version: definition.version,
                 status: instance.status,
