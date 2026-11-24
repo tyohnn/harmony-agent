@@ -229,6 +229,36 @@ describe("파일 DB", () =>
         expect(Object.keys(JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>).filter((key) => /team|template/i.test(key))).toEqual([]);
     });
 
+    it("팀과 계획이 함께 남은 옛 DB 를 열면 팀 정리와 계획 옮기기가 함께 돈다 — 팀의 계획 줄은 버리고 프로젝트의 계획 줄만 뿌리 작업이 되며, 팀 채널의 메시지를 가리키던 스레드는 비운다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "teams-plans-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ae";
+        const teamId = "4f9a1c2b-0000-4000-8000-000000000001";
+        const projectId = "4f9a1c2b-0000-4000-8000-000000000004";
+        const at = "2026-11-05T00:01:00.000Z";
+        const plan = (id: string, channel: Readonly<Record<string, string>>, threadId?: string) => ({ id, tenantId, channel, title: id, status: "pending", ordinal: 1, updatedBy: { type: "user", userId: "u1" }, createdAt: at, updatedAt: at, ...(threadId === undefined ? {} : { threadId }) });
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: {}, sessions: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
+            projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, createdBy: "u1", pinned: false, messages: [], coordinator: { type: "instance", instanceId: "77777777-7777-4777-8777-777777777777" } } },
+            teams: { [teamId]: { id: teamId, tenantId, name: "마케팅", members: [], createdAt: at } },
+            channelMessages: [{ id: "m1", tenantId, channel: { kind: "team", teamId }, author: { type: "user", userId: "u1" }, text: "팀의 말", at }, { id: "m2", tenantId, channel: { kind: "project", projectId }, author: { type: "user", userId: "u1" }, text: "프로젝트의 말", at }],
+            planItems: {
+                "p-team": plan("p-team", { kind: "team", teamId }),
+                "p-project": plan("p-project", { kind: "project", projectId }, "m2"),
+                "p-stray": plan("p-stray", { kind: "project", projectId }, "m1"),
+            },
+        }));
+
+        const store = fileStore(dir);
+        const tasks = await store.listTasks(tenantId, { projectId });
+
+        expect(tasks.map((task) => [task.id, task.status, task.threadId ?? null])).toEqual([["p-project", "todo", "m2"], ["p-stray", "todo", null]]);
+        expect(await store.getTask(tenantId, "p-team")).toBeUndefined();
+        await store.ensureTenant({ id: tenantId, name: "가" }, at);
+        expect(Object.keys(JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>).filter((key) => /team|template|planItems/i.test(key))).toEqual([]);
+    });
+
     it("팀을 걷기 전(2026-11-20)에 쓴 DB 를 열면 걷은 팀 채널을 가리키는 세션(머리의 채널이 팀 · 뿌리가 팀 채널의 메시지)도 걷고, 프로젝트 채널의 세션은 그대로 읽는다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "team-sessions-"));

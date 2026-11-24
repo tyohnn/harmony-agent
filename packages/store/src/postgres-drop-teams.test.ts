@@ -23,6 +23,8 @@ const at = "2026-11-23T01:00:00.000Z";
 const MIGRATIONS = join(import.meta.dirname, "../../../supabase/migrations");
 const STUB = join(import.meta.dirname, "../../../supabase/local/supabase-stub.sql");
 const DROP = "20261123001000_drop_teams.sql";
+/** 팀을 지운 뒤 차례로 적용되는 계획 줄 옮기기(2026-11-23, 프로젝트 보드 2단계). 두 마이그레이션이 차례대로 맞물리는지 함께 잰다 */
+const PLAN_TO_TASKS = "20261123002000_plan_items_to_tasks.sql";
 
 afterAll(async () =>
 {
@@ -118,7 +120,7 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
         }
     });
 
-    it("마이그레이션은 팀의 줄을 지우고 팀 공간의 바이트를 지울 대기열에 남긴다. 프로젝트의 채널 · 계획 · 드라이브는 그대로 읽힌다 — 지금 쓰는 사람이 없어 옮기지 않고 지운다", async () =>
+    it("마이그레이션은 팀의 줄을 지우고 팀 공간의 바이트를 지울 대기열에 남긴다. 프로젝트의 채널 · 계획 · 드라이브는 그대로 읽히고, 그 뒤의 계획 줄 옮기기가 프로젝트의 계획만 뿌리 작업으로 옮긴다 — 지금 쓰는 사람이 없어 옮기지 않고 지운다", async () =>
     {
         const name = `os_drop_teams_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
         const admin = await connect(databaseUrl("postgres"));
@@ -153,7 +155,13 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
                 const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "가을 캠페인", createdAt: at, createdBy: person, pinned: false, coordinator: { type: "instance", instanceId: harmony } });
                 const channel = { kind: "project", projectId: project?.id ?? "" } as const;
                 const said = await store.addChannelMessage(tenantId, { id: crypto.randomUUID(), channel, author: { type: "user", userId: person }, text: "프로젝트의 말", at });
-                const plan = await store.addPlanItem(tenantId, { id: crypto.randomUUID(), channel, title: "카피 쓰기", status: "pending", ordinal: 0, updatedBy: { type: "user", userId: person }, createdAt: at });
+                // ⚠ 계획 줄은 포트가 더 쓰지 않아(2026-11-23 에 보드로 옮겼다) SQL 로 심는다. 짝지은 스레드는 프로젝트의 말이다
+                const plan = { id: crypto.randomUUID() };
+
+                await scratch.query(
+                    "insert into os.plan_item (id, tenant_id, project_id, title, status, thread_id, ordinal, updated_by_user_id, created_at, updated_at) values ($1, $2, $3, '카피 쓰기', 'pending', $4, 0, $5, now(), now())",
+                    [plan.id, tenantId, project?.id, said?.id, person],
+                );
                 const projectSpace = await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope: { kind: "project", projectId: project?.id ?? "" }, createdAt: at });
                 const projectKey = `drive/${tenantId}/${projectSpace?.id ?? ""}/f1/v1`;
 
@@ -207,9 +215,14 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
                 expect(left).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
                 expect(await store.getSession(tenantId, projectThread.id)).toMatchObject({ threadId: said?.id });
                 expect((await store.listChannelMessages(tenantId, channel)).map((row) => row.id)).toEqual([said?.id]);
-                expect((await store.listPlanItems(tenantId, channel)).map((row) => row.id)).toEqual([plan?.id]);
+                expect((await scratch.query<{ id: string }>("select id from os.plan_item where tenant_id = $1 and project_id = $2", [tenantId, project?.id])).rows.map((row) => row.id)).toEqual([plan.id]);
                 expect((await store.listDriveFiles(tenantId, projectSpace?.id ?? "")).map((row) => row.path)).toEqual(["브리프.md"]);
                 expect(await store.getProject(tenantId, project?.id ?? "")).toMatchObject({ name: "가을 캠페인" });
+
+                // 그다음 차례의 계획 줄 옮기기: 팀의 줄이 지워진 뒤라 프로젝트의 줄만 뿌리 작업이 된다
+                await scratch.query(readFileSync(join(MIGRATIONS, PLAN_TO_TASKS), "utf8"));
+
+                expect((await store.listTasks(tenantId, { projectId: project?.id ?? "" })).map((task) => [task.id, task.title, task.status, task.threadId ?? null])).toEqual([[plan.id, "카피 쓰기", "todo", said?.id ?? null]]);
             }
             finally
             {

@@ -74,11 +74,12 @@ export type { ProjectHookResult, TriggerChange, TriggerView } from "./project-tr
 export type { FireResult } from "./trigger-fire";
 export { receiveTriggerAppEvent, triggerCallbackUrl, triggerEventChoices } from "./trigger-app-events";
 export type { TriggerAppEventResult, TriggerEventChoiceFailure, TriggerEventChoices, TriggerSubscribeFailure } from "./trigger-app-events";
-export { changePlan, channelPlan, completeThreadPlan } from "./plans";
+export { changeBoard, projectBoard } from "./project-tasks";
+export type { BoardChange, BoardChangeResult, ProjectBoard } from "./project-tasks";
+export type { TaskDraft, TaskOutcome, TaskRefusal } from "./tasks";
 export { fireScheduledWake } from "./session-wakes";
 export { runTenantClock } from "./tenant-clock";
 export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
-export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding } from "./channel-access";
 export type { Actor } from "@os-playground/agents";

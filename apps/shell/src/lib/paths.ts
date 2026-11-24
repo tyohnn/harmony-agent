@@ -184,6 +184,7 @@ export const paths = {
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     projectRulesApi: (id: string): string => `/api/projects/${enc(id)}/rules`,
+    projectTasksApi: (id: string): string => `/api/projects/${enc(id)}/tasks`,
     projectAppsApi: (id: string): string => `/api/projects/${enc(id)}/apps`,
     projectTriggersApi: (id: string): string => `/api/projects/${enc(id)}/triggers`,
     projectTriggerApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}`,
@@ -352,7 +353,6 @@ export const paths = {
     channelPurposeApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
     /** 채널의 켜기 설정(`GET`)과 켜고 끄기(`PUT { kind, id, on }`) */
     channelTogglesApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
-    channelPlanApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,

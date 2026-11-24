@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, rootTaskCards, routeOf, taskThreadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type RootTaskCard, type Route, type Task, type ThreadClosure } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { coordinatorThreadsOf, ownThread, type ChannelInfo } from "./channel-context";
@@ -60,6 +60,8 @@ export interface ChannelPost
     readonly legacy: boolean;
     /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류(사람 · 고용한 에이전트)와 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
     readonly done?: { readonly at: string; readonly type: Actor["type"]; readonly by: string; readonly result: string };
+    /** 작업 스레드면(2026-11-23) 그 작업. 뿌리 작업만 본문에 서고 작은 작업은 보드에서만 보는 일은 화면(4단계)이 한다 */
+    readonly task?: { readonly id: string; readonly status: Task["status"]; readonly root: boolean };
 }
 
 /** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
@@ -82,6 +84,8 @@ export interface ChannelFeed
     /** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트 턴이다(`channel-mentions.ts`) */
     readonly mentionable: ReadonlyArray<ChannelMentionCandidate>;
     readonly posts: ReadonlyArray<ChannelPost>;
+    /** 뿌리 작업의 한 줄 카드(2026-11-23, 도메인의 `rootTaskCards`). 상태가 바뀐 때에 선다 */
+    readonly taskCards: ReadonlyArray<RootTaskCard>;
 }
 
 /**
@@ -164,7 +168,8 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     }
 
     // ⚠ 입력칸의 후보는 본문과 따로 읽으므로 함께 읽는다
-    const [mentionable, messages] = await Promise.all([channelMentionCandidates(channel, config), config.store.listChannelMessages(config.tenantId, channel)]);
+    const [mentionable, messages, tasks] = await Promise.all([channelMentionCandidates(channel, config), config.store.listChannelMessages(config.tenantId, channel), config.store.listTasks(config.tenantId, { projectId: channel.projectId })]);
+    const taskOf = new Map(tasks.flatMap((task) => (task.threadId === undefined ? [] : [[task.threadId, { id: task.id, status: task.status, root: task.parentId === undefined }] as const])));
     const threads = [...await listSessions(config, { threadIds: messages.map((message) => message.id) })].sort(byStart);
     const closures = new Map((await config.store.listThreadClosures(config.tenantId, messages.map((message) => message.id))).map((closure) => [closure.messageId, closure] as const));
     const info = infoOf(channel, context);
@@ -182,6 +187,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
                 .sort((left, right) => left.startedAt.localeCompare(right.startedAt)),
             legacy: false,
             ...doneOf(closures.get(message.id), context.names),
+            ...(taskOf.has(message.id) ? { task: taskOf.get(message.id) } : {}),
         })),
         ...legacy.map((message) => ({
             id: `legacy-${message.threadId}`,
@@ -201,6 +207,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
         mentionable,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),
+        taskCards: rootTaskCards(tasks),
     };
 };
 
@@ -383,7 +390,9 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
     }
 
     const info = infoOf(root.channel, context);
-    const reply = threadReplyOf(message.text, context.roster, await answerers(info, root, config), context.coordinator);
+    // ⚠ 작업 스레드에 멘션 없이 남긴 말은 담당자만 받는다(2026-11-23, 도메인의 `taskThreadReplyOf`)
+    const assignee = (await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId })).find((task) => task.threadId === root.id)?.assignee;
+    const reply = taskThreadReplyOf(message.text, context.roster, await answerers(info, root, config), context.coordinator, assignee?.type === "instance" ? assignee.instanceId : undefined);
     const person = personOf(config);
 
     // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)

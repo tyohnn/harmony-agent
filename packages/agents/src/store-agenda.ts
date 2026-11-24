@@ -1,28 +1,13 @@
-import type { ChannelScope } from "./channel";
-import type { NewPlanItem, PlanItem, PlanPatch } from "./plan";
 import type { NewSessionWake, SessionWake, SessionWakeStatus } from "./session-wake";
 
 /**
- * Store 포트 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `Store` 가 이 포트를 함께 든다.
+ * Store 포트 가운데 세션을 잇는 예약(`session_wake`, 2026-11-06). `Store` 가 이 포트를 함께 든다.
  *
- * ⚠ 계획은 채널이 그 테넌트의 프로젝트인지와 고친 이가 그 조직의 사람 · 고용한 에이전트인지, 맡은 이가 그 조직의 고용한 에이전트인지만 지킨다. 누가 고칠 수 있는지는
- *    커널(코디네이터 판정)이 정한다.
+ * ⚠ 채널의 계획(`plan_item`)은 2026-11-23 에 프로젝트 보드의 뿌리 작업으로 옮겨(`20261123002000_plan_items_to_tasks.sql`) 더 읽고 쓰지 않는다. 표는 다음 PR 에서 지운다.
  * ⚠ 예약은 세션이 그 테넌트의 것인지만 지킨다. 실행하는 쪽이 둘이어도 한 번만 실행하게 `advanceSessionWake` 는 기다리는 행 가운데 그 때(`from`)인 것만 고친다.
  */
 export interface AgendaStore
 {
-    /** 작업을 더한다. 그 테넌트에 없는 채널 · 조직 밖의 고친 이 · 조직 밖의 맡은 이면 `undefined` 다 */
-    addPlanItem(tenantId: string, item: NewPlanItem): Promise<PlanItem | undefined>;
-    /** 작업을 고친다. 없는 작업 · 조직 밖의 고친 이 · 맡은 이면 `undefined` 다 */
-    updatePlanItem(tenantId: string, id: string, patch: PlanPatch): Promise<PlanItem | undefined>;
-    /** 작업을 삭제한다. 없었으면 `false` 다 */
-    removePlanItem(tenantId: string, id: string): Promise<boolean>;
-    getPlanItem(tenantId: string, id: string): Promise<PlanItem | undefined>;
-    /** 그 채널의 계획. 목록의 차례다 */
-    listPlanItems(tenantId: string, channel: ChannelScope): Promise<ReadonlyArray<PlanItem>>;
-    /** 그 스레드와 짝지은 작업들 */
-    planItemsOfThread(tenantId: string, threadId: string): Promise<ReadonlyArray<PlanItem>>;
-
     /** 예약을 적는다. 그 테넌트에 없는 세션이면 `undefined` 다 */
     scheduleSessionWake(tenantId: string, wake: NewSessionWake): Promise<SessionWake | undefined>;
     /** 세션으로 좁히고 상태로 거른다. 때의 턴이다 */

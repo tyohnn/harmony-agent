@@ -23,7 +23,6 @@ import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
-import type { PlanItem } from "./plan";
 import type { Task } from "./task";
 import type { TenantEvent } from "./tenant-log";
 import type { ProjectTrigger } from "./project-trigger";
@@ -108,8 +107,6 @@ export interface LedgerState
     notificationReads: Record<string, Record<string, string>>;
     /** 번호마다 앱이 청한 재실행 */
     appWakes: Record<string, AppWake>;
-    /** 번호마다 채널의 계획의 작업(2026-11-06) */
-    planItems: Record<string, PlanItem>;
     /** 번호마다 프로젝트 보드의 작업(2026-11-20). 앞선 작업은 작업의 `needs` 에 번호 차례로 둔다 */
     tasks: Record<string, Task>;
     /** 번호마다 세션을 잇는 예약(2026-11-06) */
@@ -255,7 +252,6 @@ export const emptyLedger = (): LedgerState => ({
     notifications: {},
     notificationReads: {},
     appWakes: {},
-    planItems: {},
     tasks: {},
     sessionWakes: {},
     appCredentials: {},

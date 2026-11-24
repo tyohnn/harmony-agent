@@ -99,7 +99,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터에게 전하기(coordinator.send)", () =>
 {
-    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 턴의 선택한 것을 달고 선다", async () =>
+    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 꼬리표와 보낸 턴의 선택한 것을 달고 선다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.copy, { text: "가을 카피 정리해 줘", options: { model: "haiku-5.5" } });
@@ -108,14 +108,14 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         const info = await channelInfo(marketing, config);
         const record = info === undefined ? undefined : await channelSession(info, config);
 
-        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), to: "팀장", sessionId, queued: false, left: 2 } });
+        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), to: "팀장", sessionId, queued: false } });
         expect(record?.id).toBe(sessionId);
         expect(record?.instanceId).toBe(cast.lead);
         expect(eventsOf(sessionId)[0]).toEqual({
             kind: "user.said",
             text: "근거 자료가 필요해요",
             options: { model: "haiku-5.5" },
-            relay: { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: thread.sessionId, threadId: thread.messageId, origin: `${thread.sessionId}#0`, hops: 1 },
+            relay: { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: thread.sessionId, threadId: thread.messageId },
         });
     });
 
@@ -150,8 +150,8 @@ describe("스레드에 전하기(thread.send)", () =>
         const caller = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
         const outcome = await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, member: "조사", text: "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요." }, caller);
 
-        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.messageId, to: "조사", sessionId: thread.sessionId, left: 2 } });
-        await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ relay: { via: "thread.send", from: { name: "팀장" }, hops: 1 } }));
+        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.messageId, to: "조사", sessionId: thread.sessionId } });
+        await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ relay: { via: "thread.send", from: { name: "팀장" } } }));
 
         const read = await call("project.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
         const lines = Array.isArray(data(read).lines) ? data(read).lines : [];
@@ -187,49 +187,13 @@ describe("스레드에 전하기(thread.send)", () =>
     });
 });
 
-describe("사람이 끼지 않은 전하기의 상한", () =>
+describe("일이 오가는 횟수", () =>
 {
-    it("사람의 메시지 하나 뒤에 세 번까지 전하고, 네 번째는 보내지 않고 해요체로 거절만 한다. 받은편지함에는 알리지 않는다", async () =>
+    it("몇 번 건너온 말로 시작한 턴이라도 코디네이터에게 보고한다 — 일이 오가는 횟수에는 한도를 두지 않는다(사람의 결정)", async () =>
     {
-        const marketing = scope(scopes.marketing);
-        const before = (await listInbox(config)).length;
-        const third = await threadSession(marketing, cast.copy, { text: "두 번 건너온 말", relay: relayOf(2, "o-third#0") });
-        const fourth = await threadSession(marketing, cast.copy, { text: "세 번 건너온 말", relay: relayOf(3, "o-fourth#0") });
+        const thread = await threadSession(scope(scopes.marketing), cast.copy, { text: "여러 번 건너온 말", relay: relayOf(9) });
 
-        expect(data(await call("coordinator.send", { text: "이번이 세 번째예요" }, { sessionId: third.sessionId, instanceId: cast.copy }))).toMatchObject({ left: 0 });
-
-        const stopped = await call("coordinator.send", { text: "이번이 네 번째예요" }, { sessionId: fourth.sessionId, instanceId: cast.copy });
-        const again = await call("coordinator.send", { text: "다시 보내 볼게요" }, { sessionId: fourth.sessionId, instanceId: cast.copy });
-        const inbox = await listInbox(config);
-
-        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 메시지 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 세션의 답으로 남겨 주세요." });
-        expect(again.ok).toBe(false);
-        expect(inbox).toHaveLength(before);
-    });
-
-    it("사람이 다시 말해 연 턴은 사슬이 새로 서서 다시 전할 수 있다", async () =>
-    {
-        const thread = await threadSession(scope(scopes.marketing), cast.copy, { text: "세 번 건너온 말", relay: relayOf(3, "o-fresh#0") });
-
-        await config.store.appendEvent(thread.sessionId, { kind: "event", at: 20, event: { kind: "user.said", text: "사람이 다시 물어요" } }, "2026-11-05T05:01:00.000Z");
-
-        expect(data(await call("coordinator.send", { text: "사람이 다시 물었어요" }, { sessionId: thread.sessionId, instanceId: cast.copy }))).toMatchObject({ left: 2 });
-    });
-
-    it("코디네이터가 새 스레드를 여는 위임장(thread.open)도 사슬을 세어, 상한에 닿은 턴에서는 열지 않는다", async () =>
-    {
-        const marketing = scope(scopes.marketing);
-        const relay: Relay = { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: "s-copy", origin: "o-open#0", hops: 3 };
-        const day = randomUUID();
-
-        await config.store.createSession({ id: day, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "세 번 건너온 말", model: "m", recordedAt: "2026-11-05T05:00:00.000Z", sdkVersion: "0", channel: { key: keyOf(marketing), day: "2026-11-05" } }, createdAt: "2026-11-05T05:00:00.000Z", instanceId: cast.lead });
-        await config.store.appendEvent(day, { kind: "event", at: 0, event: { kind: "user.said", text: "세 번 건너온 말", relay } }, "2026-11-05T05:00:00.000Z");
-
-        const before = (await config.store.listChannelMessages(config.tenantId, marketing)).length;
-        const outcome = await call("thread.open", { channel: keyOf(marketing), member: "조사", title: "출처 찾기", brief: "출처를 찾아 주세요" }, { sessionId: day, instanceId: cast.lead });
-
-        expect(outcome).toEqual({ ok: false, message: expect.stringContaining("3번까지") });
-        expect(await config.store.listChannelMessages(config.tenantId, marketing)).toHaveLength(before);
+        expect(data(await call("coordinator.send", { text: "열 번째예요" }, { sessionId: thread.sessionId, instanceId: cast.copy }))).toMatchObject({ to: "팀장" });
     });
 });
 
