@@ -86,6 +86,51 @@ export const upkeepContract = (ready: () => Promise<Store & UpkeepStore>, a: str
         expect(upkeep?.strayProjects).toBe(strays);
     });
 
+    it("빠졌다 다시 들어와 초대가 걷힌 사람, 초대 없이 구성원으로만 선 사람, 기본 프로젝트의 공간이 없는 사람은 덜 선 구성원이다", async () =>
+    {
+        const store = await ready();
+        const harmony = await hireHarmony(store, a, "지침");
+        const rejoined = await makerIn(store, a, "다시 온 사람");
+        const bare = await makerIn(store, a, "초대 없이 선 사람");
+        const spaceless = await makerIn(store, a, "공간 없는 사람");
+
+        await settle(store, a, rejoined, harmony);
+        await store.removeMember(a, rejoined, at);
+        await store.ensureMember(a, { userId: rejoined, role: "member", name: "다시 온 사람" });
+
+        const project = await store.ensureDefaultProject(a, { id: crypto.randomUUID(), name: "기본 프로젝트", createdAt: at, createdBy: spaceless, pinned: true, coordinator: harmony, visibility: "private" });
+
+        await store.inviteToProject(a, project?.id ?? "", { type: "user", userId: spaceless }, at);
+
+        const unsettled = (await upkeepOf(store, a))?.unsettledMembers ?? [];
+
+        expect(unsettled).toEqual(expect.arrayContaining([rejoined, bare, spaceless]));
+
+        // 다시 맞추면 그 사람의 기본 프로젝트 하나가 그대로 쓰여 덜 선 구성원에서 빠진다
+        await settle(store, a, rejoined, harmony);
+        expect((await upkeepOf(store, a))?.unsettledMembers).not.toContain(rejoined);
+    });
+
+    it("기본 프로젝트를 지우거나 보관하는 포트는 없다. 남의 기본 프로젝트에 초대된 것이나 보통 프로젝트는 그 사람의 기본 프로젝트로 세지 않는다", async () =>
+    {
+        const store = await ready();
+        const harmony = await hireHarmony(store, a, "지침");
+        const owner = await makerIn(store, a, "주인");
+        const guest = await makerIn(store, a, "손님");
+
+        await settle(store, a, owner, harmony);
+
+        const theirs = (await store.listProjects(a)).find((project) => project.isDefault === true && project.createdBy === owner);
+        const plain = await store.createProject(a, { id: crypto.randomUUID(), name: "보통 프로젝트", createdAt: at, createdBy: guest, pinned: false, coordinator: harmony });
+
+        await store.inviteToProject(a, theirs?.id ?? "", { type: "user", userId: guest }, at);
+        await store.ensureSpace(a, { id: crypto.randomUUID(), scope: { kind: "project", projectId: plain?.id ?? "" }, createdAt: at });
+
+        expect(store).not.toHaveProperty("deleteProject");
+        expect(store).not.toHaveProperty("archiveProject");
+        expect((await upkeepOf(store, a))?.unsettledMembers).toEqual([guest]);
+    });
+
     it("두 조직: UpkeepStore.listTenantUpkeep 는 조직마다 한 줄이고 남의 조직의 사람 · 하모니 · 프로젝트를 섞지 않는다", async () =>
     {
         const store = await ready();
