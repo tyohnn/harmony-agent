@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultProjectOf, emptyLedger, memoryStore, type Principal, type Store } from "@os-playground/agents";
+import { defaultProjectOf, emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmonyAndDefaultProjects } from "./default-projects";
 import { harmonyOf } from "./harmony";
 import { acceptInvitation, changeMember, createOrganization, inviteMember } from "./organizations";
 import { listProjects } from "./projects";
+import { countingStore } from "./testing/counting-store";
 
 /**
  * 사람마다 하나인 기본 프로젝트(2026-11-20, `docs/decisions/2026-11-20-팀을-걷고-사람마다-기본-프로젝트를-둔다.md`). 규칙은 도메인의 `default-project.ts` 이고
@@ -32,32 +33,6 @@ const founded = async (env: KernelEnv): Promise<KernelConfig> =>
     const created = await createOrganization(env, OWNER, "새 조직", NOW);
 
     return as(env, created.kind === "created" ? created.tenant.id : "", OWNER, "owner");
-};
-
-/** DB 를 오가는 수를 센다. 메서드 하나를 부르는 것이 Postgres 에서 한 번 이상 오가는 것이다 */
-const countingStore = (store: Store): { readonly store: Store; readonly calls: () => number } =>
-{
-    let calls = 0;
-    const counted = new Proxy(store, {
-        get: (target, key, receiver) =>
-        {
-            const value: unknown = Reflect.get(target, key, receiver);
-
-            if (typeof value !== "function")
-            {
-                return value;
-            }
-
-            return (...args: ReadonlyArray<unknown>): unknown =>
-            {
-                calls += 1;
-
-                return Reflect.apply(value, target, args);
-            };
-        },
-    });
-
-    return { store: counted, calls: () => calls };
 };
 
 /** 주인이 PEER 를 초대하고 PEER 가 받는다 */

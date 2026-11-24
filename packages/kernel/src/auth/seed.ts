@@ -1,4 +1,4 @@
-import type { MemberRole, Tenant } from "@os-playground/agents";
+import { harmonyConfig, upkeepDue, type MemberRole, type Tenant } from "@os-playground/agents";
 
 import { LOCAL_TENANT, LOCAL_USER, systemKernel, type KernelEnv } from "../config";
 import { ensureDefaultProject } from "../default-projects";
@@ -47,10 +47,41 @@ export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
     { userId: NEIGHBOR_USER.id, email: "neighbor@playground.local", name: NEIGHBOR_USER.name, memberships: [{ tenant: NEIGHBOR_TENANT, role: "owner" }] },
 ];
 
-/** 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다 */
+/**
+ * 시드가 이미 서 있는가(2026-11-24). 계정마다 이름이 시드대로이고, 소속마다 조직 이름 · 역할 · 구성원 이름이 시드대로이며, 시드의 조직에 맞출 것(하모니 ·
+ * 기본 프로젝트)이 남지 않았으면 서 있다. 계정 · 소속은 사람마다 한 번, 맞출 것은 조직 모두 한 번 읽는다.
+ *
+ * ⚠ 서 있으면 서버가 뜰 때 다시 세우지 않는다. 다시 세우면 늦은 DB(1.2초 지연)에서 65번 오가며 첫 요청이 1분 넘게 밀렸다(`docs/findings.md` 2026-11-24).
+ *    기본 환경은 처음 필요할 때 서므로(`personalDefaultEnvironment`) 여기서 보지 않는다.
+ */
+const seedInPlace = async (kernel: KernelEnv): Promise<boolean> =>
+{
+    const store = kernel.store;
+    const system = harmonyConfig().system ?? "";
+    const accounts = await Promise.all(SEED_ACCOUNTS.map(async (account) =>
+    {
+        const [found, memberships] = await Promise.all([store.findLocalAccount(account.email), store.listMemberships(account.userId)]);
+
+        return found?.userId === account.userId
+            && found.name === account.name
+            && account.memberships.every(({ tenant, role }) =>
+                memberships.some((each) => each.tenantId === tenant.id && each.tenantName === tenant.name && each.role === role && each.name === account.name));
+    }));
+    const seedTenants = new Set(SEED_ACCOUNTS.flatMap((account) => account.memberships.map(({ tenant }) => tenant.id)));
+    const upkeep = (await store.listTenantUpkeep()).filter((row) => seedTenants.has(row.tenantId));
+
+    return accounts.every(Boolean) && upkeep.length === seedTenants.size && upkeep.every((row) => !upkeepDue(row, system));
+};
+
+/** 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다. 이미 서 있으면 아무것도 쓰지 않는다 */
 export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): Promise<void> =>
 {
     const store = kernel.store;
+
+    if (await seedInPlace(kernel))
+    {
+        return;
+    }
 
     for (const account of SEED_ACCOUNTS)
     {
