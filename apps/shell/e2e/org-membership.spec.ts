@@ -30,6 +30,9 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await me.getByRole("button", { name: "만들기", exact: true }).click();
 
     await expectCurrentOrg(me, org);
+    // ⚠ 「홈」(`/sessions`)이 조금 뒤 새 조직의 내 기본 프로젝트로 보낸다(스트림 끝의 meta refresh). 그 전에 메뉴를 열면 옮겨 가며 닫힌다
+    await expect(me).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+    await expectCurrentOrg(me, org);
 
     // 나: 구성원 화면에서 초대 링크를 만든다
     await openAccountMenu(me, "멤버");
