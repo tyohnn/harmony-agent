@@ -10,7 +10,7 @@ import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
 import { ensureHarmonyAndDefaultProjects } from "./default-projects";
-import { harmonyOf } from "./harmony";
+import { ensureHarmony, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject, openProject } from "./projects";
@@ -118,6 +118,21 @@ describe("옛 조직의 하모니", () =>
         const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
 
         expect((await harmonyOf(config))?.id ?? "").not.toBe("");
+    });
+
+    it("서버가 뜰 때의 맞추기와 사람의 길(프로젝트 열기)이 겹쳐도 하모니는 하나만 선다 — 맞추기를 기다리지 않아(2026-11-24) 둘이 함께 고용할 수 있다", async () =>
+    {
+        const env = fresh();
+        const old = "00000000-0000-4000-8000-0000000002b2";
+        const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
+
+        await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
+        await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
+
+        await Promise.all([ensureHarmonyAndDefaultProjects(env, env.store, NOW), ensureHarmony(config, NOW), ensureHarmony(config, NOW)]);
+
+        expect((await env.store.listAgents(old)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
+        expect((await env.store.listAgentInstances(old)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
     });
 
     it("옛 하모니의 지침이 운영이 정한 지금의 지침과 다르면 서버가 뜰 때 새 버전으로 맞추고, 같으면 버전을 늘리지 않는다 — 하모니는 운영이 정의해 조직이 고치지 못한다", async () =>

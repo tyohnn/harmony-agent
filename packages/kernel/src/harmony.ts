@@ -15,8 +15,11 @@ import { homesDir } from "./instances";
  *
  * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 에이전트 정의를 거절하므로 이 길만 하모니를 세운다.
  * ⚠ 홈 폴더는 펼치지 않는다. 옛 홈은 컴퓨터와 고용한 에이전트 카드만 가리키고 세션은 자리의 작업 폴더에서 일한다(`seats.ts`).
- * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 내부 줄(agent_instance)이 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
- *    조직을 세울 때(`foundTenant`)와 서버가 뜰 때(`ensureHarmonyAndDefaultProjects`)뿐이라 잠그지 않았다.
+ * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 내부 줄(agent_instance)이 있으면 그것을 돌려준다.
+ * ⚠ **고용은 조직마다 잠그고 잠근 안에서 다시 찾는다**(2026-11-24). 서버가 뜰 때의 맞추기를 기다리지 않게 되어, 맞추기와 사람의 길(프로젝트 열기 · 조직 만들기 ·
+ *    초대 받기)이 겹치면 둘이 함께 고용할 수 있었다. DB 에는 하모니를 하나로 지키는 유일 제약이 없어(기본 프로젝트는 `project_default_unique` 가 지킨다)
+ *    마이그레이션 없이 막으려고 DB 의 잠금(`lockAppCredential`, Postgres 는 advisory lock 이라 서버가 여럿이어도 하나씩 들인다)을 빌려 쓴다.
+ *    잠금의 열쇠는 앱 번호 자리에 `HARMONY_LOCK` 을 둔 것이고, 그 열쇠로 금고의 줄을 읽거나 쓰지 않는다.
  * ⚠ 팀과 「전체」 팀은 2026-11-20 에 걷었다. 하모니와 이야기하는 자리는 사람마다의 기본 프로젝트다(`default-projects.ts`).
  * ⚠ **하모니는 모든 프로젝트의 코디네이터다**(2026-11-17). 프로젝트를 열 때 하모니가 맡고(`openProject`), 옛 프로젝트도 여기서 맞춘다.
  */
@@ -99,10 +102,14 @@ const syncHarmonySystem = async (config: KernelConfig, now: Date): Promise<void>
     }
 };
 
-/** 하모니를 고용하고 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나다(멱등) */
+/** 하모니의 고용을 조직마다 한 줄로 세우는 잠금의 열쇠. 앱 번호의 자리를 빌리지만 앱이 아니고 금고의 줄도 없다 */
+const HARMONY_LOCK = { appId: "os.harmony-hire", holder: "system" } as const;
+
+/** 하모니를 고용하고 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나다(멱등). 고용은 잠근 안에서 다시 찾은 뒤에만 한다 */
 export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
-    const harmony = await harmonyOf(config) ?? await hireHarmony(config, now);
+    const harmony = await harmonyOf(config)
+        ?? await config.store.lockAppCredential(config.tenantId, HARMONY_LOCK.appId, HARMONY_LOCK.holder, async () => await harmonyOf(config) ?? hireHarmony(config, now));
 
     if (harmony !== undefined)
     {
