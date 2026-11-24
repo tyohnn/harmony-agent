@@ -49,13 +49,13 @@ describe("시계 한 번", () =>
 {
     it("프로젝트의 일정을 실행하고 실행한 수를 돌려준다. 실행할 것이 없으면 0 이다", async () =>
     {
-        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0 });
-        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0 });
+        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0, tasks: 0 });
+        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0, tasks: 0 });
     });
 
     it("하루 끝 정리를 걷어 채널은 시계로 실행하지 않는다. 서울의 밤 11시 50분에도 코디네이터의 실행이 서지 않는다", async () =>
     {
-        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0 });
+        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0, notes: 0, pruned: 0, tasks: 0 });
     });
 
     it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 호출해도 DB 가 실행을 먼저 잡아 같은 예약 시각은 한 번만 실행한다", async () =>

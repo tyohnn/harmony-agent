@@ -8,6 +8,7 @@ import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
 import { wakeSessions } from "./session-wakes";
 import { deliverThreadNotes, pruneLog } from "./thread-notes";
+import { watchTasks } from "./task-watch";
 import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
 
@@ -23,6 +24,7 @@ import { errorText } from "./failure";
  * ⚠ 사람 없이 실행되는 길이라 조직마다 시스템으로 호출한다(`eachTenant`). 실행할 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  * ⚠ 채널은 시계로 실행하지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 턴이 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
  *    다만 넘기기 전에 프로세스가 멈췄으면 시계가 조직의 로그를 저장된 커서 뒤부터 읽어 이어 넘기고(`deliverThreadNotes`, 2026-11-19), 보관 기한(7일)이 지난 로그를 지운다(`pruneLog`).
+ *    작업 감시자(`watchTasks`, 2026-11-23)도 같이 저장된 커서 뒤부터 이어 넘긴다.
  * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 키가 있을 때만 실행된다. 녹화 재생 · 테스트는 모델을 호출하지 않는다.
  * ⚠ **스킬 버전을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 키가 있을 때만 실행된다.
  */
@@ -34,6 +36,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
             () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectTriggers(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
             () => eachTenant(kernelEnv(), "channel", async (config) => deliverThreadNotes(config)),
+            () => eachTenant(kernelEnv(), "channel", async (config) => watchTasks(config)),
             async () => pruneLog(kernelEnv(), new Date()),
             async () => compileAll(kernelEnv()),
             async () => reviewAll(kernelEnv()),
@@ -59,6 +62,8 @@ export interface ClockTick
     readonly notes: number;
     /** 보관 기한(7일)이 지나 지운 로그 이벤트의 수(2026-11-19) */
     readonly pruned: number;
+    /** 저장된 커서 뒤에서 작업 감시자가 이어 한 일(맡기기 · 보고 · 담당 해제)의 수(2026-11-23). 빠른 길이 이미 한 것은 세지 않는다 */
+    readonly tasks: number;
 }
 
 /** 실물 모드의 정리기. 녹화 재생이거나 키가 없으면 없다 */
@@ -111,12 +116,14 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
     let sessions = 0;
     let queued = 0;
     let notes = 0;
+    let tasks = 0;
 
     if (dispatch === undefined)
     {
         deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length)).reduce((sum, count) => sum + count, 0);
         sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
         notes = (await eachTenant(env, "channel", async (config) => (await deliverThreadNotes(config)).length)).reduce((sum, count) => sum + count, 0);
+        tasks = (await eachTenant(env, "channel", async (config) => (await watchTasks(config)).length)).reduce((sum, count) => sum + count, 0);
     }
     else
     {
@@ -144,5 +151,5 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
     const compiled = await compileAll(env, now);
     const reviewed = await reviewAll(env, now);
 
-    return { deployments, woke: deployments, rescanned, sessions, compiled, reviewed, queued, notes, pruned };
+    return { deployments, woke: deployments, rescanned, sessions, compiled, reviewed, queued, notes, pruned, tasks };
 };

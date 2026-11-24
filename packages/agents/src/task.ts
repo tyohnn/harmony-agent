@@ -82,14 +82,21 @@ export type Task = typeof Task.Type;
 
 /**
  * 작업을 다루는 쪽. 하모니는 뿌리 작업을 만들고 푸는 자리가 있어 다른 에이전트와 가른다. 커널이 명부(`managedInstanceIds`)로 정한다.
+ *
+ * ⚠ **시스템(커널)은 담당 해제와 막기만 한다**(2026-11-23, 3단계). 담당한 세션이 오류로 실패하면 작업 감시자가 그 작업을 할 일로 돌리고, 사람이 멈추면
+ *    사람을 기다리는 막힘으로 둔다. 담당자가 되지도, 일을 대신 끝내지도, 앞선 작업을 바꾸지도 않는다.
  */
 export type TaskActor =
     | { readonly kind: "person"; readonly userId: string }
     | { readonly kind: "harmony"; readonly instanceId: string }
-    | { readonly kind: "agent"; readonly instanceId: string };
+    | { readonly kind: "agent"; readonly instanceId: string }
+    | { readonly kind: "system" };
+
+/** 담당자가 될 수 있는 쪽. 시스템은 담당자가 되지 않는다 */
+export type AssigneeActor = Exclude<TaskActor, { readonly kind: "system" }>;
 
 /** 담당자 칸에 적는 모양 */
-export const actorOfTask = (actor: TaskActor): Actor =>
+export const actorOfTask = (actor: AssigneeActor): Actor =>
     (actor.kind === "person" ? { type: "user", userId: actor.userId } : { type: "instance", instanceId: actor.instanceId });
 
 /** 고침 하나. `null` 은 그 칸을 비운다. 두 DB 구현이 `applyTask` 로 같은 규칙을 쓴다 */
@@ -106,11 +113,18 @@ export interface TaskPatch
     readonly threadId?: string | null;
     readonly ordinal?: number;
     readonly now: string;
+    /**
+     * 이 고침을 한 쪽(2026-11-23, 3단계). 작업 줄에는 적지 않고 조직의 로그에만 토픽(`actorTopic`)으로 싣는다. 작업 감시자가 그 쪽이 스스로 한 정리를
+     * 그 쪽에게 다시 보고하지 않으려고 읽는다
+     */
+    readonly by?: Actor;
+    /** 이 고침을 시킨 사람(사람 행위자이거나 그 턴의 사람, 3단계 리뷰). `by` 처럼 로그의 토픽(`onBehalfTopic`)에만 싣는다 */
+    readonly onBehalfOf?: string;
 }
 
 export const isFinished = (status: TaskStatus): boolean => status === "done" || status === "failed" || status === "canceled";
 
-export const isAssignee = (task: Pick<Task, "assignee">, actor: TaskActor): boolean => task.assignee !== undefined && sameActor(task.assignee, actorOfTask(actor));
+export const isAssignee = (task: Pick<Task, "assignee">, actor: TaskActor): boolean => actor.kind !== "system" && task.assignee !== undefined && sameActor(task.assignee, actorOfTask(actor));
 
 export const byId = (tasks: ReadonlyArray<Task>, id: string | undefined): Task | undefined => (id === undefined ? undefined : tasks.find((each) => each.id === id));
 

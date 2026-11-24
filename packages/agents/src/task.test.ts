@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCount, actorOfTask, applyTask, childrenSettled, readiness, type Task, type TaskActor } from "./task";
+import { activeCount, actorOfTask, applyTask, childrenSettled, readiness, type AssigneeActor, type Task, type TaskActor } from "./task";
 import { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 import { transition } from "./task-transition";
 
@@ -15,6 +15,7 @@ const person: TaskActor = { kind: "person", userId: "u-1" };
 const harmony: TaskActor = { kind: "harmony", instanceId: "d-harmony" };
 const copy: TaskActor = { kind: "agent", instanceId: "d-copy" };
 const design: TaskActor = { kind: "agent", instanceId: "d-design" };
+const system: TaskActor = { kind: "system" };
 
 const task = (id: string, extra: Partial<Task> = {}): Task => ({
     id,
@@ -34,7 +35,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({
 });
 
 /** 그 행위자가 담당해 진행 중인 작업 */
-const held = (id: string, by: TaskActor, extra: Partial<Task> = {}): Task => task(id, { status: "in_progress", assignee: actorOfTask(by), ...extra });
+const held = (id: string, by: AssigneeActor, extra: Partial<Task> = {}): Task => task(id, { status: "in_progress", assignee: actorOfTask(by), ...extra });
 
 /** 뿌리(하모니가 담당) 아래에 자식 둘을 둔 트리 */
 const tree = (): ReadonlyArray<Task> => [
@@ -123,6 +124,26 @@ describe("작업의 준비와 담당", () =>
         expect(refusal(transition(taken, { kind: "release" }, design, { tasks: [taken] }))).toBe("forbidden");
         expect(refusal(transition(taken, { kind: "release" }, harmony, { tasks: [taken] }))).toBe("forbidden");
         expect(refusal(transition(task("b"), { kind: "release" }, person, { tasks: [] }))).toBe("wrong_status");
+    });
+
+    it("커널(시스템)은 담당 해제와 막기만 하고 그 밖의 전이는 하지 못한다 — 담당한 세션이 멈추면 할 일로 돌리거나 사람을 기다리게 할 뿐 일을 대신 끝내지 않는다", () =>
+    {
+        const taken = held("a", copy);
+        const blocked = held("b", copy, { status: "blocked", block: { kind: "needs_input", reason: "톤?" } });
+        const finished = held("c", copy, { status: "done", result: "끝" });
+        const scene = { tasks: [taken, blocked, finished] };
+
+        expect(transition(taken, { kind: "release" }, system, scene)).toEqual({ kind: "ok", patch: { status: "todo", assignee: null, block: null } });
+        expect(transition(blocked, { kind: "release" }, system, scene).kind).toBe("ok");
+        expect(refusal(transition(task("d"), { kind: "claim" }, system, { tasks: [], active: 0 }))).toBe("forbidden");
+        expect(refusal(transition(taken, { kind: "complete", result: "끝" }, system, scene))).toBe("forbidden");
+        expect(refusal(transition(taken, { kind: "fail" }, system, scene))).toBe("forbidden");
+        expect(transition(taken, { kind: "block", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." } }, system, scene)).toEqual({ kind: "ok", patch: { status: "blocked", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." } } });
+        expect(refusal(transition(blocked, { kind: "unblock" }, system, scene))).toBe("forbidden");
+        expect(refusal(transition(taken, { kind: "cancel" }, system, scene))).toBe("forbidden");
+        expect(refusal(transition(finished, { kind: "reopen" }, system, scene))).toBe("forbidden");
+        expect(refusal(canCreate({}, system, []))).toBe("forbidden");
+        expect(refusal(canSetNeeds(task("d"), [], system, scene.tasks))).toBe("forbidden");
     });
 });
 

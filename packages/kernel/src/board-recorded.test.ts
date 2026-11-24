@@ -16,9 +16,9 @@ import { inviteToProject, openProject } from "./projects";
 import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
 
 /**
- * 테이프 `recordings/project-board`(2026-11-23, 하이쿠 · 노력 낮음)로 프로젝트 보드의 흐름을 진짜 턴으로 실행한다(모델만 테이프가 답하고 시스템 도구는 진짜로 실행된다).
- * 하모니가 목표를 작업 트리로 만들고 → 리서처가 할 일을 담당하면 커널이 하모니의 이름으로 작업 스레드를 열고 → 리서처의 새 세션이 브리프로 일하고 `thread.done` 으로
- * 끝내면 그 작업이 완료되고 → 하모니의 채널 세션이 그 알림으로 실행된다.
+ * 테이프 `recordings/project-board`(2026-11-23 3단계로 다시 떴다, 하이쿠 · 노력 낮음)로 프로젝트 보드의 흐름을 진짜 턴으로 실행한다(모델만 테이프가 답하고 시스템 도구는 진짜로 실행된다).
+ * 하모니가 목표를 작업 트리로 만들면 → 작업 감시자가 준비된 자식을 담당 후보 리서처에게 맡겨 커널이 하모니의 이름으로 작업 스레드를 열고 → 리서처의 새 세션이 브리프로 일하고
+ * `thread.done` 으로 끝내면 그 작업이 완료되고 → 부모를 담당한 하모니의 채널 세션이 그 알림으로 실행된다. 사람은 처음 말 한 번만 한다.
  *
  * ⚠ 테이프를 다시 뜨면 모델이 고른 제목 · 결과는 바뀔 수 있다. 그때는 새 테이프를 보고 단언을 고친다.
  */
@@ -65,7 +65,7 @@ afterAll(async () => tape.close());
 
 describe("녹화 · 프로젝트 보드", () =>
 {
-    it("하모니가 목표를 작업 트리로 만들고, 리서처가 할 일을 담당해 작업 스레드에서 끝내면 그 작업이 완료되고 하모니가 그 알림으로 실행된다", async () =>
+    it("하모니가 목표를 작업 트리로 만들면 작업 감시자가 준비된 자식을 담당 후보 리서처에게 맡기고, 리서처가 작업 스레드에서 끝내면 그 작업이 완료되고 하모니가 그 알림으로 실행된다", async () =>
     {
         const goal = await postToChannel(channel, { text: said(0) }, me);
         const lead = goal.kind === "posted" ? goal.sessionId ?? "" : "";
@@ -78,23 +78,22 @@ describe("녹화 · 프로젝트 보드", () =>
 
         expect(planned).toHaveLength(2);
         expect(parent).toMatchObject({ status: "in_progress", assignee: { type: "instance" }, createdBy: { type: "instance" } });
-        expect(child).toMatchObject({ status: "todo", candidateId: researcher, parentId: parent?.id });
+        expect(child).toMatchObject({ candidateId: researcher, parentId: parent?.id });
         expect(child?.brief).toContain("세 줄");
 
-        const claim = await postToChannel(channel, { text: said(1) }, me);
-        const mention = claim.kind === "posted" ? claim.sessionId ?? "" : "";
-
-        await finished(mention, 1);
+        // 사람이 리서처를 부르지 않아도 감시자가 맡겼다. 리서처의 작업 스레드 세션은 사람 없는 턴으로 브리프를 받는다
         await vi.waitFor(async () => expect((await me.store.getTask(me.tenantId, child?.id ?? ""))?.status).toBe("done"), { timeout: 90_000, interval: 200 });
 
         const done = await me.store.getTask(me.tenantId, child?.id ?? "");
         const thread = await me.store.getChannelMessage(me.tenantId, done?.threadId ?? "");
         const info = await channelInfo(channel, me);
         const coordinator = info === undefined ? undefined : await channelSession(info, me);
+        const sessions = await me.store.listSessions(me.tenantId, { threadIds: [thread?.id ?? ""] });
 
         expect(done).toMatchObject({ assignee: { type: "instance", instanceId: researcher }, result: expect.any(String) });
         expect(thread).toMatchObject({ author: { type: "instance", instanceId: info?.coordinator?.instanceId }, text: expect.stringContaining(done?.brief ?? "-") });
-        expect((await me.store.listSessions(me.tenantId, { threadIds: [thread?.id ?? ""] })).map((session) => session.instanceId)).toEqual([researcher]);
+        expect(sessions.map((session) => session.instanceId)).toEqual([researcher]);
+        expect((await eventsOf(sessions[0]?.id ?? "")).find((event) => event.kind === "user.said")).toMatchObject({ relay: { via: "task.claim" } });
         await vi.waitFor(async () => expect((await eventsOf(coordinator?.id ?? "")).some((event) => event.kind === "channel.noted" && event.threadId === thread?.id)).toBe(true), { timeout: 90_000, interval: 200 });
         await finished(coordinator?.id ?? "", 2);
     }, 240_000);

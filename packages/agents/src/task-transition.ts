@@ -54,6 +54,11 @@ const resultLine = (text: string): ResultLine =>
 
 const claim = (task: Task, actor: TaskActor, scene: TaskScene): TransitionVerdict =>
 {
+    if (actor.kind === "system")
+    {
+        return refused("forbidden");
+    }
+
     if (actor.kind !== "person" && task.candidateId !== undefined && task.candidateId !== actor.instanceId)
     {
         return refused("candidate");
@@ -126,6 +131,12 @@ const allowed = (task: Task, action: TaskAction, actor: TaskActor, tasks: Readon
     if (actor.kind === "person")
     {
         return true;
+    }
+
+    // ⚠ 커널은 담당한 세션이 실패하면 담당을 놓게 하고, 사람이 멈추면 사람을 기다리는 막힘으로 둔다(3단계, 작업 감시자의 `stopVerdict`)
+    if (actor.kind === "system")
+    {
+        return action.kind === "release" || action.kind === "block";
     }
 
     switch (action.kind)

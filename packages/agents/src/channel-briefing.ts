@@ -27,7 +27,8 @@ export interface ThreadLine
 {
     readonly at: string;
     readonly who: string;
-    readonly role: "root" | "human" | "agent" | "coordinator" | "relay";
+    /** `notice` 는 사람도 에이전트도 아닌 커널의 알림이다(담당한 세션이 멈춰 작업을 할 일로 돌렸다, 2026-11-23) */
+    readonly role: "root" | "human" | "agent" | "coordinator" | "relay" | "notice";
     readonly text: string;
     /** 그 말이 선 세션. 뿌리 메시지에는 없다 */
     readonly sessionId?: string;
@@ -153,6 +154,8 @@ const roleLabel = (line: ThreadLine): string =>
             return `${line.who}(코디네이터의 위임장)`;
         case "relay":
             return `${line.who}(코디네이터가 전한 말)`;
+        case "notice":
+            return `${line.who}(알림)`;
     }
 };
 
