@@ -149,9 +149,17 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
                 await store.ensureTenant({ id: tenantId, name: "가" }, at);
 
                 const person = (await store.ensureMember(tenantId, { userId: crypto.randomUUID(), role: "owner", name: "주인" }, at)).userId;
-                const definition = await store.createAgent(tenantId, { id: crypto.randomUUID(), config: harmonyConfig(), now: at });
+                // ⚠ 하모니는 SQL 로 심는다. 지금의 포트는 이 시점보다 뒤의 칸(`managed`, 20261124000000)에 쓴다
+                const definitionId = crypto.randomUUID();
                 const memory = await store.createMemoryStore(tenantId, { id: crypto.randomUUID(), name: "하모니", createdAt: at });
-                const harmony = (await store.hire(tenantId, { id: crypto.randomUUID(), agentId: definition.id, name: "하모니", home: "/homes/하모니", memoryStoreId: memory.id, hiredAt: at }))?.id ?? "";
+                const harmony = crypto.randomUUID();
+
+                await scratch.query("insert into os.agent (id, tenant_id, version, created_at, updated_at) values ($1, $2, 1, $3, $3)", [definitionId, tenantId, at]);
+                await scratch.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [definitionId, tenantId, JSON.stringify(harmonyConfig()), at]);
+                await scratch.query(
+                    "insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at) values ($1, $2, $3, '하모니', '/homes/하모니', $4, $5)",
+                    [harmony, tenantId, definitionId, memory.id, at],
+                );
                 const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "가을 캠페인", createdAt: at, createdBy: person, pinned: false, coordinator: { type: "instance", instanceId: harmony } });
                 const channel = { kind: "project", projectId: project?.id ?? "" } as const;
                 const said = await store.addChannelMessage(tenantId, { id: crypto.randomUUID(), channel, author: { type: "user", userId: person }, text: "프로젝트의 말", at });

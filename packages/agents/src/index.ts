@@ -8,7 +8,7 @@ export { expandedBody } from "./definition-body";
 export type { BodyApp, ManagedAgentsBody } from "./definition-body";
 export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
 export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
-export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds } from "./harmony";
+export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds, managedKindOf } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, fromDescription, multiagentFlags, subagentIds, TOOL_CHOICES, toolEnabled, webFetchDomains, withAdvisorModel, withAgentToolset, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withToolEnabled } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, orgToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";

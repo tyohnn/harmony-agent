@@ -61,19 +61,32 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id, market_listing_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id, market_listing_id, managed)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, (select managed from os.agent where tenant_id = $2 and id = $3::uuid)
              where num_nonnulls($3::uuid, $13::uuid, $14::uuid) = 1
                and ($3::uuid is null or exists (select 1 from os.agent where tenant_id = $2 and id = $3))
                and ($13::uuid is null or exists (select 1 from os.agent_listing_version where tenant_id = $2 and listing_id = $13 and version = $8))
                and ($14::uuid is null or exists (select 1 from os.agent_market_version where listing_id = $14 and version = $8 and review = 'approved'))
                and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
+             on conflict (tenant_id, managed) where managed is not null and status <> 'archived' do nothing
              returning *`,
             [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null, instance.marketListingId ?? null],
         );
 
-        return row === undefined ? undefined : toAgentInstance(row);
+        if (row !== undefined)
+        {
+            return toAgentInstance(row);
+        }
+
+        // ⚠ 운영이 관리하는 정의의 내부 줄은 조직마다 하나다(agent_instance_managed_unique, 20261124000000). 이미 있어 넣지 않았으면 그 줄을 돌려준다
+        const [live] = instance.agentId === undefined ? [] : await rows<AgentInstanceRow>(
+            `select i.* from os.agent_instance i join os.agent a on a.tenant_id = i.tenant_id and a.id = $2
+             where i.tenant_id = $1 and a.managed is not null and i.managed = a.managed and i.status <> 'archived'`,
+            [tenantId, instance.agentId],
+        );
+
+        return live === undefined ? undefined : toAgentInstance(live);
     },
     getAgentInstance: async (tenantId, id) =>
     {

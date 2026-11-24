@@ -26,6 +26,12 @@ type Metadata = Pick<AgentConfig, "metadata">;
 export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] !== undefined;
 
 /**
+ * 운영이 관리하는 정의의 표시(지금은 `HARMONY` 하나). 관리하지 않는 정의는 `undefined` 다. DB 는 이 표시마다 조직에 보관하지 않은 정의 하나 · 내부 줄 하나만 둔다
+ * (`agent.managed` · `agent_instance.managed` 의 부분 유일 색인, `supabase/migrations/20261124000000_managed_agent_unique.sql`)
+ */
+export const managedKindOf = (config: Metadata): string | undefined => config.metadata?.[MANAGED_KEY];
+
+/**
  * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 고용한 에이전트의 번호. 명부(`Roster` 의 `managedInstanceIds`)가 싣고, 그 번호에는 에이전트 공간이 없다(2026-11-19)
  */
 export const managedInstanceIds = (

@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store, type UpkeepStore } from "@os-playground/agents";
+import { managedKindOf, ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store, type UpkeepStore } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";
@@ -261,7 +261,29 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
-            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by) values ($1, $2, 1, $3, $3, $4)", [agent.id, tenantId, agent.now, agent.createdBy ?? null]);
+            // ⚠ 운영이 관리하는 정의는 조직마다 하나다(agent_managed_unique, 20261124000000). 함께 세우면 진 쪽은 넣지 않고 이긴 쪽의 줄을 읽는다
+            const managed = managedKindOf(agent.config) ?? null;
+            const inserted = await client.query(
+                `insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by, managed) values ($1, $2, 1, $3, $3, $4, $5)
+                 on conflict (tenant_id, managed) where managed is not null and not archived do nothing`,
+                [agent.id, tenantId, agent.now, agent.createdBy ?? null, managed],
+            );
+
+            if (inserted.rowCount === 0)
+            {
+                const existing = (await client.query<AgentRow>(
+                    `select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.managed = $2 and not a.archived`,
+                    [tenantId, managed],
+                )).rows[0];
+
+                if (existing === undefined)
+                {
+                    throw new Error(`운영이 관리하는 정의를 세우지도 읽지도 못했어요(${tenantId})`);
+                }
+
+                return toAgent(existing);
+            }
+
             await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
 
             return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };

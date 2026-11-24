@@ -1,6 +1,7 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import { updateOutcome, type Agent } from "./definition";
+import { managedKindOf } from "./harmony";
 import type { UpkeepStore } from "./store-upkeep";
 import { tenantUpkeepOf } from "./upkeep";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
@@ -227,6 +228,15 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
         createAgent: async (tenantId, agent) =>
         {
+            // ⚠ 운영이 관리하는 정의는 조직마다 하나다. Postgres 의 agent_managed_unique 와 짝이다
+            const managed = managedKindOf(agent.config);
+            const existing = managed === undefined ? undefined : Object.values(state.agents).find((row) => row.tenantId === tenantId && !row.archived && managedKindOf(row.config) === managed);
+
+            if (existing !== undefined)
+            {
+                return structuredClone(existing);
+            }
+
             const record: Agent = { id: agent.id, tenantId, version: 1, config: structuredClone(agent.config), createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
 
             state.agents[record.id] = record;
@@ -302,6 +312,21 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             if (!sourceOk(state, tenantId, instance) || ofTenant(state.memoryStores, tenantId, instance.memoryStoreId) === undefined || !environmentOk)
             {
                 return undefined;
+            }
+
+            // ⚠ 운영이 관리하는 정의의 내부 줄은 조직마다 하나다. Postgres 의 agent_instance_managed_unique 와 짝이다
+            const managedOf = (agentId: string | undefined): string | undefined =>
+            {
+                const agent = agentId === undefined ? undefined : ofTenant(state.agents, tenantId, agentId);
+
+                return agent === undefined ? undefined : managedKindOf(agent.config);
+            };
+            const managed = managedOf(instance.agentId);
+            const live = managed === undefined ? undefined : Object.values(state.agentInstances).find((row) => row.tenantId === tenantId && row.status !== "archived" && managedOf(row.agentId) === managed);
+
+            if (live !== undefined)
+            {
+                return { ...live };
             }
 
             const record: AgentInstance = { ...instance, tenantId, status: "active" };

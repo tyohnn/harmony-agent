@@ -36,6 +36,7 @@ import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
 import { defaultProjectContract } from "./contract-default-projects";
+import { managedAgentContract } from "./contract-managed-agents";
 import { upkeepContract } from "./contract-upkeep";
 import type { UpkeepStore } from "./store-upkeep";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
@@ -305,6 +306,7 @@ export const storeContract = (name: string, make: () => Promise<Store & UpkeepSt
         projectContract(ready, A, B);
         defaultProjectContract(ready, A, B);
         upkeepContract(ready, A, B);
+        managedAgentContract(ready, A, B);
         projectTriggerContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
