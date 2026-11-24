@@ -24,13 +24,14 @@ describe("앱의 메모리 쓰기", () =>
 
 describe("앱의 드라이브 쓰기", () =>
 {
-    it("공간은 org · team:<번호> · project:<번호> 가운데 하나이고, 기준 버전은 0 이상의 정수다", () =>
+    it("공간은 org · project:<번호> 가운데 하나이고, 기준 버전은 0 이상의 정수다 — 팀 공간(team:)은 2026-11-23 에 표째 지워 꼴에서 받지 않는다", () =>
     {
         expect(readDriveWrite({ space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 })).toEqual({ ok: true, value: { space: "project:p1", path: "cards.md", content: "글", baseVersion: 0 } });
         expect(readDriveWrite({ space: "everything", path: "cards.md", content: "글" }).ok).toBe(false);
+        expect(readDriveWrite({ space: "team:t1", path: "cards.md", content: "글" }).ok).toBe(false);
         expect(readDriveWrite({ space: "org", path: "cards.md", content: "글", baseVersion: -1 }).ok).toBe(false);
-        expect(["org", "team:t1", "project:p1"].every(validSpaceId)).toBe(true);
-        expect(["team:", "project:a:b", "org "].some(validSpaceId)).toBe(false);
+        expect(["org", "project:p1"].every(validSpaceId)).toBe(true);
+        expect(["team:t1", "team:", "project:a:b", "org "].some(validSpaceId)).toBe(false);
     });
 });
 

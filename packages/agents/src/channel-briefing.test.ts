@@ -202,25 +202,24 @@ describe("다음 턴의 브리핑(차이)", () =>
 
 describe("코디네이터가 전한 말로 시작한 스레드의 차례(10c-4)", () =>
 {
-    const relayed = { from: "팀장", via: "thread.send", hops: 2 } as const;
+    const relayed = { from: "팀장", via: "thread.send" } as const;
 
-    it("누가 전했는지 · 답은 스레드에 남기고 코디네이터에게 돌려줄 말은 coordinator_send 로 보낸다는 것 · 사슬의 남은 횟수를 적는다", () =>
+    it("누가 전했는지 · 답은 스레드에 남기고 코디네이터에게 돌려줄 말은 coordinator_send 로 보낸다는 것을 적는다", () =>
     {
         const text = composeBriefing(input({ relayed, tools: [...input().tools, "mcp__os__coordinator_send"] }))?.text ?? "";
 
         expect(text).toContain("## 전한 말\n- 보낸 이: 팀장(코디네이터, 채널 세션에서 mcp__os__thread_send)");
         expect(text).toContain("코디네이터에게 따로 전할 말은 mcp__os__coordinator_send 로 보낸다");
-        expect(text).toContain("사람의 메시지 뒤 에이전트끼리 2번째로 전한 말이다. 3번까지 전할 수 있어 이 말에서 1번 더 전할 수 있다.");
+        expect(text).not.toContain("사슬");
         expect(text).toContain("- mcp__os__coordinator_send: 코디네이터에게 말을 전한다");
     });
 
-    it("다음 턴에 새로 온 말이 없어도 전한 말이면 그것만 실은 브리핑을 붙이고, 상한에 닿았으면 더 전하지 못한다고 적는다", () =>
+    it("다음 턴에 새로 온 말이 없어도 전한 말이면 그것만 실은 브리핑을 붙인다", () =>
     {
-        const briefing = composeBriefing(input({ since: "2026-11-05T06:00:00.000Z", relayed: { ...relayed, hops: 3 } }));
+        const briefing = composeBriefing(input({ since: "2026-11-05T06:00:00.000Z", relayed }));
 
         expect(briefing?.mode).toBe("delta");
         expect(briefing?.text).toContain("## 전한 말");
-        expect(briefing?.text).toContain("이 말에서는 더 전하지 못한다");
         expect(briefing?.text).not.toContain("지난 턴 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
     });
 
@@ -229,5 +228,30 @@ describe("코디네이터가 전한 말로 시작한 스레드의 차례(10c-4)"
         const text = composeBriefing(input({ lines: [{ at: "2026-11-05T05:03:00.000Z", who: "팀장", role: "relay", text: "근거 자료를 붙여 줘", sessionId: "s-research" }] }))?.text ?? "";
 
         expect(text).toContain("- 11-05 14:03 팀장(코디네이터가 전한 말): 근거 자료를 붙여 줘");
+    });
+});
+
+describe("보드와 작업 스레드(2026-11-23)", () =>
+{
+    it("작업 스레드의 첫 턴에는 그 작업과 보고하는 길을 싣는다 — 보고는 한 방향이라 답을 기다리지 않고, 다른 에이전트를 멘션해도 실행되지 않는다", () =>
+    {
+        const text = composeBriefing(input({
+            task: { id: "t-1", title: "카피 쓰기", status: "in_progress", parent: "가을 캠페인", reportsTo: "하모니" },
+            relayed: { from: "팀장", via: "task.claim" },
+        }))?.text ?? "";
+
+        expect(text).toContain("## 작업\n- 이 스레드는 작업 「카피 쓰기」(task=t-1, 진행 중)의 작업 스레드이고 너가 담당자다. 부모 작업은 「가을 캠페인」이다.");
+        expect(text).toContain("끝나면 mcp__os__thread_done 으로 결과를 남긴다. 이 작업의 완료로 센다");
+        expect(text).toContain("보고는 하모니에게 한 방향으로 간다");
+        expect(text).toContain("다른 에이전트를 멘션해도 그 에이전트는 실행되지 않는다");
+        expect(text).not.toContain("## 전한 말");
+    });
+
+    it("작업 스레드가 아니어도 보드 도구가 있으면 보드를 쓰는 길을 적는다", () =>
+    {
+        const text = composeBriefing(input({ tools: [...input().tools, "mcp__os__task_list", "mcp__os__task_claim"] }))?.text ?? "";
+
+        expect(text).toContain("## 보드\n- 이 프로젝트의 할 일은 보드에 있다(mcp__os__task_list).");
+        expect(text).not.toContain("## 작업\n");
     });
 });

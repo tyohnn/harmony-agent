@@ -42,13 +42,11 @@ export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosur
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
-export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
+export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, BriefingTask, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
 export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
 export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
-export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
-export type { RelayChain, RelayVerdict } from "./channel-relay";
 export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, threadTitle } from "./channel-memory";
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
@@ -89,7 +87,12 @@ export { canControlProject } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
+export { canHireMarketListing, hasUnmarketedVersion, MARKET_CATEGORIES, MARKET_REVIEWS, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket } from "./agent-market";
+export { OPERATOR_AGENTS } from "./operator-agents";
+export type { OperatorAgent } from "./operator-agents";
+export type { MarketAppsVerdict, MarketCategory, MarketListing, MarketListingVersion, MarketPublisher, MarketReview, SourceKind, UnlistedApp } from "./agent-market";
 export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
+export type { AgentMarketStore, MarketDecision, MarketListingFilter, NewMarketVersion, OperatorMarketListing } from "./store-agent-market";
 export { withOwnedAgents } from "./agent-legacy";
 export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
@@ -116,6 +119,7 @@ export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permissio
 export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
 export { narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, type ToggleItem, type ToggleKind, type ToggleSeat, type TurnedOff } from "./toggle";
 export type { StoredToggle, ToggleStore } from "./store-toggles";
+export type { ByteSweepStore, QueuedByte, QueuedSweep } from "./store-byte-sweep";
 export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
@@ -131,8 +135,6 @@ export type { ProjectTriggerStore } from "./store-project-triggers";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";
-export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
-export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";
@@ -207,6 +209,9 @@ export {
     activeCount,
     actorOfTask,
     applyTask,
+    byId,
+    decidesFor,
+    isAssignee,
     BLOCK_KINDS,
     BlockKind,
     childrenSettled,
@@ -227,3 +232,7 @@ export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
+export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
+export type { StoredPlanItem } from "./plan-legacy";
+export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

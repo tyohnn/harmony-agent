@@ -39,6 +39,8 @@ export {
 export { agentInstanceNames, agentVersions, archiveAgent, createAgent, getAgent, getAgentInstance, hire, instanceMemory, listAgents, listAgentInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { agentListingOf, definitionOfInstance, hiredListing, hireListing, listingView, orgListings, publishAgent, updateHiredInstance, withdrawAgentListing } from "./sessions";
+export { decideMarketListing, ensureOperatorListings, hiredMarket, hireMarketListing, marketListings, marketListingView, marketReviewQueue, myMarketListing, OPERATOR_NAME, publishToMarket, withdrawFromMarket } from "./sessions";
+export type { HiredMarket, MarketApp, MarketEntry, MarketPublishOutcome, MarketReviewItem, MarketView } from "./sessions";
 export type { HiredListing, InstanceDefinition, ListingApp, ListingView, OrgListing, PublishOutcome } from "./sessions";
 export { setDeploymentStatus, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
@@ -72,11 +74,12 @@ export type { ProjectHookResult, TriggerChange, TriggerView } from "./project-tr
 export type { FireResult } from "./trigger-fire";
 export { receiveTriggerAppEvent, triggerCallbackUrl, triggerEventChoices } from "./trigger-app-events";
 export type { TriggerAppEventResult, TriggerEventChoiceFailure, TriggerEventChoices, TriggerSubscribeFailure } from "./trigger-app-events";
-export { changePlan, channelPlan, completeThreadPlan } from "./plans";
+export { changeBoard, projectBoard } from "./project-tasks";
+export type { BoardChange, BoardChangeResult, ProjectBoard } from "./project-tasks";
+export type { TaskDraft, TaskOutcome, TaskRefusal } from "./tasks";
 export { fireScheduledWake } from "./session-wakes";
 export { runTenantClock } from "./tenant-clock";
 export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
-export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding } from "./channel-access";
 export type { Actor } from "@os-playground/agents";
@@ -94,6 +97,7 @@ export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } f
 export { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 export type { ShareLine, ShareOutcome, ShareTarget, ShareView, UnshareOutcome } from "./drive-shares";
 export { moveDriveBytes } from "./drive-bytes";
+export { sweepAllBytes, sweepBytes } from "./byte-sweep";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";

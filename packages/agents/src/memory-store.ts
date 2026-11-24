@@ -12,6 +12,7 @@ import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memorySkillListings } from "./memory-skill-listings";
 import { memoryAgentListings, sourceOk } from "./memory-agent-listings";
+import { memoryAgentMarket } from "./memory-agent-market";
 import { memorySkillUsage } from "./memory-skill-usage";
 import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryWidgetShares } from "./memory-widget-shares";
@@ -19,6 +20,7 @@ import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryBrowser } from "./memory-browser";
 import { memoryPermissionRules } from "./memory-permission-rules";
 import { memoryToggles } from "./memory-toggles";
+import { memoryByteSweep } from "./memory-byte-sweep";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
@@ -190,6 +192,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
         ...memoryAgentListings(state, save),
+        ...memoryAgentMarket(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
@@ -204,6 +207,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryBrowser(state, save),
         ...memoryPermissionRules(state, save),
         ...memoryToggles(state, save),
+        ...memoryByteSweep(state, save),
         ...memoryGithubInstallations(state, save),
         ...memoryAgenda(state, save),
         ...memoryOrgSkills(state, save),

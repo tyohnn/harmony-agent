@@ -316,7 +316,20 @@ export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>
             return Response.json({ error: "모델의 길이 아니에요." }, { status: 404 });
         }
 
-        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, tapedSend(send, route, sessionId));
+        const answer = await forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, tapedSend(send, route, sessionId));
+
+        // ⚠ 거절된 키는 클로드 코드가 몇 분 되풀이한 뒤 「Not logged in · Please run /login」 한 줄로만 끝낸다(2026-11-23, `docs/findings.md`).
+        //    그 글로는 서버의 키가 거절됐다는 것을 알 수 없어 서버 기록에 남긴다. 키의 값은 싣지 않는다
+        // ⚠ 403 은 키가 아니라 그 모델을 쓸 권한이 없을 때도 온다(permission_error). 그래서 401 만 키의 거절로 단정한다(규약 리뷰).
+        //    되풀이마다 한 줄씩 남는다. 턴은 요청마다 DB 에서 읽어 「이미 남겼다」를 두려면 DB 쓰기가 하나 더 들어서 그대로 둔다
+        if (answer.status === 401 || answer.status === 403)
+        {
+            const what = answer.status === 401 ? "모델이 서버의 키를 거절했어요" : "모델이 서버의 요청을 거절했어요(키나 그 모델을 쓸 권한)";
+
+            console.error(`[kernel] ${what}(${answer.status}, ${new URL(turn.model.url).host}, 세션 ${sessionId}). 클로드 코드는 이 답을 되풀이하다 「Not logged in · Please run /login」으로 턴을 끝냅니다. 서버의 키(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)와 모델 권한을 확인합니다`);
+        }
+
+        return answer;
     }
 
     const app = kind === "apps" && rest.length === 1 ? turn.apps.get(rest[0] ?? "") : undefined;

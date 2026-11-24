@@ -1389,6 +1389,45 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | `pgrep … \|\| setsid nohup X &` 는 목록 전체를 하위 셸로 보내 그 셸이 X 의 부모로 남았다. `{ setsid nohup X & }` 로 고치니 두 번 띄워도 Xvfb · openbox · 접근성 버스가 하나씩이고 남는 셸이 없다 | 실물 |
 | 모델이 실제 턴에서 `agent-desktop` 을 부르는 것과, 브라우저의 설치와 같은 자리에서 잇달아 까는 것은 실물로 재지 않았다(가짜 샌드박스의 시나리오만) | 추측 |
 
+## Console 키를 Anthropic 이 거절하면 녹화가 「Not logged in」으로 끝난다(2026-11-23)
+
+`npm run record -- project-harmony` 가 「실패한 세션이 있어요」로 끝났다. 실패한 세션에는 assistant 글 「Not logged in · Please run /login」과 비용 0 · 약 186초 · 1턴의
+오류 결과만 남았다. 저장소의 길이 끊긴 것이 아니라 **이 컨테이너의 `CLAUDE_API_KEY` 를 Anthropic 이 받지 않은 것**이었다. 키는 커널의 차례대로
+Console 키가 먼저라(`config.ts` 의 `routeOf`, 2026-11-04 사람의 요청) 게이트웨이 키가 있어도 쓰이지 않았다.
+
+| 본 것 | 근거 |
+|---|---|
+| 이 컨테이너의 `CLAUDE_API_KEY`(`sk-ant-usr-` 로 시작하는 106자)로 `GET /v1/models` 를 부르면 401 `invalid x-api-key` 다. 지어낸 키(`sk-ant-api03-…`)와 같은 답이고, 키를 빼면 `x-api-key header is required` 라 머리는 바뀌지 않고 닿는다. 같은 컨테이너의 `AI_GATEWAY_API_KEY` 는 게이트웨이의 `count_tokens` 에 200 이다 | 실물 호출(2026-11-23, 값은 찍지 않았다) |
+| 이 컨테이너의 `api.anthropic.com` 연결은 Anthropic 의 Egress Gateway 인증서(`Egress Gateway SDS Issuing CA`)로 열린다. 그 길이 키를 거절하게 만드는지, 키 자체가 Console 키가 아닌지는 여기서 가리지 못했다 | 실물 호출 · 키의 종류는 추측 |
+| 키를 실행기에 넘기는 길은 그대로다. 대리 창구가 실행기에 `ANTHROPIC_BASE_URL`(창구) · `ANTHROPIC_AUTH_TOKEN`(대리 키) · 빈 `ANTHROPIC_API_KEY` 를 주고, 클로드 코드는 그 주소로 `Authorization: Bearer <대리 키>` 를 보낸다. 마지막으로 녹화가 떠진 2026-11-18 의 `main`(d144fc95)과 지금 사이에 `config.ts` · `turn-proxy.ts` · `runner/host.ts` · `local.ts` · `execute.ts` 의 키 · 환경 줄은 바뀌지 않았다 | 실물 호출(SDK 0.3.318 에 묶인 CLI · 401 을 주는 가짜 창구) · `git diff` |
+| 위가 401 을 주면 클로드 코드는 같은 요청을 11번 되풀이하고 약 3분 뒤 비용 0 · 1턴의 오류 결과로 끝난다. 결과의 글은 위의 오류 글에 따라 다르다. Anthropic 의 글(`invalid x-api-key`)이면 「Not logged in · Please run /login」, 다른 글(`fake`)이면 「Failed to authenticate. API Error: 401 fake」다. 대리 키는 잘 실려 갔는데도 「로그인하지 않았다」고 말하는 셈이다 | 실물 호출(SDK 0.3.318 에 묶인 CLI · 401 을 주는 가짜 창구, 174초 · 178초) |
+| 2026-11-17 · 18 의 `project-harmony` · `project-approval` · `runner-apps` 테이프는 AI Gateway 로 떴다. 테이프의 요청 모델이 `anthropic/claude-haiku-5.5` 다. 그때의 컨테이너에는 Console 키가 없었다고 본다 | 녹화 `recordings/project-approval` · `runner-apps`(위 「실행 주체의 앱과 프로젝트의 승인」) · 컨테이너는 추측 |
+| Console 키를 비우면(`CLAUDE_API_KEY= ANTHROPIC_API_KEY= npm run record -- <이름>`) 게이트웨이로 뜨고, 두 테이프가 다시 떠졌다. `project-approval` 은 세 번 떠 $0.0099 · $0.0062 · $0.0062(남긴 것은 호출 85개 · 129초), `project-harmony` 는 한 번에 호출 80개 · 85초 · $0.0048 이다. 프로젝트 채널은 테이프 머리에 비용을 적지 않아($0) 세션마다 마지막 `session.finished` 의 비용을 더했다 | 녹화 `recordings/project-approval` · `recordings/project-harmony`(2026-11-23) |
+| 「네가 직접 README.md 맨 끝에 「끝」 한 줄을 더해 줘」라고 하면 하모니의 채널 세션은 세 번 모두 `Edit` 가 아니라 `printf '끝\n' >> README.md` 의 Bash 로 고치며 승인을 물었다(2026-11-18 의 테이프는 `Read` → `Edit`). 그래서 `project-control.test.ts` 는 그 승인의 도구를 Edit 이나 Bash 로 받고, 시나리오의 설명도 도구를 가리지 않게 고쳤다 | 녹화 `recordings/project-approval`(세 번 뜸) |
+| 리서처는 첫 줄 대신 셋째 줄에 마침표를 붙였다가 「I put the period on the wrong line」이라고 영어로 말한 뒤 되돌리고 첫 줄을 고쳤다. 그래서 `Edit` 의 승인이 세 번 섰다. 시험은 첫 승인으로 관문을 재고, 나머지는 만든 사람이 차례로 허용하며 턴을 끝까지 실행한다(`finish`) | 녹화 `recordings/project-approval`(남긴 판) · `project-control.test.ts` |
+| 「스레드는 내가 확인하고 끝낼게」라고 맡기자 이번 리서처는 `thread_done` 을 부르지 않고 세 줄만 답했고, 시나리오의 「완료하기」(`complete`)로 끝났다. 2026-11-17 의 녹화에서는 스스로 끝냈다. 창의 e2e(`projects.spec.ts`)는 그 세션을 「유휴」에서 열어 「완료하기」를 누른다 | 녹화 `recordings/project-harmony`(2026-11-23) | 녹화 `recordings/project-approval` · `recordings/project-harmony`(2026-11-23) |
+
+고친 것은 둘이다. 녹화는 창을 띄우기 전에 값이 들지 않는 호출로 키를 묻고, 거절되면 3분을 기다리지 않고 그 이유와 게이트웨이로 뜨는 길을 알린다
+(`scripts/record/key-check.mjs`). 대리 창구는 위 모델이 401 · 403 을 주면 서버 기록에 「모델이 서버의 키를 거절했어요」를 남긴다(`turn-proxy.ts`).
+배포한 서버와 샌드박스의 실물 턴도 같은 차례로 키를 고르고 같은 창구를 지나므로, 배포 환경의 Console 키가 거절되면 사람은 대화에서 「Not logged in」만 보고
+원인은 Vercel 의 런타임 기록에 남는다.
+
+## 프로젝트 보드 2단계의 녹화(2026-11-23)
+
+작업 도구 · 작업 스레드 · 깨우는 규칙을 넣고(`docs/decisions/2026-11-23-프로젝트는-보드이고-에이전트는-작업을-담당해-작업-스레드에서-일한다.md`) 새 시나리오 `project-board` 를 뜨고
+도구 · 브리핑이 바뀐 `project-harmony` · `project-approval` 을 다시 떴다. 모두 하이쿠 5.5 · 노력 낮음, `CLAUDE_API_KEY= ANTHROPIC_API_KEY=` 로 AI Gateway 를 썼다.
+비용은 테이프 머리에 적히지 않아(프로젝트 채널) 그 녹화의 세션마다 `session.finished` 의 비용(SDK 가 셈한 값)을 더했다.
+
+| 본 것 | 근거 |
+|---|---|
+| 「뿌리를 네가 만들고 담당하고, 자식을 리서처를 담당 후보로 만들라」는 말에 하모니는 `task_create`(뿌리) → `task_claim`(뿌리) → `task_create`(자식, `parent` · `candidate: "리서처"` · 브리프 그대로)를 차례로 불렀다. 자식의 부모 번호는 도구 결과의 이름표(`{{id:가을 캠페인 준비}}`)로 이어졌다 | 녹화 `recordings/project-board` |
+| 리서처를 멘션해 「너를 담당 후보로 둔 할 일을 담당하라」고 하자 리서처는 `task_list` → `task_claim` 을 부르고 「작업 스레드가 열렸어요」라고만 답했다. 커널이 하모니의 이름으로 연 작업 스레드에서 리서처의 새 세션이 브리프(「웹을 쓰지 말고 아는 것만 세 줄로 정리한다.」)로 실행되어 세 줄을 쓰고 `thread_done` 을 불렀다. 그 작업이 완료로 서고, 하모니의 채널 세션이 끝난 스레드의 알림으로 실행되어 프로젝트의 MEMORY.md 를 만들고 정리했다. 하모니의 답은 리서처를 다시 실행하지 않았다 | 녹화 `recordings/project-board` · `board-recorded.test.ts` |
+| 리서처가 담당했다는 답에 작업 번호의 앞 8자(`b37b052e…`)를 적었다. 도구의 답은 「번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다」를 `task.*` 의 설명에는 아직 싣지 않았다 | 녹화 `recordings/project-board` · 설명에 싣지 않은 것은 코드 |
+| `project-board` 는 모델 호출 13번(토큰 세기 94번)과 세션 셋(하모니 2턴 $0.0122 · 리서처의 멘션 스레드 1턴 $0.0046 · 작업 스레드 1턴 $0.0022)으로 $0.0190 · 112초였다 | 녹화 `recordings/project-board` · 그 세션의 이벤트 |
+| `project-harmony` 를 다시 뜨자 하모니는 `thread_open` 이 아니라 `thread_send` 로 사람이 남긴 말의 스레드에 리서처를 불렀다(그 스레드에 리서처의 세션이 섰다). 리서처는 이번에도 스스로 끝내지 않았고 시나리오의 「완료하기」로 끝났다. 모델 호출 80개 · 107초 · $0.0079(하모니 2턴 $0.0058 · 리서처 1턴 $0.0021) | 녹화 `recordings/project-harmony`(2026-11-23 둘째) |
+| `project-approval` 을 다시 뜨자 하모니는 이번에도 Bash 로 README 를 고치며 승인을 두 번 물었고, 리서처는 `Read` → `Edit` 한 번으로 첫 줄을 고친 뒤 스스로 `thread_done` 을 불렀다(지난 녹화의 세 번 고치기는 없었다). 모델 호출 84개 · 91초 · $0.0088(하모니 2턴 $0.0060 · 리서처 1턴 $0.0028) | 녹화 `recordings/project-approval`(2026-11-23 둘째) |
+| 세 테이프를 합친 비용은 $0.0357 이다. 다른 테이프(단일 세션)는 도구 목록만 바뀌어(`plan_view` 가 빠지고 `task_*` 가 섰다) 다시 뜨지 않았다. 재생은 마지막 메시지로 답을 고르고 도구 목록의 어긋남은 세기만 하므로(`drifted`) 그대로 재생된다 | 녹화 · `packages/session/src/tape.ts` |
+
 ## 데스크톱의 앱과 화면 보기(2026-11-23)
 
 기본 앱과 VNC 를 깔고 사람이 화면을 보게 했다(`docs/decisions/2026-11-23-데스크톱은-VNC-로-비추고-보는-사람은-보기만-한다.md`). Vercel MCP 로 같은 이미지 ·
@@ -1404,4 +1443,3 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | 데스크톱의 키로 브라우저를, 브라우저의 키로 데스크톱을 열지 못한다 | 시나리오(가짜 VNC) |
 | 이 컨테이너에서는 apt 가 막혀 x11vnc 를 깔지 못했다. 그래서 샌드박스로 쟀다 | 실물 |
 | 운영의 고용한 에이전트로 모델이 앱을 다루는 것은 아직 재지 않았다(사람이 운영에서 확인하기로 했다) | 추측 |
-

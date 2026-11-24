@@ -175,7 +175,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
             // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 메시지가 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 메시지는 위임장이다
             if (event.relay !== undefined)
             {
-                return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
+                return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" || event.relay.via === "task.claim" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
             }
 
             if (first && delegator !== undefined)

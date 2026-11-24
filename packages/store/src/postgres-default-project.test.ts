@@ -8,7 +8,8 @@ import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
  * 기본 프로젝트의 표(2026-11-20, `20261120001000_default_project.sql`). 사람마다 하나는 DB 의 계약(`contract-default-projects.ts`)이 메모리 DB 와 함께 재고,
- * 여기서는 Postgres 만 갖는 것을 잰다: 지우기 · 바꾸기를 막는 트리거와 이미 있는 사람을 채우는 함수, 그리고 조직을 세울 때 「전체」 팀을 세우지 않는 것(2026-11-20). `DATABASE_URL` 이 있을 때만 실행된다.
+ * 여기서는 Postgres 만 갖는 것을 잰다: 지우기 · 바꾸기를 막는 트리거와 이미 있는 사람을 채우는 함수. 「전체」 팀과 팀 채널의 세션은 팀의 표째
+ * 지웠으므로 `postgres-drop-teams.test.ts` 가 잰다(2026-11-23). `DATABASE_URL` 이 있을 때만 실행된다.
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -77,65 +78,6 @@ describe.skipIf(url === undefined)("Postgres 의 기본 프로젝트", () =>
             expect(await store.updateProject(tenantId, made?.id ?? "", { purpose: "하모니와 이야기하는 자리" })).toMatchObject({ purpose: "하모니와 이야기하는 자리", isDefault: true });
             await client.query("delete from os.tenant where id = $1", [tenantId]);
             expect((await client.query("select 1 from os.project where id = $1", [made?.id])).rowCount).toBe(0);
-        }
-        finally
-        {
-            await client.end();
-        }
-    });
-
-    it("조직을 세워도 「전체」 팀은 서지 않는다", async () =>
-    {
-        const { store, client } = await fresh();
-        const { tenantId } = await organization(store, "가");
-
-        await store.ensureMember(tenantId, { userId: crypto.randomUUID(), role: "member", name: "동료" }, at);
-
-        try
-        {
-            const teams = (await client.query<{ n: number }>("select count(*)::integer as n from os.team where tenant_id = $1", [tenantId])).rows[0]?.n;
-            const members = (await client.query<{ n: number }>("select count(*)::integer as n from os.team_member where tenant_id = $1", [tenantId])).rows[0]?.n;
-
-            expect([teams, members]).toEqual([0, 0]);
-        }
-        finally
-        {
-            await client.end();
-        }
-    });
-
-    it("걷은 팀 채널을 가리키는 세션(머리의 채널이 팀 · 뿌리가 팀 채널의 메시지)은 마이그레이션이 그 이벤트와 함께 지운다 — 옛 비공개 팀 채널의 대화가 조직 전체에 열리지 않게", async () =>
-    {
-        const { store, client } = await fresh();
-        const { tenantId, harmony, person } = await organization(store, "가");
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "가을 캠페인", createdAt: at, createdBy: person, pinned: false, coordinator: { type: "instance", instanceId: harmony } });
-        const teamId = crypto.randomUUID();
-        const teamRoot = crypto.randomUUID();
-        const header = (channel?: string) => ({ kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: at, sdkVersion: "0", ...(channel === undefined ? {} : { channel: { key: channel } }) }) as const;
-
-        try
-        {
-            // ⚠ 팀 채널의 줄은 포트가 더 쓰지 않아 SQL 로 넣는다(옛 줄의 흉내)
-            await client.query("insert into os.team (id, tenant_id, name, slug, created_at) values ($1, $2, '비밀 팀', '비밀-팀', now())", [teamId, tenantId]);
-            await client.query("insert into os.channel_message (id, tenant_id, team_id, author_user_id, text, at) values ($1, $2, $3, $4, '인수 대상', now())", [teamRoot, tenantId, teamId, person]);
-
-            const projectRoot = await store.addChannelMessage(tenantId, { id: crypto.randomUUID(), channel: { kind: "project", projectId: project?.id ?? "" }, author: { type: "user", userId: person }, text: "프로젝트의 말", at });
-            const teamChannel = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(`team:${teamId}`), instanceId: harmony, createdAt: at });
-            const teamThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, createdAt: at });
-            const projectThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, threadId: projectRoot?.id ?? "", createdAt: at });
-            const projectChannel = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(`project:${project?.id ?? ""}`), instanceId: harmony, createdAt: at });
-
-            await client.query("update os.session set thread_id = $2 where id = $1", [teamThread.id, teamRoot]);
-            await store.appendEvent(teamChannel.id, { kind: "event", at: 1, event: { kind: "user.said", text: "인수 대상을 정리해 줘" } }, at);
-
-            const dropped = (await client.query<{ dropped: number }>("select os.drop_team_channel_sessions() as dropped")).rows[0]?.dropped;
-            const left = (await client.query<{ id: string }>("select id from os.session where tenant_id = $1", [tenantId])).rows.map((row) => row.id);
-            const events = (await client.query("select 1 from os.session_event where session_id = $1", [teamChannel.id])).rowCount;
-
-            expect(dropped).toBe(2);
-            expect(left.sort()).toEqual([projectThread.id, projectChannel.id].sort());
-            expect(events).toBe(0);
-            expect((await client.query<{ dropped: number }>("select os.drop_team_channel_sessions() as dropped")).rows[0]?.dropped).toBe(0);
         }
         finally
         {

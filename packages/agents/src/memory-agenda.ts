@@ -1,18 +1,12 @@
-import { sameChannel, type ChannelScope } from "./channel";
-import { inTenant, ofTenant, type LedgerState } from "./ledger";
-import { orderedPlan, patched, type PlanItem } from "./plan";
+import { ofTenant, type LedgerState } from "./ledger";
 import type { SessionWake } from "./session-wake";
 import type { AgendaStore } from "./store-agenda";
 
 /**
- * 메모리 DB 의 계획과 세션 예약(2026-11-06). Postgres 의 `plan_item` · `session_wake` 와 같은 규칙이다(`store-agenda.ts`).
+ * 메모리 DB 의 세션 예약(2026-11-06). Postgres 의 `session_wake` 와 같은 규칙이다(`store-agenda.ts`). 채널의 계획은 2026-11-23 에 걷었다.
  */
 export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore =>
 {
-    const channelHere = (tenantId: string, channel: ChannelScope): boolean =>
-        ofTenant(state.projects, tenantId, channel.projectId) !== undefined;
-    const ownerHere = (tenantId: string, ownerId: string | null | undefined): boolean =>
-        ownerId === undefined || ownerId === null || ofTenant(state.agentInstances, tenantId, ownerId) !== undefined;
     const sessionHere = (tenantId: string, sessionId: string): boolean => state.sessions[sessionId]?.tenantId === tenantId;
     const keep = (wake: SessionWake): SessionWake =>
     {
@@ -29,61 +23,6 @@ export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore 
     };
 
     return {
-        addPlanItem: async (tenantId, item) =>
-        {
-            if (!channelHere(tenantId, item.channel) || !inTenant(state, tenantId, item.updatedBy) || !ownerHere(tenantId, item.ownerId) || state.planItems[item.id] !== undefined)
-            {
-                return undefined;
-            }
-
-            const record: PlanItem = structuredClone({ ...item, tenantId, updatedAt: item.createdAt });
-
-            state.planItems = { ...state.planItems, [item.id]: record };
-            save();
-
-            return structuredClone(record);
-        },
-        updatePlanItem: async (tenantId, id, patch) =>
-        {
-            const found = ofTenant(state.planItems, tenantId, id);
-
-            if (found === undefined || !inTenant(state, tenantId, patch.updatedBy) || !ownerHere(tenantId, patch.ownerId))
-            {
-                return undefined;
-            }
-
-            const record = patched(found, structuredClone(patch));
-
-            state.planItems = { ...state.planItems, [id]: record };
-            save();
-
-            return structuredClone(record);
-        },
-        removePlanItem: async (tenantId, id) =>
-        {
-            if (ofTenant(state.planItems, tenantId, id) === undefined)
-            {
-                return false;
-            }
-
-            const { [id]: _removed, ...rest } = state.planItems;
-
-            state.planItems = rest;
-            save();
-
-            return true;
-        },
-        getPlanItem: async (tenantId, id) =>
-        {
-            const found = ofTenant(state.planItems, tenantId, id);
-
-            return found === undefined ? undefined : structuredClone(found);
-        },
-        listPlanItems: async (tenantId, channel) =>
-            orderedPlan(Object.values(state.planItems).filter((item) => item.tenantId === tenantId && sameChannel(item.channel, channel))).map((item) => structuredClone(item)),
-        planItemsOfThread: async (tenantId, threadId) =>
-            orderedPlan(Object.values(state.planItems).filter((item) => item.tenantId === tenantId && item.threadId === threadId)).map((item) => structuredClone(item)),
-
         scheduleSessionWake: async (tenantId, wake) =>
             (!sessionHere(tenantId, wake.sessionId) || state.agentInstances[wake.instanceId]?.tenantId !== tenantId || state.sessionWakes[wake.id] !== undefined
                 ? undefined

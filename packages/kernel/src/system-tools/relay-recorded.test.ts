@@ -27,7 +27,7 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
  *   받은 둘째 턴도 같은 녹화에 있다.
  * - `20261105-101844` 팀장의 채널 세션(뜰 때는 그날 채널 세션이었다). 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어
  *   조사를 맡긴 뒤 카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다. 채널마다 하나가 된 뒤(10c-5)에도 재생은 같은 말로 이 턴을 찾는다.
- * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 사슬의 꼬리표(두 번째로 전한 말)가 실렸다. 팀 공간에 결과를 쓰려던
+ * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 꼬리표가 실렸다(뜰 때는 사슬도 실렸고, 2026-11-23 에 걷었다). 팀 공간에 결과를 쓰려던
  *   `drive_write` 는 팀원이라 거절됐다.
  *
  * Haiku 5.5 · 낮음 · 자동으로 한 번 돌려 떴다. 셋과 카피의 둘째 턴을 합쳐 $0.0202 다. 리서처의 스레드가 12턴을 돌아 셋 가운데 가장 컸다.
@@ -99,31 +99,31 @@ afterAll(() =>
 
 describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네이터의 채널 세션이 다른 팀원에게 넘긴다", () =>
 {
-    it("카피의 첫 턴은 사람이 카피를 멘션한 말이고, 모델은 coordinator_send 를 한 번 호출해 팀장에게 전했다. 답에는 받는 이와 남은 횟수가 실렸다", () =>
+    it("카피의 첫 턴은 사람이 카피를 멘션한 말이고, 모델은 coordinator_send 를 한 번 호출해 팀장에게 전했다. 답에는 받는 이가 실렸다", () =>
     {
         expect(recordings.copy.header.prompt).toContain("코디네이터에게 리서처한테서 근거를 받아 달라고 전해 줘");
         expect(eventsOf(recordings.copy)[0]).toMatchObject({ kind: "user.said", options: { model: "haiku-5.5", effort: "low" } });
         expect(eventsOf(recordings.copy)[0]).not.toHaveProperty("relay");
         expect(callsOf(copyEvents).map((call) => call.name)).toEqual(["mcp__os__coordinator_send"]);
-        expect(parsed(returnedOf(copyEvents, send?.toolUseId ?? "")?.output)).toMatchObject({ to: "팀장", queued: false, left: 2 });
+        expect(parsed(returnedOf(copyEvents, send?.toolUseId ?? "")?.output)).toMatchObject({ to: "팀장", queued: false });
     });
 
-    it("팀장의 채널 세션은 카피가 전한 말 그대로로 열렸고, 꼬리표는 카피 · 카피의 스레드 · 첫 번째로 전한 말이다. 그래서 재생이 같은 말로 이 녹화를 찾는다", () =>
+    it("팀장의 채널 세션은 카피가 전한 말 그대로로 열렸고, 꼬리표는 카피 · 카피의 스레드다. 그래서 재생이 같은 말로 이 녹화를 찾는다", () =>
     {
         expect(recordings.day.header.prompt).toBe(send?.input.text);
-        expect(dayEvents[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { name: "카피" }, hops: 1 }, options: { model: "haiku-5.5", effort: "low" } });
+        expect(dayEvents[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { name: "카피" } }, options: { model: "haiku-5.5", effort: "low" } });
         expect(dayEvents.find((event) => event.kind === "channel.briefed")).toMatchObject({ mode: "day", text: expect.stringContaining("## 받은 말") });
     });
 
-    it("팀장은 리서처에게 thread_open 으로 새 스레드를 열어 조사를 맡기고, 카피의 스레드에 thread_send 로 맡겼다고 돌려보냈다. 둘 다 두 번째로 전한 말이다", () =>
+    it("팀장은 리서처에게 thread_open 으로 새 스레드를 열어 조사를 맡기고, 카피의 스레드에 thread_send 로 맡겼다고 돌려보냈다", () =>
     {
         expect(callsOf(dayEvents).map((call) => call.name)).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
         expect(open?.input).toMatchObject({ member: "리서처" });
         expect(forward?.input).toMatchObject({ member: "카피", thread: dayEvents[0]?.kind === "user.said" ? dayEvents[0].relay?.threadId : "" });
-        expect(parsed(returnedOf(dayEvents, forward?.toolUseId ?? "")?.output)).toMatchObject({ to: "카피", left: 1 });
+        expect(parsed(returnedOf(dayEvents, forward?.toolUseId ?? "")?.output)).toMatchObject({ to: "카피" });
         expect(copySecond?.said).toBe(forward?.input.text);
-        expect(eventsOf(recordings.copy).filter((event) => event.kind === "user.said")[1]).toMatchObject({ text: forward?.input.text, relay: { via: "thread.send", from: { name: "팀장" }, hops: 2 } });
-        expect(researchEvents[0]).toMatchObject({ kind: "user.said", text: open?.input.brief, relay: { via: "thread.open", from: { name: "팀장" }, hops: 2 } });
+        expect(eventsOf(recordings.copy).filter((event) => event.kind === "user.said")[1]).toMatchObject({ text: forward?.input.text, relay: { via: "thread.send", from: { name: "팀장" } } });
+        expect(researchEvents[0]).toMatchObject({ kind: "user.said", text: open?.input.brief, relay: { via: "thread.open", from: { name: "팀장" } } });
     });
 
     it("팀원인 리서처가 팀 공간에 결과를 쓰려던 drive_write 는 거절됐다", () =>
@@ -209,7 +209,7 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
         vi.unstubAllEnvs();
 
         expect(day).toMatchObject({ instanceId: lead, header: { channel: { key: `project:${scope.projectId}` } } });
-        expect(firstTurn()[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "", hops: 1 } });
+        expect(firstTurn()[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "" } });
         expect(firstTurn().filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
         expect(fold(replayed(copySession)).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain("팀장에게 전했어요");
     });

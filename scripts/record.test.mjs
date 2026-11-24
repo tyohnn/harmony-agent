@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { pendingIn } from "./record/approvals.mjs";
+import { checkModelKey, keyRouteOf } from "./record/key-check.mjs";
 import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordArgs, replaceTape, sessionsSignature, settled, staleTapes } from "./record/tape-file.mjs";
 
 const header = (scenarioHash) => ({ kind: "tape", version: 1, scenario: "readme-typo", scenarioHash, model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 });
@@ -109,4 +110,78 @@ test("팀 채널을 뜰 때 승인을 기다리는 세션의 질문 가운데 �
 
     assert.deepEqual(pendingIn(stream), ["p2"]);
     assert.deepEqual(pendingIn(""), []);
+});
+
+const HAIKU = { key: "haiku-5.5", id: "claude-haiku-5-5", gatewayId: "anthropic/claude-haiku-5.5" };
+
+/** 확인 호출을 적어 두고 정한 답을 주는 `fetch` */
+const answering = (status, body) =>
+{
+    const calls = [];
+    const send = async (url, init) =>
+    {
+        calls.push({ url, init });
+
+        return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    };
+
+    return { calls, send };
+};
+
+test("뜨기 전에 키를 커널과 같은 차례로 고른다: Console 키(CLAUDE_API_KEY → ANTHROPIC_API_KEY)가 먼저이고 게이트웨이는 그것이 없을 때만이다", () =>
+{
+    assert.deepEqual(keyRouteOf({ CLAUDE_API_KEY: "c", ANTHROPIC_API_KEY: "a", AI_GATEWAY_API_KEY: "g" }), { route: "anthropic", name: "CLAUDE_API_KEY", key: "c" });
+    assert.deepEqual(keyRouteOf({ CLAUDE_API_KEY: "", ANTHROPIC_API_KEY: "a", AI_GATEWAY_API_KEY: "g" }), { route: "anthropic", name: "ANTHROPIC_API_KEY", key: "a" });
+    assert.deepEqual(keyRouteOf({ CLAUDE_API_KEY: "", ANTHROPIC_API_KEY: "", AI_GATEWAY_API_KEY: "g" }), { route: "gateway", name: "AI_GATEWAY_API_KEY", key: "g" });
+    assert.deepEqual(keyRouteOf({}), { route: "none" });
+});
+
+test("Anthropic 이 Console 키를 거절하면 창을 띄우기 전에 멈추고, 게이트웨이 키가 있으면 Console 키를 비워 뜨는 길을 알린다", async () =>
+{
+    const { calls, send } = answering(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
+    const verdict = await checkModelKey({ CLAUDE_API_KEY: "sk-ant-secret", AI_GATEWAY_API_KEY: "g" }, HAIKU, send);
+
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.reason, /CLAUDE_API_KEY 를 거절했어요\(401 invalid x-api-key\)/);
+    assert.match(verdict.reason, /Not logged in/);
+    assert.match(verdict.reason, /CLAUDE_API_KEY= ANTHROPIC_API_KEY= npm run record/);
+    assert.doesNotMatch(verdict.reason, /sk-ant-secret/);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://api.anthropic.com/v1/models?limit=1");
+    assert.equal(calls[0].init.headers["x-api-key"], "sk-ant-secret");
+
+    const alone = await checkModelKey({ CLAUDE_API_KEY: "sk-ant-secret" }, HAIKU, answering(401, {}).send);
+
+    assert.equal(alone.ok, false);
+    assert.doesNotMatch(alone.reason, /게이트웨이/);
+});
+
+test("게이트웨이로 뜰 때는 시나리오 모델의 토큰 세기로 키를 묻고, 거절되면 멈춘다", async () =>
+{
+    const accepted = answering(200, { input_tokens: 8 });
+
+    assert.deepEqual(await checkModelKey({ AI_GATEWAY_API_KEY: "g" }, HAIKU, accepted.send), { ok: true, route: "gateway", name: "AI_GATEWAY_API_KEY" });
+    assert.equal(accepted.calls[0].url, "https://ai-gateway.vercel.sh/v1/messages/count_tokens");
+    assert.equal(accepted.calls[0].init.headers.authorization, "Bearer g");
+    assert.equal(JSON.parse(accepted.calls[0].init.body).model, "anthropic/claude-haiku-5.5");
+
+    const rejected = await checkModelKey({ AI_GATEWAY_API_KEY: "g" }, HAIKU, answering(403, { error: { message: "nope" } }).send);
+
+    assert.equal(rejected.ok, false);
+    assert.match(rejected.reason, /AI_GATEWAY_API_KEY 를 거절했어요\(403 nope\)/);
+});
+
+test("키가 없거나 확인하러 닿지 못하면 멈추고, 거절이 아닌 답(429 · 5xx)이면 뜨기를 이어 간다", async () =>
+{
+    assert.equal((await checkModelKey({}, HAIKU, answering(200, {}).send)).ok, false);
+
+    const unreachable = await checkModelKey({ CLAUDE_API_KEY: "c" }, HAIKU, async () =>
+    {
+        throw new Error("ECONNREFUSED");
+    });
+
+    assert.equal(unreachable.ok, false);
+    assert.match(unreachable.reason, /api\.anthropic\.com 에 닿지 못했어요\(ECONNREFUSED\)/);
+    assert.equal((await checkModelKey({ CLAUDE_API_KEY: "c" }, HAIKU, answering(429, {}).send)).ok, true);
+    assert.equal((await checkModelKey({ CLAUDE_API_KEY: "c" }, HAIKU, answering(529, {}).send)).ok, true);
 });

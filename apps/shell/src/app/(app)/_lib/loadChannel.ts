@@ -6,7 +6,7 @@ import { GET as fileGet } from "@/app/api/drive/file/route";
 import { GET as projectGet } from "@/app/api/projects/[id]/route";
 import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
 import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
-import { ChannelFeed, ChannelPlan } from "@/lib/channelApi";
+import { ChannelFeed } from "@/lib/channelApi";
 import { channelSpace } from "@/lib/channel";
 import { DriveEntry, DriveFile } from "@/lib/driveApi";
 import { listingOf, type DriveListing } from "@/lib/driveListing";
@@ -32,8 +32,6 @@ export interface ChannelView
     readonly files: ReadonlyArray<DriveEntry>;
     /** 「파일 및 링크」 탭이 그리는 같은 목록(읽지 못함 · 실패를 가른다) */
     readonly listing: DriveListing;
-    /** 「계획」 탭의 작업 목록. 읽지 못하면 비어 있고 고치지 못한다 */
-    readonly plan: ChannelPlan;
     /** 「메모리」 탭의 핵심 메모리(`memory/MEMORY.md`)의 글. 없으면 비어 있다 */
     readonly memoryIndex?: string;
     /** 주소가 가리키는 연 파일(`?file=`). 「파일 및 링크」 탭이 연다 */
@@ -56,10 +54,9 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
         readRoute(DriveFile, fileGet, paths.driveFileApi(space, MEMORY_INDEX), { params: {} }),
         openedFile?.from === undefined ? loadOpenFile(space, openedFile) : Promise.resolve(undefined),
     ]);
-    const [feed, files, plan] = await Promise.all([
+    const [feed, files] = await Promise.all([
         readSent(ChannelFeed, asResponse(snapshot.feed)),
         readSent(Schema.Array(DriveEntry), asResponse(snapshot.files)),
-        readSent(ChannelPlan, asResponse(snapshot.plan)),
     ]);
     const memoryIndex = index.ok ? index.value.content ?? undefined : undefined;
     const entries = files.ok ? files.value : [];
@@ -72,7 +69,6 @@ export const loadChannel = async (kind: ChannelKind, id: string, openedFile?: Op
         feed,
         files: entries,
         listing: listingOf(files),
-        plan: plan.ok ? plan.value : { items: [], editable: false },
         ...(memoryIndex === undefined ? {} : { memoryIndex }),
         ...(opened === undefined ? {} : { opened }),
         ...(memory === undefined ? {} : { memory }),

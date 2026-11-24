@@ -148,7 +148,8 @@ export interface DeploymentSpec
 /** 고용한 에이전트가 가리킬 것. 내 정의(고정한 버전이 있을 수 있다)이거나 게시본의 한 버전이다(2026-11-23) */
 export type HireSource =
     | { readonly agentId: string; readonly agentVersion?: number }
-    | { readonly listingId: string; readonly agentVersion: number };
+    | { readonly listingId: string; readonly agentVersion: number }
+    | { readonly marketListingId: string; readonly agentVersion: number };
 
 /** 사람이 부르면 그 사람의 번호. 사람 없이 부르거나 번호가 비었으면 `undefined` 다 */
 export const hirerOf = (config: KernelConfig): string | undefined => (config.principal.kind === "person" && config.principal.userId !== "" ? config.principal.userId : undefined);
@@ -362,10 +363,10 @@ export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boole
 /**
  * 이 고용한 에이전트의 턴에 명령 훅을 싣는가. 서버가 명령 훅을 켰고(`commandHooksAllowed`) 내 정의로 고용한 것일 때만이다.
  *
- * ⚠ 게시본으로 고용한 에이전트(2026-11-23)는 켠 설정에서도 싣지 않는다. 게시한 사람이 적은 명령이 받은 사람의 컴퓨터와 비밀로 돌면 안 된다.
+ * ⚠ 게시본(조직 공유 · 마켓)으로 고용한 에이전트(2026-11-23)는 켠 설정에서도 싣지 않는다. 게시한 사람이 적은 명령이 받은 사람의 컴퓨터와 비밀로 돌면 안 된다.
  */
-export const runsCommandHooks = (instance: Pick<AgentInstance, "listingId">, env: NodeJS.ProcessEnv = process.env): boolean =>
-    commandHooksAllowed(env) && instance.listingId === undefined;
+export const runsCommandHooks = (instance: Pick<AgentInstance, "listingId" | "marketListingId">, env: NodeJS.ProcessEnv = process.env): boolean =>
+    commandHooksAllowed(env) && instance.listingId === undefined && instance.marketListingId === undefined;
 
 /** `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. 고용한 에이전트의 도구 권한을 주지 않으면 모두 자동이다 */
 export const definitionOptions = (definition: AgentConfig, memory?: string, tools: DeploymentTools = {}, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>

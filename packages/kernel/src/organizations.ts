@@ -232,6 +232,8 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         await config.store.forgetPersonPermissionRules(config.tenantId, userId);
         // ⚠ 뺀 사람의 조직 공유 게시본은 내려간다(새 고용 불가). 이미 고용한 에이전트는 그 버전으로 돈다(2026-11-23, `agent-listings.ts`)
         await config.store.withdrawAgentListingsBy(config.tenantId, userId, now.toISOString());
+        // ⚠ 그 사람이 이 조직에서 마켓에 올린 게시본도 거둔다. 다른 조직이 이미 고용한 에이전트는 그 버전으로 돈다(2026-11-23, `agent-market.ts`)
+        await config.store.withdrawMarketListingsBy(config.tenantId, userId, now.toISOString());
     }
 
     return done ? { kind: "changed" } : { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };

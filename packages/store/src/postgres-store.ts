@@ -17,6 +17,7 @@ import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresSkillListings } from "./postgres-skill-listings";
 import { postgresAgentListings } from "./postgres-agent-listings";
+import { postgresAgentMarket } from "./postgres-agent-market";
 import { postgresSkillUsage } from "./postgres-skill-usage";
 import { postgresWidgetComments } from "./postgres-widget-comments";
 import { postgresWidgetShares } from "./postgres-widget-shares";
@@ -24,6 +25,7 @@ import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresPermissionRules } from "./postgres-permission-rules";
 import { postgresToggles } from "./postgres-toggles";
+import { postgresByteSweep } from "./postgres-byte-sweep";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
@@ -317,6 +319,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         ...postgresInstances(db),
         ...postgresAgentListings(db),
+        ...postgresAgentMarket(db),
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
@@ -329,6 +332,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresBrowser(db),
         ...postgresPermissionRules(db),
         ...postgresToggles(db),
+        ...postgresByteSweep(db),
         ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
         ...postgresOrgSkills(db),

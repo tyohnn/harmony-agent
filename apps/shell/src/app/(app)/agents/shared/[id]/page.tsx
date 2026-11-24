@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
+import { sharedTarget } from "@/lib/hireTarget";
 
 import { SharedHireForm, SharedHireFormPending } from "../_components/SharedHireForm";
 import { loadEnvironmentList, loadSharedAgent } from "../../_lib/loadAgents";
@@ -23,5 +24,5 @@ async function Hire({ params }: { readonly params: Promise<{ id: string }> })
     const { id } = await params;
     const [shared, environments] = await Promise.all([loadSharedAgent(id), loadEnvironmentList()]);
 
-    return <SharedHireForm key={id} shared={shared} environments={environments} />;
+    return <SharedHireForm key={id} shared={sharedTarget(shared)} kind="shared" environments={environments} />;
 }

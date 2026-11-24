@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { canHireListing, canUseAgent, newerListingVersion, ownsInstance, publishVerdict, type AgentConfig, type AgentInstance, type AgentListing } from "@os-playground/agents";
 
+import { hiredMarket } from "./agent-market";
 import type { KernelConfig } from "./config";
 import { hirerOf, seatInstance, type DeploymentSpec } from "./instances";
 import { myInstallations } from "./installations";
@@ -189,13 +190,13 @@ export const hiredListing = async (instance: AgentInstance, config: KernelConfig
 };
 
 /**
- * 「업데이트」. 게시본으로 고용한 내 에이전트를 게시 중인 마지막 버전으로 옮긴다. 보관한 고용한 에이전트는 `archived`(바꾸지 못한다), 이미 마지막이면
+ * 「업데이트」. 게시본으로 고용한 내 에이전트를 게시 중인 마지막 버전으로 옮긴다. 마켓 게시본이면 심사를 통과해 서 있는 버전으로 옮긴다(2026-11-23). 보관한 고용한 에이전트는 `archived`(바꾸지 못한다), 이미 마지막이면
  * `current`, 남의 것이거나 게시본으로 고용하지 않았으면 `undefined` 다. 이미 열린 세션은 연 때의 버전 그대로다.
  */
 export const updateHiredInstance = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentInstance | "current" | "archived" | undefined> =>
 {
     const instance = await config.store.getAgentInstance(config.tenantId, instanceId);
-    const hired = instance === undefined ? undefined : await hiredListing(instance, config);
+    const hired = instance === undefined ? undefined : (await hiredListing(instance, config)) ?? (await hiredMarket(instance, config));
 
     if (instance === undefined || hired === undefined)
     {
