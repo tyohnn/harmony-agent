@@ -61,6 +61,17 @@ export const managedAgentContract = (ready: () => Promise<Store>, a: string, b: 
         expect(await store.listAgents(a)).toHaveLength(3);
     });
 
+    it("관리 정의라도 다른 조직의 메모리 저장소로 고용하면 undefined 다 — 이미 선 하모니를 돌려주는 것은 전제를 지나 부딪혔을 때뿐이다", async () =>
+    {
+        const store = await ready();
+        const first = await hireOnce(store, a);
+        const theirs = await store.createMemoryStore(b, { id: crypto.randomUUID(), name: "이웃의 기억", createdAt: at });
+        const id = crypto.randomUUID();
+
+        expect(await store.hire(a, { id, agentId: first.agentId, name: "하모니", home: `/homes/${id}`, memoryStoreId: theirs.id, hiredAt: at })).toBeUndefined();
+        expect((await store.listAgentInstances(a)).map((instance) => instance.id)).toEqual([first.instanceId]);
+    });
+
     it("두 조직: DefinitionStore.createAgent · DeploymentStore.hire 의 하모니는 조직마다 하나라 다른 조직의 하모니가 있어도 제 하모니가 선다", async () =>
     {
         const store = await ready();
