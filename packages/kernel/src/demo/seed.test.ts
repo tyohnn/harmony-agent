@@ -29,8 +29,10 @@ beforeAll(async () =>
     mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
     mkdirSync(join(root, "recordings"));
-    env = { ...kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root), store: memoryStore(emptyLedger()) };
-    await seedLocalAuth(env, NOW);
+    const store = memoryStore(emptyLedger());
+
+    env = { ...kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root), store };
+    await seedLocalAuth(env, store, NOW);
     first = await seedDemo(env, NOW);
 });
 

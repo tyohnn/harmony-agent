@@ -59,7 +59,7 @@ export async function register(): Promise<void>
     }
     // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
     // ⚠ 맞추기 재료의 포트는 조직을 가리지 않는 읽기라 커널의 설정에 싣지 않고 DB 를 고른 답(`ledger.store`)을 여기서만 넘긴다(2026-11-24)
-    const auth = await prepareAuth(kernelEnv(), process.env, ledger.store);
+    const auth = await prepareAuth(kernelEnv(), ledger.store);
 
     // ⚠ 조직마다 하모니와 사람마다의 기본 프로젝트를 맞추고(2026-11-10 · 2026-11-20), 이어서 DB 의 줄을 지운 쪽(팀을 지운 마이그레이션, 2026-11-23)이 남긴 바이트를
     //    바이트 저장소에서 지운다. 실패는 로그만 남긴다

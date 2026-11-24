@@ -23,11 +23,11 @@ describe("로컬 어댑터의 시드", () =>
     {
         const env = fresh();
 
-        await seedLocalAuth(env, NOW, env.store);
+        await seedLocalAuth(env, env.store, NOW);
 
         const counted = countingStore(env.store);
 
-        await seedLocalAuth({ ...env, store: counted.store }, NOW, counted.store);
+        await seedLocalAuth({ ...env, store: counted.store }, counted.store, NOW);
 
         // 계정마다 계정 · 소속 둘과 맞출 것 하나
         expect(counted.calls()).toBe(7);
@@ -37,10 +37,10 @@ describe("로컬 어댑터의 시드", () =>
     {
         const env = fresh();
 
-        await seedLocalAuth(env, NOW, env.store);
+        await seedLocalAuth(env, env.store, NOW);
         await env.store.ensureTenant({ id: LOCAL_TENANT.id, name: "옛 이름" });
         await env.store.ensureMember(LOCAL_TENANT.id, { userId: LOCAL_USER.id, role: "owner", name: "나" });
-        await seedLocalAuth(env, NOW, env.store);
+        await seedLocalAuth(env, env.store, NOW);
 
         const memberships = await env.store.listMemberships(LOCAL_USER.id);
 

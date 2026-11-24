@@ -75,15 +75,12 @@ const seedInPlace = async (kernel: KernelEnv, upkeepStore: UpkeepStore): Promise
     return accounts.every(Boolean) && upkeep.length === seedTenants.size && upkeep.every((row) => !upkeepDue(row, system));
 };
 
-/**
- * 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다. 맞추기 재료의 포트(`upkeep`)를 받으면 이미 서 있을 때 아무것도 쓰지 않고,
- * 받지 않으면 늘 다시 세운다
- */
-export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date(), upkeep?: UpkeepStore): Promise<void> =>
+/** 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다. 맞추기 재료의 포트(`upkeep`)로 보아 이미 서 있으면 아무것도 쓰지 않는다 */
+export const seedLocalAuth = async (kernel: KernelEnv, upkeep: UpkeepStore, now: Date = new Date()): Promise<void> =>
 {
     const store = kernel.store;
 
-    if (upkeep !== undefined && await seedInPlace(kernel, upkeep))
+    if (await seedInPlace(kernel, upkeep))
     {
         return;
     }
