@@ -36,6 +36,7 @@ import { postgresDrive } from "./postgres-drive";
 import { postgresDriveShares } from "./postgres-drive-shares";
 import { postgresEnvironments } from "./postgres-environments";
 import { postgresIdentity } from "./postgres-identity";
+import { postgresUpkeep } from "./postgres-upkeep";
 import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
@@ -347,6 +348,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresConnectorConnections(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),
+        ...postgresUpkeep(db),
         ...postgresMembership(db),
 
         createMemoryStore: async (tenantId, memory) =>

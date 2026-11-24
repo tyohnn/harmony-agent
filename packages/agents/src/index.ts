@@ -130,6 +130,8 @@ export type { EnvironmentStore } from "./store-environments";
 export type { InboxStore } from "./store-inbox";
 export type { MemoryLedgerStore } from "./store-memories";
 export type { OrganizationStore } from "./store-organization";
+export type { TenantUpkeep, UpkeepStore } from "./store-upkeep";
+export { tenantUpkeepOf, upkeepDue } from "./upkeep";
 export type { ProjectStore } from "./store-projects";
 export type { ProjectTriggerStore } from "./store-project-triggers";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";

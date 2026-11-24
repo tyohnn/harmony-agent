@@ -25,6 +25,7 @@ import type { ConnectorConnectionStore } from "./store-connector-connections";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
 import type { OrganizationStore } from "./store-organization";
+import type { UpkeepStore } from "./store-upkeep";
 import type { ProjectStore } from "./store-projects";
 import type { ProjectTriggerStore } from "./store-project-triggers";
 import type { ProxyTurnStore } from "./store-proxy-turns";
@@ -51,6 +52,7 @@ export type { AgentInstance, NewAgentInstance, AgentInstancePatch } from "./stor
  */
 export interface Store extends
     OrganizationStore,
+    UpkeepStore,
     SessionRecordStore,
     ProjectStore,
     ProjectTriggerStore,

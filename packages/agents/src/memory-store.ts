@@ -1,6 +1,7 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import { updateOutcome, type Agent } from "./definition";
+import { tenantUpkeepOf } from "./upkeep";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
 import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
 import { memoryAppAccess } from "./memory-app-access";
@@ -101,7 +102,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
     const sessionOf = (tenantId: string, id: string): SessionRecord | undefined => ofTenant(state.sessions, tenantId, id);
 
-    return {
+    const store: Omit<Store, "listTenantUpkeep"> = {
         kind: "memory",
         ensureTenant: async (tenant) =>
         {
@@ -392,4 +393,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 ? []
                 : (state.memoryLog[storeId] ?? []).map(scoped).filter((version) => (path === undefined || version.path === path) && (scope === undefined || version.scope === scope)),
     };
+
+    // ⚠ 서버가 뜰 때의 맞추기 재료는 다른 읽기를 이어 모은다(`upkeep.ts`). 같은 사실을 Postgres 는 질의 하나로 읽는다
+    return { ...store, listTenantUpkeep: () => tenantUpkeepOf(store) };
 };
