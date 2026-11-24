@@ -53,6 +53,8 @@ export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
  *
  * ⚠ 서 있으면 서버가 뜰 때 다시 세우지 않는다. 다시 세우면 늦은 DB(1.2초 지연)에서 65번 오가며 첫 요청이 1분 넘게 밀렸다(`docs/findings.md` 2026-11-24).
  *    기본 환경은 처음 필요할 때 서므로(`personalDefaultEnvironment`) 여기서 보지 않는다.
+ * ⚠ **이 판정은 `SEED_ACCOUNTS` · `seedLocalAuth` 가 세우는 것과 짝이다.** 시드에 칸(계정 · 소속 · 조직의 값)이나 세우는 것(새 표의 줄)을 더하면 여기서도
+ *    그것이 서 있는지 본다. 보지 않으면 이미 시드가 선 DB 에서는 더한 것이 다시 서지 않는다.
  */
 const seedInPlace = async (kernel: KernelEnv, upkeepStore: UpkeepStore): Promise<boolean> =>
 {
