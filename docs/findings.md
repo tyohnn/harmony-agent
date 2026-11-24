@@ -1388,3 +1388,26 @@ SDK 0.3.318 · Haiku 4.5 · 승인 요청(`default`) · `settingSources: []` 로
 | D-Bus 가 떠 있는지를 `pgrep -f "address=…"` 로 찾으면 띄우는 스크립트의 명령줄(같은 주소가 든다)에 걸려 D-Bus 를 띄우지 않았다. 명령줄의 맨 앞(`^dbus-daemon --session`)에 묶어 고쳤다 | 실물 |
 | `pgrep … \|\| setsid nohup X &` 는 목록 전체를 하위 셸로 보내 그 셸이 X 의 부모로 남았다. `{ setsid nohup X & }` 로 고치니 두 번 띄워도 Xvfb · openbox · 접근성 버스가 하나씩이고 남는 셸이 없다 | 실물 |
 | 모델이 실제 턴에서 `agent-desktop` 을 부르는 것과, 브라우저의 설치와 같은 자리에서 잇달아 까는 것은 실물로 재지 않았다(가짜 샌드박스의 시나리오만) | 추측 |
+
+## Console 키를 Anthropic 이 거절하면 녹화가 「Not logged in」으로 끝난다(2026-11-23)
+
+`npm run record -- project-harmony` 가 「실패한 세션이 있어요」로 끝났다. 실패한 세션에는 assistant 글 「Not logged in · Please run /login」과 비용 0 · 약 186초 · 1턴의
+오류 결과만 남았다. 저장소의 길이 끊긴 것이 아니라 **이 컨테이너의 `CLAUDE_API_KEY` 를 Anthropic 이 받지 않은 것**이었다. 키는 커널의 차례대로
+Console 키가 먼저라(`config.ts` 의 `routeOf`, 2026-11-04 사람의 요청) 게이트웨이 키가 있어도 쓰이지 않았다.
+
+| 본 것 | 근거 |
+|---|---|
+| 이 컨테이너의 `CLAUDE_API_KEY`(`sk-ant-usr-` 로 시작하는 106자)로 `GET /v1/models` 를 부르면 401 `invalid x-api-key` 다. 지어낸 키(`sk-ant-api03-…`)와 같은 답이고, 키를 빼면 `x-api-key header is required` 라 머리는 바뀌지 않고 닿는다. 같은 컨테이너의 `AI_GATEWAY_API_KEY` 는 게이트웨이의 `count_tokens` 에 200 이다 | 실물 호출(2026-11-23, 값은 찍지 않았다) |
+| 이 컨테이너의 `api.anthropic.com` 연결은 Anthropic 의 Egress Gateway 인증서(`Egress Gateway SDS Issuing CA`)로 열린다. 그 길이 키를 거절하게 만드는지, 키 자체가 Console 키가 아닌지는 여기서 가리지 못했다 | 실물 호출 · 키의 종류는 추측 |
+| 키를 실행기에 넘기는 길은 그대로다. 대리 창구가 실행기에 `ANTHROPIC_BASE_URL`(창구) · `ANTHROPIC_AUTH_TOKEN`(대리 키) · 빈 `ANTHROPIC_API_KEY` 를 주고, 클로드 코드는 그 주소로 `Authorization: Bearer <대리 키>` 를 보낸다. 마지막으로 녹화가 떠진 2026-11-18 의 `main`(d144fc95)과 지금 사이에 `config.ts` · `turn-proxy.ts` · `runner/host.ts` · `local.ts` · `execute.ts` 의 키 · 환경 줄은 바뀌지 않았다 | 실물 호출(SDK 0.3.318 에 묶인 CLI · 401 을 주는 가짜 창구) · `git diff` |
+| 위가 401 을 주면 클로드 코드는 같은 요청을 11번 되풀이하고 약 3분 뒤 비용 0 · 1턴의 오류 결과로 끝난다. 결과의 글은 위의 오류 글에 따라 다르다. Anthropic 의 글(`invalid x-api-key`)이면 「Not logged in · Please run /login」, 다른 글(`fake`)이면 「Failed to authenticate. API Error: 401 fake」다. 대리 키는 잘 실려 갔는데도 「로그인하지 않았다」고 말하는 셈이다 | 실물 호출(SDK 0.3.318 에 묶인 CLI · 401 을 주는 가짜 창구, 174초 · 178초) |
+| 2026-11-17 · 18 의 `project-harmony` · `project-approval` · `runner-apps` 테이프는 AI Gateway 로 떴다. 테이프의 요청 모델이 `anthropic/claude-haiku-5.5` 다. 그때의 컨테이너에는 Console 키가 없었다고 본다 | 녹화 `recordings/project-approval` · `runner-apps`(위 「실행 주체의 앱과 프로젝트의 승인」) · 컨테이너는 추측 |
+| Console 키를 비우면(`CLAUDE_API_KEY= ANTHROPIC_API_KEY= npm run record -- <이름>`) 게이트웨이로 뜨고, 두 테이프가 다시 떠졌다. `project-approval` 은 세 번 떠 $0.0099 · $0.0062 · $0.0062(남긴 것은 호출 85개 · 129초), `project-harmony` 는 한 번에 호출 80개 · 85초 · $0.0048 이다. 프로젝트 채널은 테이프 머리에 비용을 적지 않아($0) 세션마다 마지막 `session.finished` 의 비용을 더했다 | 녹화 `recordings/project-approval` · `recordings/project-harmony`(2026-11-23) |
+| 「네가 직접 README.md 맨 끝에 「끝」 한 줄을 더해 줘」라고 하면 하모니의 채널 세션은 세 번 모두 `Edit` 가 아니라 `printf '끝\n' >> README.md` 의 Bash 로 고치며 승인을 물었다(2026-11-18 의 테이프는 `Read` → `Edit`). 그래서 `project-control.test.ts` 는 그 승인의 도구를 Edit 이나 Bash 로 받고, 시나리오의 설명도 도구를 가리지 않게 고쳤다 | 녹화 `recordings/project-approval`(세 번 뜸) |
+| 리서처는 첫 줄 대신 셋째 줄에 마침표를 붙였다가 「I put the period on the wrong line」이라고 영어로 말한 뒤 되돌리고 첫 줄을 고쳤다. 그래서 `Edit` 의 승인이 세 번 섰다. 시험은 첫 승인으로 관문을 재고, 나머지는 만든 사람이 차례로 허용하며 턴을 끝까지 실행한다(`finish`) | 녹화 `recordings/project-approval`(남긴 판) · `project-control.test.ts` |
+| 「스레드는 내가 확인하고 끝낼게」라고 맡기자 이번 리서처는 `thread_done` 을 부르지 않고 세 줄만 답했고, 시나리오의 「완료하기」(`complete`)로 끝났다. 2026-11-17 의 녹화에서는 스스로 끝냈다. 창의 e2e(`projects.spec.ts`)는 그 세션을 「유휴」에서 열어 「완료하기」를 누른다 | 녹화 `recordings/project-harmony`(2026-11-23) | 녹화 `recordings/project-approval` · `recordings/project-harmony`(2026-11-23) |
+
+고친 것은 둘이다. 녹화는 창을 띄우기 전에 값이 들지 않는 호출로 키를 묻고, 거절되면 3분을 기다리지 않고 그 이유와 게이트웨이로 뜨는 길을 알린다
+(`scripts/record/key-check.mjs`). 대리 창구는 위 모델이 401 · 403 을 주면 서버 기록에 「모델이 서버의 키를 거절했어요」를 남긴다(`turn-proxy.ts`).
+배포한 서버와 샌드박스의 실물 턴도 같은 차례로 키를 고르고 같은 창구를 지나므로, 배포 환경의 Console 키가 거절되면 사람은 대화에서 「Not logged in」만 보고
+원인은 Vercel 의 런타임 기록에 남는다.

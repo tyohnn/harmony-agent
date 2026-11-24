@@ -14,7 +14,7 @@ const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄
 
 test.describe("프로젝트", () =>
 {
-    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 리서처가 스레드를 끝내면 그 세션이 오른쪽 「세션」 탭의 「해결됨」에 서고 누르면 리서처와의 대화와 답할 입력칸이 오른쪽에 서며, 하모니가 끝난 스레드의 알림으로 다시 실행된다", async ({ page }) =>
+    test("프로젝트를 열면 하모니가 코디네이터로 가운데에 서고, 하모니에게 맡긴 일을 프로젝트의 에이전트(리서처)가 제 세션에서 하며, 그 세션을 오른쪽 「세션」 탭에서 누르면 리서처와의 대화와 답할 입력칸이 오른쪽에 서고, 사람이 「완료하기」로 끝내면 그 세션이 「해결됨」에 서며 하모니가 끝난 스레드의 알림으로 다시 실행된다", async ({ page }) =>
     {
         const request = page.request;
 
@@ -52,19 +52,19 @@ test.describe("프로젝트", () =>
         // 가운데: 사람의 말이 하모니의 대화에 선다. 하모니가 맡기는 말은 녹화마다 달라 단언하지 않는다
         await expect(transcript(page)).toContainText(ASK);
 
-        // 오른쪽: 리서처가 제 세션에서 답하고 스레드를 끝내면(thread_done) 그 세션이 「해결됨」에 선다. 누르면 리서처와의 대화가 오른쪽에 선다
-        // ⚠ 녹화에서 리서처는 「내가 끝낼게」라는 말에도 스스로 끝냈다(docs/findings.md). 사람의 「완료하기」는 커널 시험(channel-wake)이 잰다
-        const done = page.getByRole("button", { name: /^해결됨 · 1/ });
-
-        await expect(done).toBeVisible({ timeout: 30_000 });
-        await done.click();
-        await page.getByRole("button", { name: /리서처, 해결됨$/ }).click();
+        // 오른쪽: 리서처가 제 세션에서 답하면 그 세션이 「유휴」에 선다. 누르면 리서처와의 대화와 「완료하기」가 오른쪽에 선다
+        // ⚠ 2026-11-23 의 녹화에서 리서처는 「내가 끝낼게」라는 말대로 스스로 끝내지 않았고, 사람이 「완료하기」로 끝냈다(시나리오의 `complete`, docs/findings.md)
+        await expect(page.getByRole("button", { name: /^유휴 · 1/ })).toBeVisible({ timeout: 30_000 });
+        await page.getByRole("button", { name: /리서처, 쉬는 중$/ }).click();
         await expect(page).toHaveURL(/[?&]session=[0-9a-f-]{36}/);
         await expect(page.getByRole("button", { name: "세션 목록으로" })).toBeVisible();
         await expect(page.getByText("20대", { exact: false }).last()).toBeVisible();
-        // 끝난 세션에는 「완료하기」가 서지 않고, 리서처에게 답할 입력칸은 선다(답하면 스레드를 다시 연다)
+        await page.getByRole("button", { name: "완료하기" }).click();
+        // 끝낸 세션에는 「완료하기」가 서지 않고, 리서처에게 답할 입력칸은 선다(답하면 스레드를 다시 연다). 목록에서는 「해결됨」에 선다
         await expect(page.getByRole("button", { name: "완료하기" })).toHaveCount(0);
         await expect(page.getByRole("textbox").last()).toHaveAttribute("placeholder", /리서처에게 답하기/);
+        await page.getByRole("button", { name: "세션 목록으로" }).click();
+        await expect(page.getByRole("button", { name: /^해결됨 · 1/ })).toBeVisible();
 
         // 가운데(첫 대화 칸): 하모니가 끝난 스레드의 알림으로 다시 실행되어 정리하고 턴을 마친다
         await expect(transcript(page).first()).toContainText("끝난 스레드를 보고 다시 실행했어요");
