@@ -3,6 +3,7 @@
 import { startTransition, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
+import type { RootTaskCard } from "@os-playground/agents";
 import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { fold, isBusy, type TurnOptions } from "@os-playground/session";
 
@@ -15,8 +16,10 @@ import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
 import { paths } from "@/lib/paths";
 import { useSessionEvents } from "@/lib/useSessionEvents";
+import { cardSlots, turnMarks } from "@/lib/taskCards";
 import { useViewer } from "@/lib/useViewer";
 
+import { TaskCardLines } from "./TaskCardLines";
 import { useAnswers } from "./useAnswers";
 
 /**
@@ -28,6 +31,8 @@ import { useAnswers } from "./useAnswers";
  * ⚠ 첨부는 아직 채널로 보내지 못한다. 첨부가 있으면 보내지 않고 알린다. `@` 멘션도 아직 이 입력칸에서 찾지 않는다.
  * ⚠ 팀원의 세션은 오른쪽 「세션」 탭에 선다. 코디네이터가 `thread.open` 으로 연 세션도 같다.
  * ⚠ 다른 사람이 만든 프로젝트는 보기만 한다(2026-11-18, `viewOnly`). 입력칸 대신 「보기만 할 수 있어요」가 서고 승인 카드에 단추가 없다.
+ * ⚠ 이 대화가 채널 본문이라 뿌리 작업의 한 줄 카드(2026-11-23, 보드 4단계)를 그 작업이 마지막으로 바뀐 때의 자리에 끼운다(`cardSlots`). 이벤트의 시각은
+ *    채널 세션이 열린 때부터 잰 값이라 열린 때(`startedAt`)가 함께 온다. 채널 세션이 아직 없으면 카드는 소개 아래에 선다.
  */
 interface PaneProps
 {
@@ -37,6 +42,8 @@ interface PaneProps
     readonly intro: ReactNode;
     /** 다른 사람이 만든 프로젝트라 보기만 한다. 서버도 같은 규칙으로 막는다 */
     readonly viewOnly: boolean;
+    /** 뿌리 작업의 카드와 담당자의 이름. 누르면 그 작업의 스레드 패널을 연다 */
+    readonly cards: { readonly list: ReadonlyArray<RootTaskCard>; readonly names: Readonly<Record<string, string>>; readonly onOpen: (taskId: string) => void };
 }
 
 function ViewOnlyDock()
@@ -102,14 +109,17 @@ function Dock({ projectId, coordinator, busy, sessionId, excerpts, onExcerptsCha
 }
 
 /** 채널 세션이 있는 가운데. 그 세션의 이벤트를 받아 대화로 그린다 */
-export function CoordinatorSession({ sessionId, ...props }: PaneProps & { readonly sessionId: string })
+export function CoordinatorSession({ sessionId, startedAt, ...props }: PaneProps & { readonly sessionId: string; readonly startedAt: string | undefined })
 {
     const router = useRouter();
     const { events, lost } = useSessionEvents(sessionId);
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
+    const marks = useMemo(() => turnMarks(events), [events]);
     const answers = useAnswers(sessionId);
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
+    const { list, names, onOpen } = props.cards;
+    const between = new Map([...cardSlots(list, marks, startedAt, view.turns.length)].map(([slot, cards]) => [slot, <TaskCardLines key={slot} cards={cards} names={names} onOpen={onOpen} />] as const));
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -122,6 +132,7 @@ export function CoordinatorSession({ sessionId, ...props }: PaneProps & { readon
                         : (
                             <Transcript
                                 view={view}
+                                between={between}
                                 {...(viewer === undefined ? {} : { viewer })}
                                 viewOnly={props.viewOnly}
                                 actions={{
@@ -154,7 +165,10 @@ export function CoordinatorIdle(props: PaneProps)
         <div className="flex h-full min-h-0 flex-col">
             {props.header}
             <StagePane>
-                <div className="flex-1">{props.intro}</div>
+                <div className="flex-1">
+                    {props.intro}
+                    {props.cards.list.length === 0 ? null : <div className="mx-auto w-full max-w-3xl px-4 pt-4"><TaskCardLines cards={props.cards.list} names={props.cards.names} onOpen={props.cards.onOpen} /></div>}
+                </div>
             </StagePane>
             {props.viewOnly ? <ViewOnlyDock /> : <Dock projectId={props.projectId} coordinator={props.coordinator} busy={false} sessionId={undefined} excerpts={excerpts} onExcerptsChange={setExcerpts} onSent={() => startTransition(() => router.refresh())} />}
         </div>

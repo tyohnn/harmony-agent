@@ -26,6 +26,10 @@
     "apps/shell/e2e/apps.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/board.spec.ts": {
+        "tests": 1,
+        "why": "보드 탭에서 작업을 누르면 같은 오른쪽 칸이 그 작업의 스레드 패널로 바뀌고 주소(?tab=board&task=)에 남아 다시 열어도 되살아나는 것, 손잡이의 Server Action 뒤 서버가 다시 그려 머리가 바뀌는 것, 가운데 대화의 뿌리 작업 카드가 같은 패널을 여는 것은 브라우저의 주소 상태와 refresh 가 만나야 보인다. 규칙은 shell 의 board.test.ts 「진행 중은 완료하기가 앞에 서고…」 · 「사람이 담당했거나 스레드가 없거나…작업의 내용을 연다」와 taskCards.test.ts 「카드는 그 뿌리 작업이 마지막으로 바뀐 때까지 선 턴 뒤에 선다…」, projectTabs.test.ts 「주소가 보드 탭이나 작업을 가리키면 보드 탭으로 연다…」가 잰다"
+    },
     "apps/shell/e2e/browser.spec.ts": {
         "tests": 1,
         "why": "13b 의 곁칸. 브라우저가 WebSocket 으로 받은 JPEG 를 캔버스에 그리고, 실제 배치에서 누른 점을 페이지의 좌표로 되돌려 보내는지는 아래층이 보지 못한다. 좌표와 입력의 꼴은 창의 `browserStream.test.ts`, 열쇠와 판정은 커널의 `browser.test.ts` · `runner/browser-gate.test.ts` 가 잰다"

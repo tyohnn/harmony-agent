@@ -5,7 +5,7 @@ import { personOf, type KernelConfig } from "./config";
 import { actOnTask, createProjectTask, projectTasks, withReadiness, type TaskDraft, type TaskOutcome } from "./tasks";
 
 /**
- * 사람의 보드 창구(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 창의 `/api/projects/[id]/tasks` 가 호출한다. 보드 화면은 4단계라 아직 창구만 있다.
+ * 사람의 보드 창구(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 창의 `/api/projects/[id]/tasks` 가 호출하고, 보드 화면(4단계)이 이것을 읽고 고친다.
  *
  * ⚠ **판정은 에이전트의 작업 도구와 같은 길(`createProjectTask` · `actOnTask`)을 지난다.** 사람은 무엇이든 하지만(프로젝트를 다루는 사람이 한 명이다),
  *    그 사람은 그 프로젝트를 만든 사람이어야 한다(`canEditPurpose`, 다른 조직원은 보기만 한다 `view-only`, 2026-11-18).
@@ -18,7 +18,37 @@ export interface ProjectBoard
     readonly cards: ReadonlyArray<RootTaskCard>;
     /** 호출한 사람이 보드를 고칠 수 있는가 */
     readonly editable: boolean;
+    /**
+     * 작업에 선 쪽(담당자 · 담당 후보 · 만든 이)의 이름. 번호(사람의 번호 · 고용한 에이전트의 번호)가 키다(2026-11-23, 4단계).
+     * 화면이 번호를 사람에게 보이지 않고 이름으로 부르게 싣는다. 조직에서 빠진 쪽은 없다
+     */
+    readonly names: Readonly<Record<string, string>>;
 }
+
+/** 작업에 선 쪽의 번호. 담당자 · 담당 후보 · 만든 이 */
+const actorIdsOf = (tasks: ReadonlyArray<Task>): ReadonlySet<string> =>
+    new Set(tasks.flatMap((task) => [
+        ...[task.assignee, task.createdBy].flatMap((actor) => (actor === undefined ? [] : [actor.type === "user" ? actor.userId : actor.instanceId])),
+        ...(task.candidateId === undefined ? [] : [task.candidateId]),
+    ]));
+
+const namesOf = async (tasks: ReadonlyArray<Task>, config: KernelConfig): Promise<Readonly<Record<string, string>>> =>
+{
+    const ids = actorIdsOf(tasks);
+
+    if (ids.size === 0)
+    {
+        return {};
+    }
+
+    const [instances, members] = await Promise.all([config.store.listAgentInstances(config.tenantId), config.store.listMembers(config.tenantId)]);
+    const named = [
+        ...instances.map((instance) => [instance.id, instance.name] as const),
+        ...members.flatMap((member) => (member.name === undefined ? [] : [[member.userId, member.name] as const])),
+    ];
+
+    return Object.fromEntries(named.filter(([id]) => ids.has(id)));
+};
 
 const scopeOf = (projectId: string): ChannelScope => ({ kind: "project", projectId });
 
@@ -35,7 +65,7 @@ export const projectBoard = async (projectId: string, config: KernelConfig): Pro
 
     const tasks = await projectTasks(projectId, config);
 
-    return { tasks: tasks.map((task) => withReadiness(task, tasks)), cards: rootTaskCards(tasks), editable: canEditPurpose(config.principal, scope, roster) };
+    return { tasks: tasks.map((task) => withReadiness(task, tasks)), cards: rootTaskCards(tasks), editable: canEditPurpose(config.principal, scope, roster), names: await namesOf(tasks, config) };
 };
 
 export type BoardChange =

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import {
@@ -38,6 +38,8 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
  * ⚠ **승인 카드는 그 턴을 시작한 사람만 누른다(12b).** 남이 시작한 턴이면 단추 없이 「… 님의 승인을 기다리고 있어요」로 선다
  *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 단추를 잠근다. 다른 사람이 만든 프로젝트의 대화(`viewOnly`)는 누가 시작했든 단추가 서지
  *    않는다(2026-11-18).
+ * ⚠ 대화 사이에 끼우는 줄(`between`, 2026-11-23): 키 `k` 의 줄은 턴 `k` 개 뒤에 선다(0 이면 맨 앞, 턴 수면 맨 끝). 프로젝트 화면이 뿌리 작업의 카드를
+ *    그 작업이 바뀐 때의 자리에 끼운다(`lib/taskCards.ts`).
  */
 export interface TranscriptActions
 {
@@ -63,7 +65,7 @@ interface Selection
     readonly left: number;
 }
 
-export function Transcript({ view, runningSince, background, actions, viewer, viewOnly = false }: {
+export function Transcript({ view, runningSince, background, actions, viewer, viewOnly = false, between }: {
     readonly view: SessionView;
     readonly runningSince?: number;
     /** 들어온 사람의 번호. 승인 카드가 내가 시작한 턴인지 가린다 */
@@ -73,6 +75,8 @@ export function Transcript({ view, runningSince, background, actions, viewer, vi
     /** 이번 턴에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
+    /** 대화 사이에 끼우는 줄. 키는 그 앞에 선 턴의 수다 */
+    readonly between?: ReadonlyMap<number, ReactNode>;
 })
 {
     const area = useRef<HTMLDivElement>(null);
@@ -114,42 +118,46 @@ export function Transcript({ view, runningSince, background, actions, viewer, vi
                     <MessageScrollerViewport aria-label="대화">
                         <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-6">
                             {view.turns.map((turn, index) => (
-                                <MessageScrollerItem key={turn.id} messageId={turn.id} scrollAnchor={turn.kind === "said"}>
-                                    {turn.kind === "said"
-                                        ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} {...(turn.relay === undefined ? {} : { relay: turn.relay })} {...(turn.person === undefined ? {} : { person: turn.person })} sessionFile={actions.sessionFile} />
-                                        : null}
-                                    {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
-                                    {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} /></> : null}
-                                    {turn.kind === "approval" && turn.decision === undefined
-                                        ? (
-                                            <ApprovalCard
-                                                toolName={turn.toolName}
-                                                input={turn.input}
-                                                canAlwaysAllow={turn.canAlwaysAllow}
-                                                {...(turn.rules === undefined ? {} : { rules: turn.rules })}
-                                                {...(turn.widening === undefined ? {} : { widening: turn.widening })}
-                                                pending={actions.answering.has(turn.requestId) || sideOf(turn.startedBy) === "unknown"}
-                                                onAnswer={(decision) => actions.answer(turn.requestId, decision)}
-                                                {...noteOf(turn.startedBy, "승인")}
-                                            />
-                                        )
-                                        : null}
-                                    {turn.kind === "question"
-                                        ? (turn.answers === undefined
+                                <Fragment key={turn.id}>
+                                    {between?.has(index) === true ? <MessageScrollerItem messageId={`between-${index}`}>{between.get(index)}</MessageScrollerItem> : null}
+                                    <MessageScrollerItem messageId={turn.id} scrollAnchor={turn.kind === "said"}>
+                                        {turn.kind === "said"
+                                            ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} {...(turn.relay === undefined ? {} : { relay: turn.relay })} {...(turn.person === undefined ? {} : { person: turn.person })} sessionFile={actions.sessionFile} />
+                                            : null}
+                                        {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
+                                        {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} /></> : null}
+                                        {turn.kind === "approval" && turn.decision === undefined
                                             ? (
-                                                <QuestionCard
-                                                    questions={turn.questions}
+                                                <ApprovalCard
+                                                    toolName={turn.toolName}
+                                                    input={turn.input}
+                                                    canAlwaysAllow={turn.canAlwaysAllow}
+                                                    {...(turn.rules === undefined ? {} : { rules: turn.rules })}
+                                                    {...(turn.widening === undefined ? {} : { widening: turn.widening })}
                                                     pending={actions.answering.has(turn.requestId) || sideOf(turn.startedBy) === "unknown"}
-                                                    onAnswer={(answers) => actions.answerQuestion(turn.requestId, answers)}
-                                                    {...noteOf(turn.startedBy, "답")}
+                                                    onAnswer={(decision) => actions.answer(turn.requestId, decision)}
+                                                    {...noteOf(turn.startedBy, "승인")}
                                                 />
                                             )
-                                            : <AnsweredQuestion questions={turn.questions} answers={turn.answers} skipped={turn.skipped === true} />)
-                                        : null}
-                                    {turn.kind === "changes" ? <ChangesCard files={turn.files} onOpen={(path) => actions.openChanges(turn.id, path)} /> : null}
-                                    {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
-                                </MessageScrollerItem>
+                                            : null}
+                                        {turn.kind === "question"
+                                            ? (turn.answers === undefined
+                                                ? (
+                                                    <QuestionCard
+                                                        questions={turn.questions}
+                                                        pending={actions.answering.has(turn.requestId) || sideOf(turn.startedBy) === "unknown"}
+                                                        onAnswer={(answers) => actions.answerQuestion(turn.requestId, answers)}
+                                                        {...noteOf(turn.startedBy, "답")}
+                                                    />
+                                                )
+                                                : <AnsweredQuestion questions={turn.questions} answers={turn.answers} skipped={turn.skipped === true} />)
+                                            : null}
+                                        {turn.kind === "changes" ? <ChangesCard files={turn.files} onOpen={(path) => actions.openChanges(turn.id, path)} /> : null}
+                                        {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
+                                    </MessageScrollerItem>
+                                </Fragment>
                             ))}
+                            {between?.has(view.turns.length) === true ? <MessageScrollerItem messageId={`between-${view.turns.length}`}>{between.get(view.turns.length)}</MessageScrollerItem> : null}
                             {background === undefined
                                 ? null
                                 : (

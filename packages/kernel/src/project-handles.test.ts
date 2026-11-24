@@ -123,6 +123,19 @@ describe("프로젝트의 나머지 손잡이", () =>
         expect(await channelPurpose(channel, me)).toMatchObject({ purpose: "20대 캠퍼에게 알린다", editable: true });
     });
 
+    it("보드는 작업에 선 담당자 · 담당 후보 · 만든 이의 이름을 번호와 함께 싣는다 — 화면이 번호를 사람에게 보이지 않고 이름으로 부르게", async () =>
+    {
+        const projectId = channel.kind === "project" ? channel.projectId : "";
+        // ⚠ 담당 후보가 있는 할 일은 작업 감시자가 그 후보에게 맡길 수 있어 담당자는 단언하지 않는다. 만든 이(나)와 후보(리서처)는 늘 선다
+        expect(await changeBoard(projectId, { kind: "create", draft: { title: "이름 보기", candidateId: researcher } }, me)).toMatchObject({ kind: "ok" });
+
+        const names = (await projectBoard(projectId, colleague))?.names ?? {};
+
+        expect(names[myId()]).toBe(me.principal.kind === "person" ? me.principal.name : "");
+        expect(names[researcher]).toBe("리서처");
+        expect(names[COLLEAGUE_USER.id]).toBeUndefined();
+    });
+
     it("프로젝트의 규칙 · 트리거 · 웹훅 비밀 · 에이전트 더하기와 빼기는 만든 사람만 하고, 다른 조직원은 보기만 한다(view-only)", async () =>
     {
         const projectId = channel.kind === "project" ? channel.projectId : "";

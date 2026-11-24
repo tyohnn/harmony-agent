@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { openedFrom } from "@/lib/driveOpen";
 import { sessionOfThread, projectSessionGroups } from "@/lib/projectSessions";
-import { initialTab } from "@/lib/projectTabs";
+import { initialTab, TASK_PARAM } from "@/lib/projectTabs";
 import { paramsOf } from "@/lib/urlState";
 
 import { PageTransition } from "@/components/screen/PageTransition";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "프로젝트" };
 
 /**
  * 프로젝트. 가운데는 코디네이터, 오른쪽은 「세션 · 에이전트 · 드라이브 · 앱 · 설정」 탭이다(`ProjectWorkspace`, 2026-11-18).
- * 오른쪽에 연 세션은 `?session=`, 서버가 읽는 탭은 `?tab=`, 연 파일은 `?file=` 이다.
+ * 오른쪽에 연 세션은 `?session=`, 탭은 `?tab=`(보드는 서버가 따로 읽지 않는다), 보드에 연 작업은 `?task=`, 연 파일은 `?file=` 이다.
  *
  * 본문 · 파일 · 머리(고정 · 연 때) · 구성원 · 연 탭(`?tab=`, `loadProjectTab`)의 값은 서버가 읽어 넘긴다(`.claude/rules/data-fetching.md`).
  *
@@ -53,5 +53,5 @@ async function ProjectLoader({ params, searchParams }: { readonly params: Promis
     // ⚠ 받은편지함의 「스레드 보기」는 `?thread=` 로 보낸다. 그 스레드의 세션을 「세션」 탭에 연다
     const session = query.get("session") ?? (view.feed.ok ? sessionOfThread(projectSessionGroups(view.feed.value.posts), query.get("thread") ?? undefined) : undefined);
 
-    return <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} tabs={tabs} choices={choices} session={session} initial={initialTab(query)} />;
+    return <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} tabs={tabs} choices={choices} session={session} task={query.get(TASK_PARAM) ?? undefined} initial={initialTab(query)} />;
 }
