@@ -4,7 +4,7 @@ import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres DB 의 세션을 잇는 예약(`os.session_wake`, `20261106005000`). 채널의 계획(`os.plan_item`)은 2026-11-23 에 뿌리 작업으로 옮겨
- * (`20261123002000_plan_items_to_tasks.sql`) 더 읽고 쓰지 않는다. 표는 다음 PR 에서 지운다. `postgres-store.ts` 가 같은 풀을 넘겨
+ * (`20261123002000_plan_items_to_tasks.sql`) 더 읽고 쓰지 않고, 표는 `20261124001000_drop_old_tables.sql` 이 지웠다. `postgres-store.ts` 가 같은 풀을 넘겨
  * 이 메서드들을 DB 에 펼친다. 규칙은 메모리 DB(`memory-agenda.ts`)와 같고 계약 테스트 한 벌로 잰다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
