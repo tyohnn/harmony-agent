@@ -192,5 +192,6 @@ describe.skipIf(url === undefined)("Postgres 에서 하모니를 조직마다 �
             await admin.query(`drop database ${name} with (force)`);
             await admin.end();
         }
-    });
+    // ⚠ 새 DB 에 마이그레이션을 모두 붓는다. 나란히 도는 turbo 에서는 기본 5초를 넘는다(`postgres-drop-teams.test.ts` 와 같다)
+    }, 120_000);
 });
