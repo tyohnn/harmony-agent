@@ -2,7 +2,7 @@ import type { Actor } from "./roster";
 import type { Task } from "./task";
 
 /**
- * 채널의 계획(`plan_item`, 2026-11-06)을 프로젝트 보드의 뿌리 작업으로 옮기기(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 파일 DB 가 열 때마다
+ * 채널의 계획(옛 표 `plan_item`, 2026-11-06. 표는 2026-11-24 에 지웠다)을 프로젝트 보드의 뿌리 작업으로 옮기기(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 파일 DB 가 열 때마다
  * 호출하고, Postgres 는 같은 일을 마이그레이션(`20261123002000_plan_items_to_tasks.sql`)이 한다. 두 길이 같은 규칙이다.
  *
  * ⚠ **상태는 할 일(pending) → 할 일, 하는 중(in_progress) → 진행 중과 그 맡은 이를 담당자로, 끝남(completed) → 완료다.** 맡은 이 없이 하는 중이던 줄은
