@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { sandboxHost, sandboxName } from "./sandbox";
-import { AGENT_DESKTOP_VERSION, DESKTOP_ENV, DESKTOP_GUIDE, DESKTOP_INSTALL_HOSTS } from "./sandbox-desktop";
+import { AGENT_DESKTOP_VERSION, DESKTOP_ENV, DESKTOP_GUIDE, DESKTOP_INSTALL_HOSTS, DESKTOP_STAMP } from "./sandbox-desktop";
 import { INSTALL_LOCK } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_PATHS } from "./sandbox-port";
 import { sandboxBrowserHost } from "./sandbox-browser";
@@ -45,7 +45,7 @@ describe("자리의 데스크톱", () =>
 
         expect(afterFirst).toBe(1);
         expect(installs(fake)).toHaveLength(1);
-        expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.desktop}/version`)).toBe(AGENT_DESKTOP_VERSION);
+        expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.desktop}/version`)).toBe(DESKTOP_STAMP);
 
         const allowed = fake.policies.map((policy) => (policy === "allow-all" ? ["*"] : policy.allow));
 
@@ -162,5 +162,44 @@ describe("자리의 데스크톱", () =>
         expect(fake.spawned).toHaveLength(1);
         expect(fake.spawned[0]?.env).not.toHaveProperty("DBUS_SESSION_BUS_ADDRESS");
         expect(startPrompt(fake)).not.toContain(DESKTOP_GUIDE);
+    });
+
+    it("기본 앱(텍스트 편집기 · 파일 관리자 · 계산기 · 터미널 · LibreOffice 문서 · 표 · 발표)과 VNC 서버를 데스크톱과 함께 root 로 깐다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await openTurn(fake);
+
+        const packages = installs(fake)[0];
+
+        expect(packages?.sudo).toBe(true);
+        expect(packages?.args).toEqual(expect.arrayContaining(["mousepad", "pcmanfm", "galculator", "lxterminal", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-gtk3", "x11vnc"]));
+    });
+
+    it("까는 꾸러미가 바뀌면 이미 깐 자리도 다음 턴에 다시 깐다 — 표지가 꾸러미 목록을 담는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const name = sandboxName("os-test", seat.key);
+
+        // 앱이 없던 때의 표지(agent-desktop 의 버전만)를 남긴 자리
+        fake.disks.set(name, new Map([[`${SANDBOX_PATHS.desktop}/version`, AGENT_DESKTOP_VERSION]]));
+        await openTurn(fake);
+
+        expect(installs(fake)).toHaveLength(1);
+        expect(fake.disks.get(name)?.get(`${SANDBOX_PATHS.desktop}/version`)).toBe(DESKTOP_STAMP);
+        expect(DESKTOP_STAMP).not.toBe(AGENT_DESKTOP_VERSION);
+    });
+
+    it("VNC 서버(누르는 쪽 · 보기 전용 쪽)는 에이전트 사용자로 127.0.0.1 에서만 듣고, 이미 떠 있으면 다시 띄우지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await openTurn(fake);
+
+        const start = fake.runs.find((run) => run.user === SANDBOX_AGENT.name && run.args.join(" ").includes("x11vnc"));
+        const script = start?.args.join(" ") ?? "";
+
+        expect(script).toContain('pgrep -u os-agent -f "^x11vnc .*-rfbport 5900 " >/dev/null || { setsid nohup x11vnc -display :99 -localhost -rfbport 5900 -forever -shared -nopw -quiet >');
+        expect(script).toContain('pgrep -u os-agent -f "^x11vnc .*-rfbport 5901 " >/dev/null || { setsid nohup x11vnc -display :99 -localhost -rfbport 5901 -forever -shared -nopw -quiet -viewonly >');
     });
 });

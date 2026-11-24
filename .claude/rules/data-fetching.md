@@ -76,7 +76,7 @@ paths:
   (`lib/sessionRefresh.ts` 의 수 · `components/session/useServerRefresh.ts`, 이벤트마다 읽지 않는다). 이벤트 흐름이 지난 이벤트부터 흘려보내므로 턴을 마친 세션을 열면 한 번 다시 읽는다.
   ⚠ **첨부가 있는 말 · 첫 메시지는 큰 몸 예외로 브라우저가 창구를 그대로 호출한다**(첨부는 base64 로 JSON 몸에 실려 파일 하나가 20MB 까지라 액션의 몸 한도(1MB)와 Vercel 의 4.5MB 를 넘는다. 서명한 올리기 주소로 옮길 몫).
   첨부가 없을 때만 액션이고 어느 길인지는 `components/session/sendDraft.ts` 가 선택한다. `next.config.ts` 의 액션 몸 한도는 올리지 않는다.
-  실시간(`useSessionEvents`) · 원격 브라우저 · 앱 화면의 다리 · 연 뒤 읽는 「파일」 사이드 패널(`FilesPanel`)은 그대로 두었다.
+  실시간(`useSessionEvents`) · 원격 브라우저 · 원격 데스크톱(`DesktopPanel`, 열 때마다 새 보기 키를 받는다) · 앱 화면의 다리 · 연 뒤 읽는 「파일」 사이드 패널(`FilesPanel`)은 그대로 두었다.
 - 연 파일의 공유 · 링크 · 공유한 화면 · 앱 화면의 댓글(2026-11-12): 연 파일을 읽을 때(`loadOpenFile`) 「공유」 화면(`shares`)과 링크 파일(`.link`)의 처음 연 결과(`link`)도 함께 읽어 넘기고
   (공유받은 파일과 지난 버전은 읽지 않는다), 공유하기 · 공유 끊기 · 선택한 앱으로 열기(「항상 이 앱으로 열기」 포함)는 `driveActions.ts` 의 Server Action 이다. 링크를 처음 여는 창구(`POST /api/drive/open`)는
   선택한 앱이 없으면 아무것도 저장하지 않아 서버 읽기에서 그대로 호출한다. 「다른 앱으로 열기」(기억을 삭제하고 다시 읽는다)와 「앱으로 열기」를 누른 뒤의 파일 방식 읽기는 누른 뒤 읽기라 그대로 둔다.

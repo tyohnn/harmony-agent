@@ -175,6 +175,7 @@ export const paths = {
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
     /** 세션의 자리에 뜬 브라우저를 여는 창구(13b). 스트림 주소와 보기 키를 받는다 */
     browserApi: (id: string): string => `/api/sessions/${enc(id)}/browser`,
+    desktopApi: (id: string): string => `/api/sessions/${enc(id)}/desktop`,
     queueApi: (id: string, queueId: string): string => `/api/sessions/${enc(id)}/queue/${enc(queueId)}`,
     /** 백그라운드 작업 하나를 멈추는 창구 */
     taskStopApi: (id: string, taskId: string): string => `/api/sessions/${enc(id)}/tasks/${enc(taskId)}/stop`,

@@ -9,6 +9,7 @@ import { runnerKind } from "./kind";
 import { processHost } from "./local";
 import { sandboxHost, type SandboxHostOptions } from "./sandbox";
 import { sandboxBrowserHost } from "./sandbox-browser";
+import { sandboxDesktopHost } from "./sandbox-desktop-host";
 import { vercelCredentials, vercelSandboxes } from "./vercel-sandbox";
 
 /**
@@ -72,9 +73,9 @@ export const runnerHost = (config: Pick<KernelConfig, "root">, env: NodeJS.Proce
                 required: requiredHosts(env),
             };
 
-            return withBrowser(sandboxHost(options), browserHostOf(options, env));
+            return { ...withBrowser(sandboxHost(options), browserHostOf(options, env)), desktop: sandboxDesktopHost(options) };
         }
     }
 };
 
-export type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, BrowserViewer, RunnerHost, RunnerLink, RunnerSeat } from "./host";
+export type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, BrowserViewer, DesktopEndpoint, DesktopHost, DesktopViewer, RunnerHost, RunnerLink, RunnerSeat } from "./host";

@@ -1,6 +1,6 @@
 import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 
-import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
+import { GATE_PORT, STREAM_PORT, viewersFileWith, type ViewerEntry } from "./browser-gate";
 import { queued } from "./queued";
 import type { BrowserAction, BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
 import { BROWSER_DAEMON_ENV, BROWSER_EXECUTABLE, BROWSER_INSTALL_HOME, openRequest, sandboxName, type SandboxHostOptions } from "./sandbox";
@@ -161,28 +161,52 @@ const ensureStream = async (machine: SandboxMachine): Promise<void> =>
     }
 };
 
-/** 문지기가 포트를 듣고 있지 않으면 띄운다 */
-const ensureGate = async (machine: SandboxMachine): Promise<void> =>
+/** 문지기 프로세스의 명령줄(명령줄의 맨 앞에 묶어 찾는다) */
+const GATE_PROCESS = "^node .*runner.mjs browser-gate";
+
+/** 떠 있는 문지기가 어느 실행기 묶음으로 떴는지 적는 표지. 기본 사용자의 자리다 */
+export const GATE_VERSION_FILE = `${SANDBOX_PATHS.browser}/gate.version`;
+
+/**
+ * 문지기가 포트를 듣고 있지 않으면 띄운다. 듣고 있어도 자리에 깔린 실행기 묶음(`.runner/version`)과 다른 묶음으로 떠 있으면 내리고 다시 띄운다.
+ * ⚠ 옛 문지기는 데스크톱(2026-11-23)을 모른다. 문지기는 샌드박스가 켜져 있는 동안 살아서, 묶음이 바뀌어도 저절로 바뀌지 않는다.
+ */
+export const ensureGate = async (machine: SandboxMachine): Promise<void> =>
 {
+    const bundle = (await machine.readFile(`${SANDBOX_PATHS.runner}/version`))?.trim() ?? "";
     const listening = await machine.run("bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}`], {});
 
     if (listening.exitCode === 0)
     {
-        return;
+        if ((await machine.readFile(GATE_VERSION_FILE))?.trim() === bundle)
+        {
+            return;
+        }
+
+        // ⚠ 명령줄의 맨 앞에 묶는다. 이 스크립트의 명령줄에도 같은 글이 들어 있다.
+        //    옛 문지기가 내려간 것을 확인하지 못하면 던진다. 표지를 새것으로 적은 채 옛 문지기가 남으면 다음 열기도 그것을 쓴다(보안 리뷰 2026-11-23)
+        await ensured(machine, "bash", ["-c", [
+            `pkill -f "${GATE_PROCESS}"`,
+            `for _ in $(seq 50); do pgrep -f "${GATE_PROCESS}" >/dev/null || exit 0; sleep 0.1; done`,
+            "exit 1",
+        ].join("\n")], {});
     }
 
     await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`, "browser-gate"], {
         cwd: SANDBOX_PATHS.browser,
         env: { HOME: SANDBOX_DEFAULT_HOME, OS_BROWSER_GATE_PORT: String(GATE_PORT), OS_BROWSER_STREAM_PORT: String(STREAM_PORT), OS_BROWSER_VIEWERS: VIEWERS_FILE },
     });
+    // 새 문지기가 포트를 잡은 뒤에 표지를 적는다
+    await ensured(machine, "bash", ["-c", `for _ in $(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}) 2>/dev/null && exit 0; sleep 0.1; done\nexit 1`], {});
+    await machine.writeFiles([{ path: GATE_VERSION_FILE, content: utf8(bundle) }]);
 };
 
-/** 보기 목록에 이 사람의 키(해시)를 더한다. 만료된 줄은 걷는다 */
-const allowViewer = async (machine: SandboxMachine, request: BrowserOpenRequest): Promise<void> =>
+/** 보기 목록에 이 사람의 키(해시)를 더한다. 만료된 줄은 걷는다. 브라우저와 데스크톱이 같은 목록을 쓴다 */
+export const allowViewer = async (machine: SandboxMachine, viewer: ViewerEntry, now: number): Promise<void> =>
 {
     const existing = await machine.readFile(VIEWERS_FILE);
 
-    await machine.writeFiles([{ path: VIEWERS_FILE, content: utf8(viewersFileWith(existing, request.viewer, request.now)) }]);
+    await machine.writeFiles([{ path: VIEWERS_FILE, content: utf8(viewersFileWith(existing, viewer, now)) }]);
 };
 
 /**
@@ -202,7 +226,7 @@ export const navigationReason = (url: string, output: string): string =>
 };
 
 /** `https://…` 의 공개 주소를 WebSocket 의 주소로 */
-const streamUrlOf = (domain: string): string => domain.replace(/^http/u, "ws");
+export const streamUrlOf = (domain: string): string => domain.replace(/^http/u, "ws");
 
 export const OLD_SANDBOX_REASON = "이 세션의 컴퓨터에서는 브라우저를 켤 수 없어요. 브라우저가 생기기 전에 세운 컴퓨터예요.";
 
@@ -232,7 +256,7 @@ export const OPEN_FAILED_REASON = "브라우저를 켜지 못했어요. 잠시 �
  * 자리마다 열기를 줄 세운다. 운영은 요청마다 호스트를 새로 만들므로(`runnerHost`) 줄은 서버 프로세스에 하나다.
  * 키는 샌드박스 이름이라 요청마다의 상태를 담지 않는다.
  */
-const seatTurns = queued();
+export const seatTurns = queued();
 
 export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost =>
 {
@@ -301,7 +325,7 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
         }
 
         await ensureStream(machine);
-        await allowViewer(machine, request);
+        await allowViewer(machine, request.viewer, request.now);
         await ensureGate(machine);
 
         if (request.navigate !== undefined)

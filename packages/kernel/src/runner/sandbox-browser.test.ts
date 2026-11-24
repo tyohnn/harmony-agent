@@ -190,7 +190,8 @@ describe("자리의 브라우저(13b)", () =>
         expect(frozen).toBeLessThan(at((step) => step.startsWith("network ")));
         expect(widened).toBeGreaterThan(frozen);
         expect(thawed).toBeGreaterThan(restored);
-        expect(fake.runs.filter((run) => run.args.join(" ").includes("pkill")).every((run) => run.sudo)).toBe(true);
+        // 에이전트 사용자를 멈추고 움직이는 것은 root 다(기본 사용자의 문지기를 내리는 pkill 은 그 사용자로 한다)
+        expect(fake.runs.filter((run) => run.args.join(" ").includes(`pkill -STOP -u ${SANDBOX_AGENT.name}`) || run.args.join(" ").includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`)).every((run) => run.sudo)).toBe(true);
         // ⚠ 넓힌 동안에는 에이전트 사용자로 아무것도 실행하지 않는다. Chromium 도 기본 사용자가 에이전트 밖의 자리에 받는다
         expect(fake.steps.slice(frozen, thawed).filter((step) => step.startsWith(`run[${SANDBOX_AGENT.name}]`))).toEqual([]);
     });
