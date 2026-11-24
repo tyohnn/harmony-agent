@@ -32,7 +32,7 @@ export const RecordingHeader = Schema.Struct({
     /** 이 세션이 실물로 실행됐는지 녹화를 재생했는지. 세션 기록(`.sessions/log`)에만 적는다 */
     mode: Schema.optionalKey(Schema.Literals(["real", "replay"])),
     /**
-     * 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`). 채널마다 하나다(10c-5). `day` 는 채널마다 하루에 하나이던 때(10c-4)의
+     * 코디네이터의 채널 세션이면 그 채널(`project:<번호>`, 2026-11-20 전의 녹화는 `team:<번호>` 도). 채널마다 하나다(10c-5). `day` 는 채널마다 하루에 하나이던 때(10c-4)의
      * 세션에만 있는 옛 칸이다(그 채널의 시간대로 센 `2026-11-05`). `mode` 처럼 세션 기록에만 적고 녹화 파일에는 적지 않는다
      */
     channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.optionalKey(Schema.String) })),

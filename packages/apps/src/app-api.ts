@@ -28,9 +28,9 @@ export const readMemoryWrite = (input: unknown): Read<MemoryWrite> =>
     return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, reason: "쓸 것은 경로와 내용(삭제하려면 null)으로 보내 주세요." };
 };
 
-const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
+const SPACE = /^(org|project:[^\s:]+)$/;
 
-/** 드라이브 공간의 글(`org` · `team:<번호>` · `project:<번호>`)인가. 시스템 도구와 같은 꼴이다 */
+/** 드라이브 공간의 글(`org` · `project:<번호>`)인가. 팀 공간(`team:`)은 2026-11-23 에 표째 지워 받지 않는다 */
 export const validSpaceId = (space: string): boolean => SPACE.test(space);
 
 const DriveWrite = Schema.Struct({

@@ -121,6 +121,7 @@ export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permissio
 export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
 export { narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, type ToggleItem, type ToggleKind, type ToggleSeat, type TurnedOff } from "./toggle";
 export type { StoredToggle, ToggleStore } from "./store-toggles";
+export type { ByteSweepStore, QueuedByte, QueuedSweep } from "./store-byte-sweep";
 export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";

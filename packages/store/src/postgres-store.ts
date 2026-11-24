@@ -25,6 +25,7 @@ import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresPermissionRules } from "./postgres-permission-rules";
 import { postgresToggles } from "./postgres-toggles";
+import { postgresByteSweep } from "./postgres-byte-sweep";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
@@ -331,6 +332,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresBrowser(db),
         ...postgresPermissionRules(db),
         ...postgresToggles(db),
+        ...postgresByteSweep(db),
         ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
         ...postgresOrgSkills(db),

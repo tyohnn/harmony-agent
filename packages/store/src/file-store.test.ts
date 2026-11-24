@@ -223,6 +223,10 @@ describe("파일 DB", () =>
         expect(await store.getChannelMessage(tenantId, "m1")).toBeUndefined();
         expect(await store.getChannelMessage(tenantId, "m2")).toMatchObject({ text: "프로젝트의 말" });
         expect(await store.getSpace(tenantId, { kind: "project", projectId })).toMatchObject({ id: projectSpace });
+        // ⚠ 파일 DB 는 개발용이라 버리기만 한다. 팀 공간의 바이트는 지울 대기열에 넣지 않고, 다음 저장부터 파일에 팀의 칸이 적히지 않는다(2026-11-23)
+        expect(await store.listByteSweep(tenantId, 10)).toEqual([]);
+        await store.ensureTenant({ id: tenantId, name: "가" }, at);
+        expect(Object.keys(JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>).filter((key) => /team|template/i.test(key))).toEqual([]);
     });
 
     it("팀을 걷기 전(2026-11-20)에 쓴 DB 를 열면 걷은 팀 채널을 가리키는 세션(머리의 채널이 팀 · 뿌리가 팀 채널의 메시지)도 걷고, 프로젝트 채널의 세션은 그대로 읽는다", async () =>

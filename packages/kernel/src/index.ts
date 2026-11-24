@@ -96,6 +96,7 @@ export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } f
 export { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 export type { ShareLine, ShareOutcome, ShareTarget, ShareView, UnshareOutcome } from "./drive-shares";
 export { moveDriveBytes } from "./drive-bytes";
+export { sweepAllBytes, sweepBytes } from "./byte-sweep";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";

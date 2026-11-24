@@ -5,7 +5,7 @@ import type { Database } from "./postgres-db";
 /**
  * Postgres DB 의 조직의 사람(`os.member`, 10단계). 조직에서 뺀 사람(`removed_at`)은 명부에 없다.
  *
- * ⚠ 팀과 「전체」 팀은 2026-11-20 에 걷었다. 사람을 세워도 팀(`os.team_member`)에 넣지 않고, 그 표는 다음 마이그레이션이 지운다.
+ * ⚠ 팀과 「전체」 팀은 2026-11-20 에 걷었고 그 표는 `20261123001000` 이 지웠다. 사람을 세워도 팀에 넣지 않는다.
  */
 export interface MemberRow
 {
