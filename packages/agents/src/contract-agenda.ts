@@ -7,7 +7,7 @@ import type { Store } from "./store";
 import type { Actor } from "./roster";
 
 /**
- * DB 계약 가운데 세션을 잇는 예약(`session_wake`, 2026-11-06). 채널의 계획(`plan_item`)의 계약은 2026-11-23 에 계획과 함께 걷었다. `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 세션을 잇는 예약(`session_wake`, 2026-11-06). 채널의 계획(`plan_item`)의 계약은 2026-11-23 에 계획과 함께 걷었고, 표는 2026-11-24 에 지웠다. `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 

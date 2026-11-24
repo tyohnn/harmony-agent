@@ -1,29 +1,89 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import pg from "pg";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { coordinatorIn, projectIn } from "@os-playground/agents/contract";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * 마이그레이션 `20261123002000_plan_items_to_tasks.sql` 의 옮기는 몸(「옮기기 시작」 ~ 「옮기기 끝」)을 지금 DB 에 다시 실행해 잰다(2026-11-23).
- * 로컬 DB 는 이미 그 파일까지 적용되어 있어, 계획 줄을 표에 바로 심고 몸을 다시 실행하면 마이그레이션 전의 줄을 옮기는 것과 같다.
+ * 마이그레이션 `20261123002000_plan_items_to_tasks.sql` 의 옮기는 몸(「옮기기 시작」 ~ 「옮기기 끝」)을 다시 실행해 잰다(2026-11-23).
  * 1단계(2026-11-20)에서 미룬 통합 시험이다. 파일 DB 는 같은 규칙을 `packages/agents` 의 `plan-legacy.test.ts` 가 잰다.
  *
- * ⚠ `DATABASE_URL` 이 있을 때만 실행된다. 장면마다 새 조직을 세워 다른 시험의 줄을 건드리지 않는다.
+ * ⚠ 계획 줄의 표는 `20261124001000_drop_old_tables.sql` 이 지웠다. 그래서 그 서버에 새 DB 를 하나 세워 그 파일 앞까지의 마이그레이션을 적용하고,
+ *   계획 줄을 표에 바로 심은 뒤 몸을 다시 실행한다. 마이그레이션 전의 줄을 옮기는 것과 같다(`postgres-drop-teams.test.ts` 와 같은 꼴).
+ * ⚠ `DATABASE_URL` 이 있을 때만 실행된다. 장면마다 새 조직을 세우고, 세운 DB 는 끝나면 지운다.
  */
 const url = process.env["DATABASE_URL"];
 const opened: Array<PostgresStore> = [];
+const MIGRATIONS = join(import.meta.dirname, "../../../supabase/migrations");
+const STUB = join(import.meta.dirname, "../../../supabase/local/supabase-stub.sql");
+const MIGRATION = join(MIGRATIONS, "20261123002000_plan_items_to_tasks.sql");
+const DROP = "20261124001000_drop_old_tables.sql";
+const scratchName = `os_plan_tasks_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+
+/** 같은 서버의 다른 DB 주소 */
+const databaseUrl = (name: string): string =>
+{
+    const parsed = new URL(url ?? "");
+
+    parsed.pathname = `/${name}`;
+
+    return parsed.toString();
+};
+
+/** 계획 줄의 표를 지우기 전까지 적용한 DB. 장면마다 이 DB 에 붙는다 */
+const scratchUrl = (): string => databaseUrl(scratchName);
+
+beforeAll(async () =>
+{
+    if (url === undefined)
+    {
+        return;
+    }
+
+    const admin = new pg.Client({ connectionString: databaseUrl("postgres") });
+
+    await admin.connect();
+    await admin.query(`create database ${scratchName}`);
+    await admin.end();
+
+    const scratch = new pg.Client({ connectionString: scratchUrl() });
+
+    await scratch.connect();
+
+    try
+    {
+        await scratch.query(readFileSync(STUB, "utf8"));
+
+        for (const file of readdirSync(MIGRATIONS).filter((each) => each.endsWith(".sql") && each < DROP).sort())
+        {
+            await scratch.query(readFileSync(join(MIGRATIONS, file), "utf8"));
+        }
+    }
+    finally
+    {
+        await scratch.end();
+    }
+}, 120_000);
 
 afterAll(async () =>
 {
     await Promise.all(opened.map((store) => store.close()));
-});
 
-const MIGRATION = join(import.meta.dirname, "../../../supabase/migrations/20261123002000_plan_items_to_tasks.sql");
+    if (url === undefined)
+    {
+        return;
+    }
+
+    const admin = new pg.Client({ connectionString: databaseUrl("postgres") });
+
+    await admin.connect();
+    await admin.query(`drop database if exists ${scratchName} with (force)`);
+    await admin.end();
+});
 
 /** 마이그레이션의 옮기는 몸. 표시 사이의 글이다 */
 const body = (): string =>
@@ -47,8 +107,8 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
 {
     it("프로젝트의 계획 줄은 뿌리 작업으로 옮겨진다", async () =>
     {
-        const store = postgresStore(url ?? "");
-        const client = new pg.Client({ connectionString: url });
+        const store = postgresStore(scratchUrl());
+        const client = new pg.Client({ connectionString: scratchUrl() });
 
         opened.push(store);
         await client.connect();
@@ -98,8 +158,8 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
 
     it("짝지은 스레드는 같은 조직 · 같은 프로젝트의 채널 메시지일 때만 옮기고, 한 스레드를 가리키는 줄이 여럿이면 먼저 만든 하나만 남긴다", async () =>
     {
-        const store = postgresStore(url ?? "");
-        const client = new pg.Client({ connectionString: url });
+        const store = postgresStore(scratchUrl());
+        const client = new pg.Client({ connectionString: scratchUrl() });
 
         opened.push(store);
         await client.connect();

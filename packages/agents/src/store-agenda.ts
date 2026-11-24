@@ -3,7 +3,7 @@ import type { NewSessionWake, SessionWake, SessionWakeStatus } from "./session-w
 /**
  * Store 포트 가운데 세션을 잇는 예약(`session_wake`, 2026-11-06). `Store` 가 이 포트를 함께 든다.
  *
- * ⚠ 채널의 계획(`plan_item`)은 2026-11-23 에 프로젝트 보드의 뿌리 작업으로 옮겨(`20261123002000_plan_items_to_tasks.sql`) 더 읽고 쓰지 않는다. 표는 다음 PR 에서 지운다.
+ * ⚠ 채널의 계획(`plan_item`)은 2026-11-23 에 프로젝트 보드의 뿌리 작업으로 옮겨(`20261123002000_plan_items_to_tasks.sql`) 더 읽고 쓰지 않고, 표는 `20261124001000_drop_old_tables.sql` 이 지웠다.
  * ⚠ 예약은 세션이 그 테넌트의 것인지만 지킨다. 실행하는 쪽이 둘이어도 한 번만 실행하게 `advanceSessionWake` 는 기다리는 행 가운데 그 때(`from`)인 것만 고친다.
  */
 export interface AgendaStore

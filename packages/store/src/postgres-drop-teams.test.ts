@@ -102,17 +102,17 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
         }
     });
 
-    it("채널 메시지와 계획은 늘 프로젝트의 것이다 — 「팀이거나 프로젝트」이던 자리를 비운 줄은 거절한다", async () =>
+    it("채널 메시지는 늘 프로젝트의 것이다 — 「팀이거나 프로젝트」이던 자리를 비운 줄은 거절한다(계획 줄의 표는 20261124001000 이 지웠다)", async () =>
     {
         const client = await connect(url);
 
         try
         {
             const nullable = (await client.query<{ name: string }>(
-                "select table_name as name from information_schema.columns where table_schema = 'os' and table_name in ('channel_message', 'plan_item') and column_name = 'project_id' and is_nullable = 'NO' order by 1",
+                "select table_name as name from information_schema.columns where table_schema = 'os' and table_name = 'channel_message' and column_name = 'project_id' and is_nullable = 'NO' order by 1",
             )).rows.map((row) => row.name);
 
-            expect(nullable).toEqual(["channel_message", "plan_item"]);
+            expect(nullable).toEqual(["channel_message"]);
         }
         finally
         {
