@@ -60,7 +60,7 @@ export interface ChannelPost
     readonly legacy: boolean;
     /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류(사람 · 고용한 에이전트)와 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
     readonly done?: { readonly at: string; readonly type: Actor["type"]; readonly by: string; readonly result: string };
-    /** 작업 스레드면(2026-11-23) 그 작업. 뿌리 작업만 본문에 서고 작은 작업은 보드에서만 보는 일은 화면(4단계)이 한다 */
+    /** 작업 스레드면(2026-11-23) 그 작업. 채널 본문에는 뿌리 작업만 카드(`taskCards`)로 서고 작은 작업은 보드에서만 본다(화면은 4단계) */
     readonly task?: { readonly id: string; readonly status: Task["status"]; readonly root: boolean };
 }
 
@@ -69,6 +69,10 @@ export interface ChannelSessionRef
 {
     readonly sessionId: string;
     readonly status: SessionSummary["status"];
+    /**
+     * 그 세션이 열린 때(2026-11-23, 보드 4단계). 세션의 이벤트 시각은 이때부터 잰 밀리초라, 화면이 뿌리 작업의 카드를 대화의 그 때에 끼울 때 이 값을 더한다
+     */
+    readonly startedAt: string;
 }
 
 export interface ChannelFeed
@@ -202,7 +206,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     return {
         channel,
         name: context.name,
-        ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status } }),
+        ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status, startedAt: lead.startedAt } }),
         roster: context.roster,
         mentionable,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),

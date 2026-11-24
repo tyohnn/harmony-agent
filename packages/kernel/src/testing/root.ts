@@ -18,13 +18,20 @@ export interface TempRoot
     readonly cleanup: () => void;
 }
 
-/** 재생할 녹화 한 턴: 사람의 메시지와 그 턴의 마지막 답. `done` 을 주면 그 결과로 스레드를 끝내는 도구(`thread_done`)를 호출한 턴이다 */
+/**
+ * 재생할 녹화: 사람의 메시지와 그 턴의 마지막 답. `done` 을 주면 그 결과로 스레드를 끝내는 도구(`thread_done`)를 호출한 턴이다.
+ * `then` 은 같은 세션에 이어 온 말과 답이다(재생은 이어 온 말이 녹화의 다음 턴과 같을 때만 그 턴을 낸다)
+ */
 export interface RecordedReply
 {
     readonly prompt: string;
     readonly result: string;
     readonly done?: string;
+    readonly then?: ReadonlyArray<{ readonly prompt: string; readonly result: string }>;
 }
+
+const finished = (at: number, result: string): unknown =>
+    ({ kind: "event", at, event: { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.001, durationMs: 4, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result } });
 
 const lines = (reply: RecordedReply): string =>
     [
@@ -36,7 +43,8 @@ const lines = (reply: RecordedReply): string =>
                 { kind: "event", at: 2, event: { kind: "tool.called", toolUseId: "done-1", name: "mcp__os__thread_done", input: { result: reply.done } } },
                 { kind: "event", at: 3, event: { kind: "tool.returned", toolUseId: "done-1", output: JSON.stringify({ result: reply.done }), isError: false } },
             ]),
-        { kind: "event", at: 5, event: { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.001, durationMs: 4, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result: reply.result } },
+        finished(5, reply.result),
+        ...(reply.then ?? []).flatMap((next, index) => [{ kind: "event", at: 10 + index * 2, event: { kind: "user.said", text: next.prompt } }, finished(11 + index * 2, next.result)]),
     ].map((line) => JSON.stringify(line)).join("\n");
 
 export const tempRoot = (prefix: string, replies: ReadonlyArray<RecordedReply> = []): TempRoot =>

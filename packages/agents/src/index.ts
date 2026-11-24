@@ -182,18 +182,24 @@ export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";
 export {
     channelTopic,
+    actorOfTopics,
+    actorTopic,
     eventOfWrite,
     instanceTopic,
     isTenantEvent,
     LOG_RETENTION_DAYS,
     LOGGED_SESSION_EVENTS,
     LOGGED_WRITES,
+    onBehalfOfTopics,
+    onBehalfTopic,
     personTopic,
     refsOfWrite,
     sessionTopic,
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    stopOfTopics,
+    stopTopic,
     taskEventKind,
     taskTopic,
     taskTopics,
@@ -204,7 +210,7 @@ export {
     touches,
     watchedWrite,
 } from "./tenant-log";
-export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, TurnStop, WatchedName, WatchedWrite } from "./tenant-log";
 export {
     activeCount,
     actorOfTask,
@@ -227,12 +233,14 @@ export {
     threadFits,
 } from "./task";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
-export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
+export type { ApplyOutcome, AssigneeActor, Readiness, TaskActor, TaskPatch } from "./task";
 export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
 export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export { readyRuns, settledReport, stopVerdict, STOPPED_BY_PERSON, TASK_WATCH_CONSUMER } from "./task-watch";
+export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
 export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

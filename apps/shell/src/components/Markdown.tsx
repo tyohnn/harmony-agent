@@ -8,12 +8,16 @@ import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Button } from "@os-playground/ui/components/button";
 import { Check, Copy } from "@os-playground/ui/icons";
 
+import { markdownImage } from "@/lib/markdownImage";
+
 /**
  * 답의 마크다운을 그린다. 클로드 코드처럼 굵게 · 목록 · 표 · 인용 · 코드를 그리고, 코드 블록에는 언어와 복사 단추를 단다.
  *
  * ⚠ **흘러나오는 중에도 그린다.** 닫히지 않은 코드 블록은 끝까지 코드로 보인다. 다 오면 다시 그린다.
  * ⚠ 날것의 HTML 은 그리지 않는다(react-markdown 의 기본). 모델이 적은 `<script>` 가 글로 보인다.
  * ⚠ 링크는 새 탭으로 연다.
+ * ⚠ **바깥 주소의 그림은 그리지 않고 링크 글로 바꾼다**(2026-11-23, 보안 리뷰, `lib/markdownImage.ts`). 답 · 작업의 브리프를 연 사람의 브라우저가
+ *    바깥으로 요청을 보내지 않게 한다. 같은 출처의 경로 · `data:image/` · `blob:` 만 그림으로 그린다.
  */
 const textOf = (node: ReactNode): string =>
 {
@@ -65,6 +69,20 @@ const components: Components = {
     },
     code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>,
     a: ({ children, href }) => <a className="text-primary underline underline-offset-4" href={href} target="_blank" rel="noreferrer">{children}</a>,
+    img: ({ src, alt }) =>
+    {
+        const image = markdownImage(typeof src === "string" ? src : undefined, alt ?? "");
+
+        switch (image.kind)
+        {
+            case "image":
+                return <img className="my-2 max-w-full rounded" src={image.src} alt={image.alt} />;
+            case "link":
+                return <a className="text-primary underline underline-offset-4" href={image.href} target="_blank" rel="noreferrer">{image.text}</a>;
+            case "text":
+                return <>{image.text}</>;
+        }
+    },
     p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
     ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-6">{children}</ul>,
     ol: ({ children }) => <ol className="my-2 list-decimal space-y-1 pl-6">{children}</ol>,

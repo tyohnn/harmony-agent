@@ -14,6 +14,7 @@ import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
+import { noteStoppedTurn } from "./task-watch";
 import { recordCommentTurn } from "./widget-comment-calls";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
@@ -238,6 +239,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             {
                 context.emit({ kind: "turn.interrupted" });
             }
+
+            // ⚠ 담당한 작업 스레드의 턴이 실패하거나 멈췄으면 작업 감시자가 그 작업의 담당을 놓게 한다(2026-11-23, 3단계)
+            void noteStoppedTurn(session.id, session.events.slice(start).map((timed) => timed.event), config).catch((error: unknown) => console.error(`[kernel] 멈춘 턴을 작업 감시자에게 알리지 못했어요(${session.id})`, error));
 
             session.turn = undefined;
 

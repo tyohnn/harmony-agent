@@ -82,6 +82,23 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstan
     return hired;
 };
 
+/**
+ * 하모니의 지침을 운영이 정한 지금의 지침(`harmonyConfig`)으로 맞춘다(2026-11-23). 지침은 정의를 처음 세울 때만 실려, 그 뒤 운영이 지침을 고쳐도(보드 지침 한 줄)
+ * 옛 조직의 하모니에는 실리지 않았다. 다르면 새 버전을 더하고 같으면 아무것도 바꾸지 않는다(멱등). 지침만 맞추고 다른 칸은 두며, 이미 열린 세션은 연 때의 버전으로 돈다.
+ *
+ * ⚠ 되돌리기 쉬운 쪽이다. 운영이 지침을 되돌리면 다음에 서버가 뜰 때 그 지침이 새 버전으로 다시 실린다. 버전의 내력은 지우지 않는다.
+ */
+const syncHarmonySystem = async (config: KernelConfig, now: Date): Promise<void> =>
+{
+    const agent = await harmonyAgent(config);
+    const system = harmonyConfig().system;
+
+    if (agent !== undefined && agent.config.system !== system)
+    {
+        await config.store.updateAgent(config.tenantId, agent.id, { ...agent.config, system }, now.toISOString());
+    }
+};
+
 /** 하모니를 고용하고 프로젝트의 코디네이터까지 맞춘다. 다시 호출해도 하나다(멱등) */
 export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstance | undefined> =>
 {
@@ -89,6 +106,7 @@ export const ensureHarmony = async (config: KernelConfig, now: Date): Promise<Ag
 
     if (harmony !== undefined)
     {
+        await syncHarmonySystem(config, now);
         await coordinateProjects(harmony, config);
     }
 

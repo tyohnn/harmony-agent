@@ -2,8 +2,7 @@ import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession } from "../channel-context";
-import { completeThreadTask } from "../task-threads";
-import { taskActorOf } from "../tasks";
+import { completeThreadTask, taskActorOf } from "../tasks";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { taskRefusalText } from "./task";
@@ -43,7 +42,7 @@ export const threadDone = defineTool({
 
         const { root, info } = thread;
         const project = await config.store.getProject(config.tenantId, root.channel.projectId);
-        const task = project === undefined ? { kind: "none" as const } : await completeThreadTask(root, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), input.result.trim(), config);
+        const task = project === undefined ? { kind: "none" as const } : await completeThreadTask(root, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), input.result.trim(), config, { sessionId: caller.sessionId });
 
         if (task.kind === "refused")
         {

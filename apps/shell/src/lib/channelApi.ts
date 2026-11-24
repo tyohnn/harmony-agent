@@ -55,7 +55,12 @@ const Post = Schema.Struct({
 export type Post = typeof Post.Type;
 
 /** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
-const ChannelSession = Schema.Struct({ sessionId: Schema.String, status: Status });
+const ChannelSession = Schema.Struct({
+    sessionId: Schema.String,
+    status: Status,
+    /** 그 세션이 열린 때(2026-11-23). 뿌리 작업의 카드를 대화의 그 때에 끼울 때 이벤트 시각에 더한다 */
+    startedAt: Schema.optionalKey(Schema.String),
+});
 
 export const ChannelFeed = Schema.Struct({
     name: Schema.String,

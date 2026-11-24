@@ -22,6 +22,8 @@ export interface NewTask
     /** 같은 이가 같은 키로 다시 만들면 처음 만든 작업을 돌려준다. 키는 (조직, 프로젝트)마다 하나다 */
     readonly idempotencyKey?: string;
     readonly createdBy: Actor;
+    /** 만들기를 시킨 사람(사람 행위자이거나 그 턴의 사람, 3단계 리뷰). 줄에는 적지 않고 로그의 토픽(`onBehalfTopic`)에만 싣는다 */
+    readonly onBehalfOf?: string;
     readonly now: string;
 }
 

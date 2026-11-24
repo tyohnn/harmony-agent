@@ -75,6 +75,11 @@ export const Relay = Schema.Struct({
      * 그 전의 이벤트와 녹화에는 없다.
      */
     onBehalfOf: Schema.optionalKey(SpeakerRef),
+    /**
+     * 커널이 조직의 로그 이벤트 하나에서 보낸 보고의 알림 번호(`tenant-log:<번호>`, 2026-11-23). 빠른 길과 시계가 같은 이벤트를 함께 넘겨도 받는 세션에는 한 번만 선다.
+     * 작업 감시자의 끝남 보고와 다른 에이전트의 작업 스레드로 가는 스레드 끝 알림이 싣는다. 그 전의 이벤트와 녹화에는 없다.
+     */
+    note: Schema.optionalKey(Schema.String),
 });
 
 export type Relay = typeof Relay.Type;

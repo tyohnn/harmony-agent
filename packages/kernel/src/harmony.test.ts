@@ -118,6 +118,29 @@ describe("옛 조직의 하모니", () =>
 
         expect((await harmonyOf(config))?.id ?? "").not.toBe("");
     });
+
+    it("옛 하모니의 지침이 운영이 정한 지금의 지침과 다르면 서버가 뜰 때 새 버전으로 맞추고, 같으면 버전을 늘리지 않는다 — 하모니는 운영이 정의해 조직이 고치지 못한다", async () =>
+    {
+        const env = fresh();
+        const config = await founded(env);
+        const agentId = (await harmonyOf(config))?.agentId ?? "";
+        const current = await env.store.getAgent(config.tenantId, agentId);
+
+        // 보드 지침을 더하기(2026-11-23) 전에 세운 하모니처럼 지난 지침을 둔다
+        await env.store.updateAgent(config.tenantId, agentId, { ...(current?.config ?? blankConfig("하모니")), system: "지난 지침" }, NOW.toISOString());
+        const stale = await env.store.getAgent(config.tenantId, agentId);
+
+        await ensureHarmonyAndDefaultProjects(env, NOW);
+        const synced = await env.store.getAgent(config.tenantId, agentId);
+
+        expect(synced?.config.system).toBe(current?.config.system);
+        expect(synced?.config.system).toContain("프로젝트는 보드 하나다");
+        expect(synced?.version).toBe((stale?.version ?? 0) + 1);
+        expect(synced !== undefined && isHarmony(synced.config)).toBe(true);
+
+        await ensureHarmonyAndDefaultProjects(env, NOW);
+        expect((await env.store.getAgent(config.tenantId, agentId))?.version).toBe(synced?.version);
+    });
 });
 
 describe("조직은 하모니를 고치지 못한다", () =>
