@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
+import { emptyLedger, memoryStore, type Principal, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, type SetCookie } from "./auth/cookies";
 import { gate, prepareAuth, signIn, whoIs } from "./auth/gate";
@@ -26,7 +26,8 @@ const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 afterEach(() => errors.mockClear());
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+/** 서버가 뜰 때의 맞추기 재료(`UpkeepStore`)도 드는 메모리 DB 를 그대로 둔다 */
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 const as = (env: KernelEnv, tenantId: string, person: { readonly userId: string; readonly name: string }, role: "owner" | "member"): KernelConfig =>
     kernelFor(tenantId, { kind: "person", userId: person.userId, role, name: person.name } satisfies Principal, env);
@@ -69,7 +70,7 @@ describe("조직 만들기", () =>
     {
         const env = fresh();
 
-        await prepareAuth(env, LOCAL);
+        await prepareAuth(env, env.store, LOCAL);
 
         const ownerOf = async (tenantId: string): Promise<string> => (await env.store.listMembers(tenantId)).find((member) => member.role === "owner")?.userId ?? "";
 
@@ -191,7 +192,7 @@ describe("링크에서 계정 만들기(로컬 어댑터)", () =>
     {
         const env = fresh();
 
-        await prepareAuth(env, LOCAL);
+        await prepareAuth(env, env.store, LOCAL);
 
         const owner = await founded(env);
         const invited = await inviteMember(owner, { email: "colleague@playground.local" }, NOW);

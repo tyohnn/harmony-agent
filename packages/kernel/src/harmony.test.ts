@@ -4,13 +4,13 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal } from "@os-playground/agents";
+import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
 import { ensureHarmonyAndDefaultProjects } from "./default-projects";
-import { harmonyOf } from "./harmony";
+import { ensureHarmony, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject, openProject } from "./projects";
@@ -28,7 +28,8 @@ const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 afterEach(() => errors.mockClear());
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+/** 서버가 뜰 때의 맞추기 재료(`UpkeepStore`)도 드는 메모리 DB 를 그대로 둔다 */
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
  * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 고용한 에이전트의 세션이 섰는지만 본다.
@@ -112,11 +113,26 @@ describe("옛 조직의 하모니", () =>
         await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
         await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
 
         const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
 
         expect((await harmonyOf(config))?.id ?? "").not.toBe("");
+    });
+
+    it("서버가 뜰 때의 맞추기와 사람의 길(프로젝트 열기)이 겹쳐도 하모니는 하나만 선다 — 맞추기를 기다리지 않아(2026-11-24) 둘이 함께 고용할 수 있다", async () =>
+    {
+        const env = fresh();
+        const old = "00000000-0000-4000-8000-0000000002b2";
+        const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
+
+        await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
+        await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
+
+        await Promise.all([ensureHarmonyAndDefaultProjects(env, env.store, NOW), ensureHarmony(config, NOW), ensureHarmony(config, NOW)]);
+
+        expect((await env.store.listAgents(old)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
+        expect((await env.store.listAgentInstances(old)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
     });
 
     it("옛 하모니의 지침이 운영이 정한 지금의 지침과 다르면 서버가 뜰 때 새 버전으로 맞추고, 같으면 버전을 늘리지 않는다 — 하모니는 운영이 정의해 조직이 고치지 못한다", async () =>
@@ -130,7 +146,7 @@ describe("옛 조직의 하모니", () =>
         await env.store.updateAgent(config.tenantId, agentId, { ...(current?.config ?? blankConfig("하모니")), system: "지난 지침" }, NOW.toISOString());
         const stale = await env.store.getAgent(config.tenantId, agentId);
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
         const synced = await env.store.getAgent(config.tenantId, agentId);
 
         expect(synced?.config.system).toBe(current?.config.system);
@@ -138,7 +154,7 @@ describe("옛 조직의 하모니", () =>
         expect(synced?.version).toBe((stale?.version ?? 0) + 1);
         expect(synced !== undefined && isHarmony(synced.config)).toBe(true);
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
         expect((await env.store.getAgent(config.tenantId, agentId))?.version).toBe(synced?.version);
     });
 });

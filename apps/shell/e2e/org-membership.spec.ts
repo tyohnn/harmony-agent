@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { ME, SEED_PASSWORD } from "./auth";
-import { expectCurrentOrg, openOrgMenu } from "./helpers";
+import { expectCurrentOrg, openAccountMenu, openOrgMenu } from "./helpers";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거(12c). 완료 조건: 나가 조직을 만들고, 동료를 초대하고, 동료가 링크로 들어와 그 조직에서 시작하고,
@@ -30,10 +30,12 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await me.getByRole("button", { name: "만들기", exact: true }).click();
 
     await expectCurrentOrg(me, org);
+    // ⚠ 「홈」(`/sessions`)이 조금 뒤 새 조직의 내 기본 프로젝트로 보낸다(스트림 끝의 meta refresh). 그 전에 메뉴를 열면 옮겨 가며 닫힌다
+    await expect(me).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+    await expectCurrentOrg(me, org);
 
     // 나: 구성원 화면에서 초대 링크를 만든다
-    await me.getByRole("button", { name: "계정과 조직" }).click();
-    await me.getByRole("menuitem", { name: "멤버" }).click();
+    await openAccountMenu(me, "멤버");
     await expect(me).toHaveURL(/\/members$/);
     await expect(me.getByRole("list", { name: "멤버" })).toContainText(ME.name);
 
@@ -57,8 +59,8 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await peer.getByLabel("비밀번호").fill("invitee-password");
     await peer.getByRole("button", { name: "계정 만들고 참여하기" }).click();
 
-    // ⚠ 새 조직에는 프로젝트가 없어 「홈」이 프로젝트 목록으로 보낸다(2026-11-17)
-    await expect(peer).toHaveURL(/\/projects$/);
+    // ⚠ 들어온 사람에게 기본 프로젝트가 서고, 연 프로젝트가 없으면 「홈」이 그 기본 프로젝트로 보낸다(2026-11-20, `homeLanding`)
+    await expect(peer).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
     await expectCurrentOrg(peer, org);
 
     // 같은 링크는 다시 쓰지 못한다

@@ -19,7 +19,6 @@
     "CaptureStore.claimCaptures",
     "CaptureStore.listCaptures",
     "CaptureStore.settleCapture",
-    "DefinitionStore.createAgent",
     "DefinitionStore.getAgent",
     "DefinitionStore.getAgentVersion",
     "DefinitionStore.listAgentVersions",

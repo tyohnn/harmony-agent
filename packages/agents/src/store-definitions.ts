@@ -5,7 +5,10 @@ import type { Agent, AgentConfig, AgentVersion } from "./definition";
  */
 export interface DefinitionStore
 {
-    /** 만든 사람(`createdBy`)을 비우는 것은 운영이 관리하는 정의(하모니)뿐이다(2026-11-20). 커널의 `createAgent` 는 사람 없이 만들지 않는다 */
+    /**
+     * 만든 사람(`createdBy`)을 비우는 것은 운영이 관리하는 정의(하모니)뿐이다(2026-11-20). 커널의 `createAgent` 는 사람 없이 만들지 않는다.
+     * 운영이 관리하는 정의(`managedKindOf`)는 조직마다 표시 하나에 보관하지 않은 것 하나다(2026-11-24). 이미 있으면 새로 세우지 않고 있던 것을 돌려준다
+     */
     createAgent(tenantId: string, agent: { readonly id: string; readonly config: AgentConfig; readonly now: string; readonly createdBy?: string }): Promise<Agent>;
     /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다 */
     updateAgent(tenantId: string, id: string, config: AgentConfig, now: string, expectedVersion?: number): Promise<Agent | "conflict" | undefined>;

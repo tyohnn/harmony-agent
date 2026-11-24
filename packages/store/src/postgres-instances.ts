@@ -55,25 +55,56 @@ const toAgentInstance = (row: AgentInstanceRow): AgentInstance => ({
     ...(Object.keys(row.tool_permissions).length === 0 ? {} : { toolPermissions: row.tool_permissions }),
 });
 
+/**
+ * 고용의 전제(`DeploymentStore.hire` 의 「아니면 undefined」). 정의 · 게시본 · 마켓 게시본 가운데 하나를 가리키고 그것이 그 조직에 있으며, 메모리 저장소가 그 조직의 것이고,
+ * 환경을 적었으면 그 조직의 보관하지 않은 환경이다. 넣기와, 넣지 않았을 때 충돌인지 가리는 다시 읽기가 함께 쓴다. `at` 은 칸 이름을 그 질의의 자리표로 옮긴다
+ */
+type HireSlot = "tenant" | "agent" | "memory" | "version" | "environment" | "listing" | "market";
+
+const hireAllowed = (at: Record<HireSlot, string>): string =>
+    `num_nonnulls(${at.agent}::uuid, ${at.listing}::uuid, ${at.market}::uuid) = 1
+               and (${at.agent}::uuid is null or exists (select 1 from os.agent where tenant_id = ${at.tenant} and id = ${at.agent}::uuid))
+               and (${at.listing}::uuid is null or exists (select 1 from os.agent_listing_version where tenant_id = ${at.tenant} and listing_id = ${at.listing}::uuid and version = ${at.version}::integer))
+               and (${at.market}::uuid is null or exists (select 1 from os.agent_market_version where listing_id = ${at.market}::uuid and version = ${at.version}::integer and review = 'approved'))
+               and exists (select 1 from os.memory_store where tenant_id = ${at.tenant} and id = ${at.memory}::uuid)
+               and (${at.environment}::uuid is null or exists (select 1 from os.environment where tenant_id = ${at.tenant} and id = ${at.environment}::uuid and archived_at is null))`;
+
+/** 넣기의 자리표(`$1`…`$14` 가운데 전제가 쓰는 것) */
+const INSERT_SLOTS: Record<HireSlot, string> = { tenant: "$2", agent: "$3", memory: "$6", version: "$8", environment: "$11", listing: "$13", market: "$14" };
+
+/** 다시 읽기의 자리표. 값은 이 차례로 넘긴다: 조직 · 정의 · 메모리 저장소 · 버전 · 환경 · 게시본 · 마켓 게시본 */
+const RECHECK_SLOTS: Record<HireSlot, string> = { tenant: "$1", agent: "$2", memory: "$3", version: "$4", environment: "$5", listing: "$6", market: "$7" };
+
 type InstanceMethods = "hire" | "getAgentInstance" | "listAgentInstances" | "updateAgentInstance";
 
 export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMethods> => ({
     hire: async (tenantId, instance) =>
     {
+        const values = [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null, instance.marketListingId ?? null];
         const [row] = await rows<AgentInstanceRow>(
-            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id, market_listing_id)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
-             where num_nonnulls($3::uuid, $13::uuid, $14::uuid) = 1
-               and ($3::uuid is null or exists (select 1 from os.agent where tenant_id = $2 and id = $3))
-               and ($13::uuid is null or exists (select 1 from os.agent_listing_version where tenant_id = $2 and listing_id = $13 and version = $8))
-               and ($14::uuid is null or exists (select 1 from os.agent_market_version where listing_id = $14 and version = $8 and review = 'approved'))
-               and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
-               and ($11::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $11 and archived_at is null))
+            `insert into os.agent_instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, environment_id, hired_by, listing_id, market_listing_id, managed)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, (select managed from os.agent where tenant_id = $2 and id = $3::uuid)
+             where ${hireAllowed(INSERT_SLOTS)}
+             on conflict (tenant_id, managed) where managed is not null and status <> 'archived' do nothing
              returning *`,
-            [instance.id, tenantId, instance.agentId ?? null, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.environmentId ?? null, instance.hiredBy ?? null, instance.listingId ?? null, instance.marketListingId ?? null],
+            values,
         );
 
-        return row === undefined ? undefined : toAgentInstance(row);
+        if (row !== undefined)
+        {
+            return toAgentInstance(row);
+        }
+
+        // ⚠ 운영이 관리하는 정의의 내부 줄은 조직마다 하나다(agent_instance_managed_unique, 20261124000000). 전제(정의 · 메모리 저장소 · 환경)를 지났는데
+        //    넣지 않았으면 유일 색인과 부딪힌 것이라 이긴 쪽의 줄을 돌려준다. 전제에 걸려 넣지 않았으면 관리 정의라도 `undefined` 다(메모리 DB 와 같다)
+        const [live] = instance.agentId === undefined ? [] : await rows<AgentInstanceRow>(
+            `select i.* from os.agent_instance i join os.agent a on a.tenant_id = i.tenant_id and a.id = $2::uuid
+             where i.tenant_id = $1 and a.managed is not null and i.managed = a.managed and i.status <> 'archived'
+               and ${hireAllowed(RECHECK_SLOTS)}`,
+            [tenantId, instance.agentId, instance.memoryStoreId, instance.agentVersion ?? null, instance.environmentId ?? null, instance.listingId ?? null, instance.marketListingId ?? null],
+        );
+
+        return live === undefined ? undefined : toAgentInstance(live);
     },
     getAgentInstance: async (tenantId, id) =>
     {

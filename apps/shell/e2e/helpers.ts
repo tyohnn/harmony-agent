@@ -53,6 +53,26 @@ export const openOrgMenu = async (page: Page): Promise<void> =>
     }).toPass();
 };
 
+/**
+ * 아이콘 줄의 「계정과 조직」 메뉴를 펼치고 그 항목(`item`)을 누른다. 조직 이름처럼 서버가 그린 단추라 하이드레이션 전에 누르면 아무 일도 없어
+ * 항목이 설 때까지 다시 누른다(`openOrgMenu` 와 같다, 나란히 도는 e2e 에서만 드러났다).
+ */
+export const openAccountMenu = async (page: Page, item: string): Promise<void> =>
+{
+    const target = page.getByRole("menuitem", { name: item });
+
+    await expect(async () =>
+    {
+        if (!(await target.isVisible()))
+        {
+            await page.getByRole("button", { name: "계정과 조직" }).click();
+        }
+
+        await expect(target).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await target.click();
+};
+
 /** 조직을 바꾼 뒤 「홈」이 보내는 곳. 그 조직의 마지막 프로젝트이고, 없으면 프로젝트 목록이다(`homeLanding`) */
 const LANDING = /\/projects(\/[0-9a-f-]{36})?$/;
 

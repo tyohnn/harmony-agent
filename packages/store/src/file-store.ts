@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -216,7 +216,7 @@ const tenantLogFiles = (logDir: string) =>
     };
 };
 
-export const fileStore = (dir: string): Store =>
+export const fileStore = (dir: string): Store & UpkeepStore =>
 {
     const eventsDir = join(dir, "events");
     const ledgerFile = join(dir, "ledger.json");
@@ -233,7 +233,7 @@ export const fileStore = (dir: string): Store =>
     // ⚠ 다른 프로세스가 파일을 바꿔 DB 를 다시 지어도 실행되는 턴(`os` 창구 · 대리 창구)은 남는다
     const shelf = turnShelf();
 
-    const open = (): Store =>
+    const open = (): Store & UpkeepStore =>
     {
         const loaded: unknown = existsSync(ledgerFile) ? JSON.parse(readFileSync(ledgerFile, "utf8")) : emptyLedger();
 
@@ -349,7 +349,7 @@ export const fileStore = (dir: string): Store =>
     let store = open();
 
     /** 남이 상태 파일을 바꿨으면 다시 연다 */
-    const current = (): Store =>
+    const current = (): Store & UpkeepStore =>
     {
         const now = stamp(ledgerFile);
 

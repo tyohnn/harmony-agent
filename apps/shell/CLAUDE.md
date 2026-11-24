@@ -144,6 +144,8 @@
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 DB 를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
   주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적고 멈춥니다(`chooseLedger`). 배포한 창은 앱 롤 `shell_app` 으로 붙습니다.
   드라이브의 바이트 저장소도 그때 고릅니다(개발은 `.sessions/bytes`, 프로덕션은 Supabase Storage, e2e 는 `DRIVE_BYTES=local`).
+  ⚠ 첫 요청 앞에서 기다리는 것은 DB 넣기와 인증 준비(로컬 시드)뿐입니다. 하모니와 기본 프로젝트 맞추기 · 지울 바이트 비우기 · 운영의 마켓 게시본은 기다리지 않고(2026-11-24),
+  하모니가 필요한 길(프로젝트 열기 · 조직 만들기 · 초대 받기)은 스스로 `ensureHarmony` 를 부릅니다.
 - ⚠ **프로젝트의 스케줄러는 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 실행돼도 DB 가 실행을 먼저
   잡아 세션은 하나입니다. Hobby 플랜의 cron 은 하루 한 번 · 한 시간 안의 아무 때라 매분 일정은 Pro 이상에서 돕니다(`docs/findings.md`).

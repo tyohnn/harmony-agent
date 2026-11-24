@@ -15,8 +15,11 @@ import { homesDir } from "./instances";
  *
  * ⚠ **하모니는 조직이 처음 설 때 `foundTenant` 가 이 함수로 고용한다.** 조직이 쓰는 고용(`hire`)은 운영이 관리하는 에이전트 정의를 거절하므로 이 길만 하모니를 세운다.
  * ⚠ 홈 폴더는 펼치지 않는다. 옛 홈은 컴퓨터와 고용한 에이전트 카드만 가리키고 세션은 자리의 작업 폴더에서 일한다(`seats.ts`).
- * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 내부 줄(agent_instance)이 있으면 그것을 돌려준다. 동시에 두 번 호출하면 둘이 설 수 있으나, 호출하는 곳이
- *    조직을 세울 때(`foundTenant`)와 서버가 뜰 때(`ensureHarmonyAndDefaultProjects`)뿐이라 잠그지 않았다.
+ * ⚠ 다시 호출해도 하나다. 보관하지 않은 하모니의 내부 줄(agent_instance)이 있으면 그것을 돌려준다.
+ * ⚠ **하모니는 조직마다 하나를 DB 가 지킨다**(2026-11-24). 서버가 뜰 때의 맞추기를 기다리지 않게 되어, 맞추기와 사람의 길(프로젝트 열기 · 조직 만들기 ·
+ *    초대 받기)이 겹치면 둘이 함께 고용할 수 있었다. 운영이 관리하는 정의와 그 내부 줄은 조직마다 하나이고(`agent_managed_unique` ·
+ *    `agent_instance_managed_unique`, 메모리 · 파일 DB 도 같다), 함께 세우면 DB 가 이긴 쪽의 줄을 돌려준다. 기본 프로젝트의 `project_default_unique` 와 같은 꼴이다.
+ *    컴퓨터는 이 부름이 세운 줄일 때만 띄운다.
  * ⚠ 팀과 「전체」 팀은 2026-11-20 에 걷었다. 하모니와 이야기하는 자리는 사람마다의 기본 프로젝트다(`default-projects.ts`).
  * ⚠ **하모니는 모든 프로젝트의 코디네이터다**(2026-11-17). 프로젝트를 열 때 하모니가 맡고(`openProject`), 옛 프로젝트도 여기서 맞춘다.
  */
@@ -74,7 +77,8 @@ const hireHarmony = async (config: KernelConfig, now: Date): Promise<AgentInstan
         hiredAt: now.toISOString(),
     });
 
-    if (hired !== undefined)
+    // ⚠ 함께 고용했으면 DB 가 이긴 쪽의 줄을 돌려준다. 그 줄의 컴퓨터는 이긴 쪽이 띄운다
+    if (hired !== undefined && hired.id === id)
     {
         await startComputer(hired.id, config, { fresh: true, now }).catch((error: unknown) => console.error(`[kernel] 하모니의 컴퓨터를 세우지 못했어요(${hired.id})`, error));
     }
