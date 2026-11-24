@@ -37,6 +37,7 @@ import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
 import { defaultProjectContract } from "./contract-default-projects";
 import { upkeepContract } from "./contract-upkeep";
+import type { UpkeepStore } from "./store-upkeep";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
@@ -68,11 +69,11 @@ const session = (tenantId: string, prompt: string, at: string, extra: Partial<Ne
 
 const entry = (at: number, text: string): RecordingEntry => ({ kind: "event", at, event: { kind: "user.said", text } });
 
-export const storeContract = (name: string, make: () => Promise<Store>): void =>
+export const storeContract = (name: string, make: () => Promise<Store & UpkeepStore>): void =>
 {
     describe(`DB 계약 · ${name}`, () =>
     {
-        const ready = async (): Promise<Store> =>
+        const ready = async (): Promise<Store & UpkeepStore> =>
         {
             const store = await make();
 

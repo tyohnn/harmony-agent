@@ -1,4 +1,4 @@
-import { admit, switchTenant, type Admission, type Identity, type Store } from "@os-playground/agents";
+import { admit, switchTenant, type Admission, type Identity, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { kernelFor, type KernelConfig, type KernelEnv } from "../config";
 import { nameFromEmail, type Person } from "../organizations";
@@ -175,14 +175,14 @@ export const signOut = (jar: CookieJar, kernel: KernelEnv, env: NodeJS.ProcessEn
     return [...session, { name: ORG_COOKIE, value: "", maxAge: 0, httpOnly: true, secure: secureOf(env) }];
 };
 
-/** 서버가 뜰 때 한 번 호출한다. 로컬 어댑터면 시드의 조직 · 계정을 세운다 */
-export const prepareAuth = async (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env): Promise<Authenticator["kind"]> =>
+/** 서버가 뜰 때 한 번 호출한다. 로컬 어댑터면 시드의 조직 · 계정을 세운다. 맞추기 재료의 포트(`upkeep`)를 넘기면 이미 선 시드는 건너뛴다(`seed.ts`) */
+export const prepareAuth = async (kernel: KernelEnv, env: NodeJS.ProcessEnv = process.env, upkeep?: UpkeepStore): Promise<Authenticator["kind"]> =>
 {
     const auth = authenticator(kernel, env);
 
     if (auth.kind === "local")
     {
-        await seedLocalAuth(kernel);
+        await seedLocalAuth(kernel, new Date(), upkeep);
     }
 
     return auth.kind;

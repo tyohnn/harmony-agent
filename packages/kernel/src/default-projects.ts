@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, harmonyConfig, upkeepDue, type AgentInstance, type Project, type TenantUpkeep } from "@os-playground/agents";
+import { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, harmonyConfig, upkeepDue, type AgentInstance, type Project, type TenantUpkeep, type UpkeepStore } from "@os-playground/agents";
 
 import { systemKernel, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmony } from "./harmony";
@@ -71,20 +71,21 @@ const settleTenant = async (config: KernelConfig, upkeep: TenantUpkeep, now: Dat
  *    맞춘다. 전에는 조직 × 사람마다 하모니를 다시 맞춰 질의가 사람 수에 비례했다(조직 12 · 사람 24 에서 325번, `docs/findings.md` 2026-11-24).
  * ⚠ 한 조직에서 실패해도 다음 조직으로 넘어가고 로그만 남긴다. 서버의 기동을 막지 않는다.
  * ⚠ 사람 없이 실행되는 운영의 길이라 시스템(`script`)으로 호출한다.
+ * ⚠ 재료의 포트(`upkeep`)는 조직을 가리지 않는 읽기라 `Store` 밖에 있고, DB 를 고른 창의 `instrumentation.ts` 만 넘긴다.
  */
-export const ensureHarmonyAndDefaultProjects = async (env: KernelEnv, now: Date): Promise<void> =>
+export const ensureHarmonyAndDefaultProjects = async (env: KernelEnv, upkeep: UpkeepStore, now: Date): Promise<void> =>
 {
     const system = harmonyConfig().system ?? "";
 
-    for (const upkeep of await env.store.listTenantUpkeep())
+    for (const tenant of await upkeep.listTenantUpkeep())
     {
-        if (!upkeepDue(upkeep, system))
+        if (!upkeepDue(tenant, system))
         {
             continue;
         }
 
-        const config = systemKernel(upkeep.tenantId, "script", env);
+        const config = systemKernel(tenant.tenantId, "script", env);
 
-        await settleTenant(config, upkeep, now).catch((error: unknown) => console.error(`[kernel] 하모니와 기본 프로젝트를 맞추지 못했어요(${config.tenantId})`, error));
+        await settleTenant(config, tenant, now).catch((error: unknown) => console.error(`[kernel] 하모니와 기본 프로젝트를 맞추지 못했어요(${config.tenantId})`, error));
     }
 };

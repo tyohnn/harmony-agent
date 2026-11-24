@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { emptyLedger, memoryStore } from "@os-playground/agents";
+import { emptyLedger, memoryStore, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { kernelEnv, LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
 import { countingStore } from "../testing/counting-store";
@@ -11,7 +11,7 @@ import { seedLocalAuth } from "./seed";
  */
 const NOW = new Date("2026-11-24T09:00:00.000Z");
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -23,11 +23,11 @@ describe("로컬 어댑터의 시드", () =>
     {
         const env = fresh();
 
-        await seedLocalAuth(env, NOW);
+        await seedLocalAuth(env, NOW, env.store);
 
         const counted = countingStore(env.store);
 
-        await seedLocalAuth({ ...env, store: counted.store }, NOW);
+        await seedLocalAuth({ ...env, store: counted.store }, NOW, counted.store);
 
         // 계정마다 계정 · 소속 둘과 맞출 것 하나
         expect(counted.calls()).toBe(7);
@@ -37,10 +37,10 @@ describe("로컬 어댑터의 시드", () =>
     {
         const env = fresh();
 
-        await seedLocalAuth(env, NOW);
+        await seedLocalAuth(env, NOW, env.store);
         await env.store.ensureTenant({ id: LOCAL_TENANT.id, name: "옛 이름" });
         await env.store.ensureMember(LOCAL_TENANT.id, { userId: LOCAL_USER.id, role: "owner", name: "나" });
-        await seedLocalAuth(env, NOW);
+        await seedLocalAuth(env, NOW, env.store);
 
         const memberships = await env.store.listMemberships(LOCAL_USER.id);
 

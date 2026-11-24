@@ -21,5 +21,6 @@ export async function register(): Promise<void>
     }
 
     await installStore(ledger.store);
-    await prepareAuth(kernelEnv());
+    // ⚠ 맞추기 재료의 포트를 넘겨 이미 선 시드는 다시 세우지 않는다(2026-11-24, 창과 같다)
+    await prepareAuth(kernelEnv(), process.env, ledger.store);
 }

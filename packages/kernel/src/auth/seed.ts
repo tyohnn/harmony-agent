@@ -1,4 +1,4 @@
-import { harmonyConfig, upkeepDue, type MemberRole, type Tenant } from "@os-playground/agents";
+import { harmonyConfig, upkeepDue, type MemberRole, type Tenant, type UpkeepStore } from "@os-playground/agents";
 
 import { LOCAL_TENANT, LOCAL_USER, systemKernel, type KernelEnv } from "../config";
 import { ensureDefaultProject } from "../default-projects";
@@ -54,7 +54,7 @@ export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
  * ⚠ 서 있으면 서버가 뜰 때 다시 세우지 않는다. 다시 세우면 늦은 DB(1.2초 지연)에서 65번 오가며 첫 요청이 1분 넘게 밀렸다(`docs/findings.md` 2026-11-24).
  *    기본 환경은 처음 필요할 때 서므로(`personalDefaultEnvironment`) 여기서 보지 않는다.
  */
-const seedInPlace = async (kernel: KernelEnv): Promise<boolean> =>
+const seedInPlace = async (kernel: KernelEnv, upkeepStore: UpkeepStore): Promise<boolean> =>
 {
     const store = kernel.store;
     const system = harmonyConfig().system ?? "";
@@ -68,17 +68,20 @@ const seedInPlace = async (kernel: KernelEnv): Promise<boolean> =>
                 memberships.some((each) => each.tenantId === tenant.id && each.tenantName === tenant.name && each.role === role && each.name === account.name));
     }));
     const seedTenants = new Set(SEED_ACCOUNTS.flatMap((account) => account.memberships.map(({ tenant }) => tenant.id)));
-    const upkeep = (await store.listTenantUpkeep()).filter((row) => seedTenants.has(row.tenantId));
+    const upkeep = (await upkeepStore.listTenantUpkeep()).filter((row) => seedTenants.has(row.tenantId));
 
     return accounts.every(Boolean) && upkeep.length === seedTenants.size && upkeep.every((row) => !upkeepDue(row, system));
 };
 
-/** 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다. 이미 서 있으면 아무것도 쓰지 않는다 */
-export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): Promise<void> =>
+/**
+ * 시드의 조직 · 구성원 · 계정을 DB 에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 호출한다. 맞추기 재료의 포트(`upkeep`)를 받으면 이미 서 있을 때 아무것도 쓰지 않고,
+ * 받지 않으면 늘 다시 세운다
+ */
+export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date(), upkeep?: UpkeepStore): Promise<void> =>
 {
     const store = kernel.store;
 
-    if (await seedInPlace(kernel))
+    if (upkeep !== undefined && await seedInPlace(kernel, upkeep))
     {
         return;
     }

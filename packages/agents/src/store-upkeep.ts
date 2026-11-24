@@ -16,7 +16,10 @@ export interface TenantUpkeep
     readonly unsettledMembers: ReadonlyArray<string>;
 }
 
-/** Store 포트 가운데 서버가 뜰 때의 맞추기. 조직을 가리지 않는 읽기라 사람 없이 실행되는 길만 쓴다 */
+/**
+ * 서버가 뜰 때의 맞추기 포트. 조직을 가리지 않는 읽기라 `Store` 밖에 둔다(2026-11-24): 요청마다 짓는 설정(`KernelConfig.store`)으로는 닿지 않고,
+ * DB 를 고른 쪽(`chooseLedger` 의 답)을 받은 창의 `instrumentation.ts` 만 커널에 넘긴다. 메모리 · 파일 · Postgres DB 가 함께 든다.
+ */
 export interface UpkeepStore
 {
     /** 조직 모두의 맞출 재료. 조직 번호 차례다. 조직이 몇이든 DB 를 한 번 오간다 */

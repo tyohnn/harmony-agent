@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store, type UpkeepStore } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";
@@ -160,7 +160,7 @@ const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id,
 
 const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, a.created_by, v.config";
 
-export interface PostgresStore extends Store
+export interface PostgresStore extends Store, UpkeepStore
 {
     readonly close: () => Promise<void>;
 }

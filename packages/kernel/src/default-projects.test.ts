@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultProjectOf, emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
+import { defaultProjectOf, emptyLedger, memoryStore, type Principal, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmonyAndDefaultProjects } from "./default-projects";
@@ -23,7 +23,8 @@ const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 afterEach(() => errors.mockClear());
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+/** 서버가 뜰 때의 맞추기 재료(`UpkeepStore`)도 드는 메모리 DB 를 그대로 둔다 */
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 const as = (env: KernelEnv, tenantId: string, person: { readonly userId: string; readonly name: string }, role: "owner" | "member"): KernelConfig =>
     kernelFor(tenantId, { kind: "person", userId: person.userId, role, name: person.name } satisfies Principal, env);
@@ -75,8 +76,8 @@ describe("기본 프로젝트", () =>
 
         // ⚠ 기본 프로젝트가 서기 전의 구성원(초대를 지나지 않고 DB 에만 선 사람)
         await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
-        await ensureHarmonyAndDefaultProjects(env, LATER);
-        await ensureHarmonyAndDefaultProjects(env, LATER);
+        await ensureHarmonyAndDefaultProjects(env, env.store, LATER);
+        await ensureHarmonyAndDefaultProjects(env, env.store, LATER);
 
         const projects = await env.store.listProjects(owner.tenantId);
 
@@ -96,18 +97,18 @@ describe("기본 프로젝트", () =>
                 await env.store.ensureMember(owner.tenantId, { userId: crypto.randomUUID(), role: "member", name: `구성원 ${index}` });
             }
 
-            await ensureHarmonyAndDefaultProjects(env, LATER);
+            await ensureHarmonyAndDefaultProjects(env, env.store, LATER);
 
             const counted = countingStore(env.store);
             const watched = { ...env, store: counted.store };
 
-            await ensureHarmonyAndDefaultProjects(watched, LATER);
+            await ensureHarmonyAndDefaultProjects(watched, watched.store, LATER);
 
             const settled = counted.calls();
 
             // ⚠ 한 조직에만 기본 프로젝트가 없는 사람이 생기면 그 조직만 맞춘다
             await env.store.ensureMember(owner?.tenantId ?? "", { userId: PEER.userId, role: "member", name: PEER.name });
-            await ensureHarmonyAndDefaultProjects(watched, LATER);
+            await ensureHarmonyAndDefaultProjects(watched, watched.store, LATER);
 
             return { settled, oneDue: counted.calls() - settled };
         };

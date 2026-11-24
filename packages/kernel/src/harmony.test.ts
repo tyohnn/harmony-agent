@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal } from "@os-playground/agents";
+import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
@@ -28,7 +28,8 @@ const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 afterEach(() => errors.mockClear());
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+/** 서버가 뜰 때의 맞추기 재료(`UpkeepStore`)도 드는 메모리 DB 를 그대로 둔다 */
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 /**
  * 세션을 여는 테스트의 환경. 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈추고, 여기서는 어느 고용한 에이전트의 세션이 섰는지만 본다.
@@ -112,7 +113,7 @@ describe("옛 조직의 하모니", () =>
         await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
         await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
 
         const config = kernelFor(old, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
 
@@ -130,7 +131,7 @@ describe("옛 조직의 하모니", () =>
         await env.store.updateAgent(config.tenantId, agentId, { ...(current?.config ?? blankConfig("하모니")), system: "지난 지침" }, NOW.toISOString());
         const stale = await env.store.getAgent(config.tenantId, agentId);
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
         const synced = await env.store.getAgent(config.tenantId, agentId);
 
         expect(synced?.config.system).toBe(current?.config.system);
@@ -138,7 +139,7 @@ describe("옛 조직의 하모니", () =>
         expect(synced?.version).toBe((stale?.version ?? 0) + 1);
         expect(synced !== undefined && isHarmony(synced.config)).toBe(true);
 
-        await ensureHarmonyAndDefaultProjects(env, NOW);
+        await ensureHarmonyAndDefaultProjects(env, env.store, NOW);
         expect((await env.store.getAgent(config.tenantId, agentId))?.version).toBe(synced?.version);
     });
 });

@@ -1,8 +1,8 @@
-import { HARMONY, MANAGED_KEY, type Store, type TenantUpkeep } from "@os-playground/agents";
+import { HARMONY, MANAGED_KEY, type TenantUpkeep, type UpkeepStore } from "@os-playground/agents";
 
 import type { Database } from "./postgres-db";
 
-export type UpkeepLedger = Pick<Store, "listTenantUpkeep">;
+export type UpkeepLedger = UpkeepStore;
 
 interface UpkeepRow
 {

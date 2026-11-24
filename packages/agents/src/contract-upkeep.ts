@@ -4,6 +4,7 @@ import { blankConfig } from "./definition";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { harmonyConfig } from "./harmony";
 import type { Store } from "./store";
+import type { UpkeepStore } from "./store-upkeep";
 import type { AgentActor } from "./roster";
 
 /**
@@ -30,9 +31,9 @@ const settle = async (store: Store, tenantId: string, userId: string, harmony: A
     await store.inviteToProject(tenantId, project?.id ?? "", { type: "user", userId }, at);
 };
 
-const upkeepOf = async (store: Store, tenantId: string) => (await store.listTenantUpkeep()).find((upkeep) => upkeep.tenantId === tenantId);
+const upkeepOf = async (store: UpkeepStore, tenantId: string) => (await store.listTenantUpkeep()).find((upkeep) => upkeep.tenantId === tenantId);
 
-export const upkeepContract = (ready: () => Promise<Store>, a: string, b: string): void =>
+export const upkeepContract = (ready: () => Promise<Store & UpkeepStore>, a: string, b: string): void =>
 {
     it("맞추기 재료는 하모니의 내부 줄과 지금 지침, 하모니가 맡지 않은 프로젝트 수, 기본 프로젝트 · 그 초대 · 그 공간이 덜 선 구성원을 싣는다", async () =>
     {

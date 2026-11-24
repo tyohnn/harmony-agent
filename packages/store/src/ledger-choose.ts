@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import type { Store } from "@os-playground/agents";
+import type { Store, UpkeepStore } from "@os-playground/agents";
 
 import { fileStore } from "./file-store";
 import { postgresStore } from "./postgres-store";
@@ -19,7 +19,7 @@ import { postgresStore } from "./postgres-store";
  *    만든다 해도 요청 사이에 남지 않는다. 빌드 중(`NEXT_PHASE=phase-production-build`)에는 물러난다.
  */
 export type LedgerChoice =
-    | { readonly ok: true; readonly store: Store }
+    | { readonly ok: true; readonly store: Store & UpkeepStore }
     | { readonly ok: false; readonly reason: string };
 
 const PLACEHOLDER = /\[[A-Z-]+\]/;

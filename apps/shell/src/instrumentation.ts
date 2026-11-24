@@ -58,13 +58,14 @@ export async function register(): Promise<void>
         console.error(`[shell] 바이트 저장소를 닫았어요: ${bytes.reason}`);
     }
     // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
-    const auth = await prepareAuth(kernelEnv());
+    // ⚠ 맞추기 재료의 포트는 조직을 가리지 않는 읽기라 커널의 설정에 싣지 않고 DB 를 고른 답(`ledger.store`)을 여기서만 넘긴다(2026-11-24)
+    const auth = await prepareAuth(kernelEnv(), process.env, ledger.store);
 
     // ⚠ 조직마다 하모니와 사람마다의 기본 프로젝트를 맞추고(2026-11-10 · 2026-11-20), 이어서 DB 의 줄을 지운 쪽(팀을 지운 마이그레이션, 2026-11-23)이 남긴 바이트를
     //    바이트 저장소에서 지운다. 실패는 로그만 남긴다
     //    기다리지 않는다(2026-11-24). 늦은 DB(1.2초 지연)에서 첫 요청이 3분 넘게 밀렸다(`docs/findings.md`). 맞추기 전에 온 요청이 하모니를 필요로 하는 길은
     //    스스로 맞춘다: 프로젝트 열기 · 조직 만들기 · 초대 받기가 `ensureHarmony` 를 부르고, 「홈」은 기본 프로젝트가 없으면 프로젝트 목록으로 간다(`homeLanding`)
-    void ensureHarmonyAndDefaultProjects(kernelEnv(), new Date())
+    void ensureHarmonyAndDefaultProjects(kernelEnv(), ledger.store, new Date())
         .catch((error: unknown) => console.error("[shell] 하모니와 기본 프로젝트를 맞추지 못했어요", error))
         .then(() => sweepAllBytes(kernelEnv()))
         .catch((error: unknown) => console.error("[shell] 지울 바이트를 지우지 못했어요", error));

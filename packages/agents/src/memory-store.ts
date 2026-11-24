@@ -1,6 +1,7 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import { updateOutcome, type Agent } from "./definition";
+import type { UpkeepStore } from "./store-upkeep";
 import { tenantUpkeepOf } from "./upkeep";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
 import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
@@ -96,13 +97,13 @@ const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
     };
 };
 
-export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store =>
+export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store & UpkeepStore =>
 {
     const save = (): void => hooks.save(state);
 
     const sessionOf = (tenantId: string, id: string): SessionRecord | undefined => ofTenant(state.sessions, tenantId, id);
 
-    const store: Omit<Store, "listTenantUpkeep"> = {
+    const store: Store = {
         kind: "memory",
         ensureTenant: async (tenant) =>
         {
