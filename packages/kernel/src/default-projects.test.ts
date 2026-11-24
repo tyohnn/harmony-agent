@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultProjectOf, emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
+import { defaultProjectOf, emptyLedger, memoryStore, type Principal, type Store } from "@os-playground/agents";
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmonyAndDefaultProjects } from "./default-projects";
@@ -32,6 +32,32 @@ const founded = async (env: KernelEnv): Promise<KernelConfig> =>
     const created = await createOrganization(env, OWNER, "새 조직", NOW);
 
     return as(env, created.kind === "created" ? created.tenant.id : "", OWNER, "owner");
+};
+
+/** DB 를 오가는 수를 센다. 메서드 하나를 부르는 것이 Postgres 에서 한 번 이상 오가는 것이다 */
+const countingStore = (store: Store): { readonly store: Store; readonly calls: () => number } =>
+{
+    let calls = 0;
+    const counted = new Proxy(store, {
+        get: (target, key, receiver) =>
+        {
+            const value: unknown = Reflect.get(target, key, receiver);
+
+            if (typeof value !== "function")
+            {
+                return value;
+            }
+
+            return (...args: ReadonlyArray<unknown>): unknown =>
+            {
+                calls += 1;
+
+                return Reflect.apply(value, target, args);
+            };
+        },
+    });
+
+    return { store: counted, calls: () => calls };
 };
 
 /** 주인이 PEER 를 초대하고 PEER 가 받는다 */
@@ -80,6 +106,43 @@ describe("기본 프로젝트", () =>
         const projects = await env.store.listProjects(owner.tenantId);
 
         expect(projects.filter((project) => project.isDefault === true).map((project) => project.createdBy).sort()).toEqual([OWNER.userId, PEER.userId].sort());
+    });
+
+    it("서버가 뜰 때의 맞추기는 이미 맞춘 조직을 건너뛰어 DB 를 오가는 수가 조직 수 · 사람 수에 비례하지 않는다 — 늦은 DB 에서 첫 요청이 3분 넘게 밀렸다", async () =>
+    {
+        const callsWith = async (orgs: number): Promise<{ readonly settled: number; readonly oneDue: number }> =>
+        {
+            const env = fresh();
+            let owner: KernelConfig | undefined;
+
+            for (let index = 0; index < orgs; index += 1)
+            {
+                owner = await founded(env);
+                await env.store.ensureMember(owner.tenantId, { userId: crypto.randomUUID(), role: "member", name: `구성원 ${index}` });
+            }
+
+            await ensureHarmonyAndDefaultProjects(env, LATER);
+
+            const counted = countingStore(env.store);
+            const watched = { ...env, store: counted.store };
+
+            await ensureHarmonyAndDefaultProjects(watched, LATER);
+
+            const settled = counted.calls();
+
+            // ⚠ 한 조직에만 기본 프로젝트가 없는 사람이 생기면 그 조직만 맞춘다
+            await env.store.ensureMember(owner?.tenantId ?? "", { userId: PEER.userId, role: "member", name: PEER.name });
+            await ensureHarmonyAndDefaultProjects(watched, LATER);
+
+            return { settled, oneDue: counted.calls() - settled };
+        };
+
+        const few = await callsWith(1);
+        const many = await callsWith(6);
+
+        expect(few.settled).toBe(1);
+        expect(many.settled).toBe(few.settled);
+        expect(many.oneDue).toBe(few.oneDue);
     });
 
     it("기본 프로젝트만 남은 사람은 조직에서 뺄 수 있고, 그 사람의 기본 프로젝트는 지워지지 않고 남는다", async () =>

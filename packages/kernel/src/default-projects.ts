@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, type Project } from "@os-playground/agents";
+import { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, harmonyConfig, upkeepDue, type AgentInstance, type Project, type TenantUpkeep } from "@os-playground/agents";
 
-import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
+import { systemKernel, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmony } from "./harmony";
 
 /**
@@ -18,11 +18,12 @@ export const ensureDefaultProject = async (config: KernelConfig, userId: string,
 {
     const harmony = await ensureHarmony(config, now);
 
-    if (harmony === undefined)
-    {
-        return undefined;
-    }
+    return harmony === undefined ? undefined : seatDefaultProject(config, harmony, userId, now);
+};
 
+/** 하모니를 이미 맞춘 뒤 그 사람의 기본 프로젝트 · 공간 · 초대를 세운다(멱등). 서버가 뜰 때는 조직마다 하모니를 한 번만 맞추고 사람마다 이것을 부른다 */
+const seatDefaultProject = async (config: KernelConfig, harmony: AgentInstance, userId: string, now: Date): Promise<Project | undefined> =>
+{
     const project = await config.store.ensureDefaultProject(config.tenantId, {
         id: randomUUID(),
         name: DEFAULT_PROJECT_NAME,
@@ -46,12 +47,19 @@ export const ensureDefaultProject = async (config: KernelConfig, userId: string,
     return (await config.store.inviteToProject(config.tenantId, project.id, { type: "user", userId }, now.toISOString())) ?? project;
 };
 
-/** 조직의 사람 모두에게 기본 프로젝트를 맞춘다. 이미 있는 사람은 그대로다(멱등) */
-export const ensureDefaultProjects = async (config: KernelConfig, now: Date): Promise<void> =>
+/** 맞출 것이 남은 조직 하나를 맞춘다. 하모니는 한 번만 맞추고(고용 · 지침 · 코디네이터), 기본 프로젝트가 덜 선 사람에게만 세운다 */
+const settleTenant = async (config: KernelConfig, upkeep: TenantUpkeep, now: Date): Promise<void> =>
 {
-    for (const member of await config.store.listMembers(config.tenantId))
+    const harmony = await ensureHarmony(config, now);
+
+    if (harmony === undefined)
     {
-        await ensureDefaultProject(config, member.userId, now);
+        return;
+    }
+
+    for (const userId of upkeep.unsettledMembers)
+    {
+        await seatDefaultProject(config, harmony, userId, now);
     }
 };
 
@@ -59,13 +67,24 @@ export const ensureDefaultProjects = async (config: KernelConfig, now: Date): Pr
  * 서버가 뜰 때 조직마다 하모니와 사람마다의 기본 프로젝트를 맞춘다(2026-11-10, 기본 프로젝트는 2026-11-20). 하모니가 없는 옛 조직도 하모니를 갖고,
  * 기본 프로젝트가 없는 사람도 하나를 갖는다.
  *
+ * ⚠ **이미 맞춘 조직은 건너뛴다**(2026-11-24). 조직 모두의 재료를 DB 에서 한 번에 읽고(`listTenantUpkeep`) 도메인의 `upkeepDue` 가 맞출 것이 남았다고 한 조직만
+ *    맞춘다. 전에는 조직 × 사람마다 하모니를 다시 맞춰 질의가 사람 수에 비례했다(조직 12 · 사람 24 에서 325번, `docs/findings.md` 2026-11-24).
  * ⚠ 한 조직에서 실패해도 다음 조직으로 넘어가고 로그만 남긴다. 서버의 기동을 막지 않는다.
  * ⚠ 사람 없이 실행되는 운영의 길이라 시스템(`script`)으로 호출한다.
  */
 export const ensureHarmonyAndDefaultProjects = async (env: KernelEnv, now: Date): Promise<void> =>
 {
-    await eachTenant(env, "script", async (config) =>
+    const system = harmonyConfig().system ?? "";
+
+    for (const upkeep of await env.store.listTenantUpkeep())
     {
-        await ensureDefaultProjects(config, now).catch((error: unknown) => console.error(`[kernel] 하모니와 기본 프로젝트를 맞추지 못했어요(${config.tenantId})`, error));
-    });
+        if (!upkeepDue(upkeep, system))
+        {
+            continue;
+        }
+
+        const config = systemKernel(upkeep.tenantId, "script", env);
+
+        await settleTenant(config, upkeep, now).catch((error: unknown) => console.error(`[kernel] 하모니와 기본 프로젝트를 맞추지 못했어요(${config.tenantId})`, error));
+    }
 };
