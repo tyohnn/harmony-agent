@@ -72,7 +72,7 @@ const harmonyInstance = async (client: pg.Client, store: PostgresStore, tenantId
 
 describe.skipIf(url === undefined)("Postgres 에서 하모니를 조직마다 하나로", () =>
 {
-    it("이미 하모니가 둘인 조직(정의 1 · 고용 2, 정의 2 · 고용 2)은 먼저 만든 정의와 그 정의의 먼저 고용한 줄만 남기고 나머지를 보관하며, 코디네이터 · 구성원을 남긴 하모니로 옮긴 뒤 색인을 건다 — 지우지 않는다", async () =>
+    it("이미 하모니가 둘인 조직(정의 1 · 고용 2, 정의 2 · 고용 2)은 먼저 만든 정의와 그 정의의 먼저 고용한 줄만 남기고 나머지를 보관하며, 코디네이터 · 구성원 · 작업의 담당자와 후보를 남긴 하모니로 옮긴 뒤 색인을 건다 — 지우지 않고, 한 일의 기록(만든 이 · 끝낸 이 · 쓴 이)은 바꾸지 않는다", async () =>
     {
         const name = `os_managed_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
         const admin = await connect(databaseUrl("postgres"));
@@ -110,6 +110,15 @@ describe.skipIf(url === undefined)("Postgres 에서 하모니를 조직마다 �
                 await store.inviteToProject(one, oneOther?.id ?? "", { type: "instance", instanceId: oneSecond }, "2026-11-20T00:00:04.000Z");
 
                 const said = await store.addChannelMessage(one, { id: crypto.randomUUID(), channel: { kind: "project", projectId: oneProject?.id ?? "" }, author: { type: "instance", instanceId: oneSecond }, text: "하모니의 말", at: "2026-11-20T00:00:05.000Z" });
+                // 나중 줄이 작업을 만들고 맡았으며 스레드를 끝냈다. 맡은 자리는 옮기고 한 일의 기록(만든 이 · 끝낸 이)은 그대로 둔다
+                const task = crypto.randomUUID();
+
+                await scratch.query(
+                    `insert into os.task (id, tenant_id, project_id, depth, title, status, assignee_agent_instance_id, candidate_agent_instance_id, ordinal, created_by_agent_instance_id, created_at, updated_at)
+                     values ($1, $2, $3, 1, '카피 쓰기', 'in_progress', $4, $4, 0, $4, now(), now())`,
+                    [task, one, oneProject?.id, oneSecond],
+                );
+                await scratch.query("insert into os.thread_closure (message_id, tenant_id, at, by_agent_instance_id, result) values ($1, $2, now(), $3, '끝냈어요')", [said?.id, one, oneSecond]);
 
                 // 다른 조직: 정의 2(0.8초 차이) · 고용 2. 나중 정의의 고용이 더 먼저 고용됐고 코디네이터다. 두 고용이 한 프로젝트의 구성원이다
                 const two = crypto.randomUUID();
@@ -140,6 +149,14 @@ describe.skipIf(url === undefined)("Postgres 에서 하모니를 조직마다 �
                 expect((await store.getProject(one, oneOther?.id ?? ""))?.invitees.filter((each) => each.type === "instance").map((each) => (each.type === "instance" ? each.instanceId : ""))).toEqual([oneFirst]);
                 // ⚠ 채널 메시지는 덧붙이기만 하는 표라 쓴 이를 옮기지 않고 보관한 하모니의 말로 남는다
                 expect((await scratch.query<{ author: string }>("select author_agent_instance_id as author from os.channel_message where id = $1", [said?.id])).rows[0]?.author).toBe(oneSecond);
+
+                const moved = (await scratch.query<{ assignee: string; candidate: string; creator: string }>(
+                    "select assignee_agent_instance_id as assignee, candidate_agent_instance_id as candidate, created_by_agent_instance_id as creator from os.task where id = $1",
+                    [task],
+                )).rows[0];
+
+                expect(moved).toEqual({ assignee: oneFirst, candidate: oneFirst, creator: oneSecond });
+                expect((await scratch.query<{ by: string }>("select by_agent_instance_id as by from os.thread_closure where message_id = $1", [said?.id])).rows[0]?.by).toBe(oneSecond);
 
                 // 정의 2 · 고용 2: 먼저 만든 정의와 그 정의의 고용이 남는다(다른 정의의 고용이 더 먼저 고용됐어도). 남은 하모니가 이미 구성원인 프로젝트의 줄은 옮기지 않고 둔다
                 expect(await live(two)).toEqual({ agents: [twoEarly], instances: [twoOfEarly] });

@@ -13,9 +13,10 @@
 --   - 남길 고용: 하모니 정의(보관한 정의도 센다)를 가리키는 보관하지 않은 고용 가운데 남길 정의의 것을 먼저, 그 안에서 가장 먼저 고용한 것(hired_at, 같으면 id).
 --     고용 표에는 created_at 이 없어 hired_at 으로 가린다. 남길 정의의 고용이 없어 다른 정의의 고용을 남기면 그 고용을 남길 정의로 옮긴다(agent_version 은 비운다, 하모니는 버전을 고정하지 않는다).
 --     나머지는 status = 'archived'. 남길 정의가 없는 조직(하모니 정의를 모두 보관한 조직)은 남길 고용도 없어 살아 있는 하모니 고용을 모두 보관하고, 커널이 다음에 새로 고용한다.
---   - 보관한 고용을 가리키던 줄을 남긴 고용으로 옮긴다: 프로젝트의 코디네이터 · 프로젝트 구성원(남긴 고용이 이미 그 프로젝트에 있으면 유일 제약
---     project_invitee_project_id_agent_instance_id_key 와 부딪혀 옮기지 않고 보관한 고용의 줄로 둔다) · 스레드를 끝낸 이 · 작업의 담당자 · 후보 · 만든 이 ·
---     옛 계획 줄의 맡은 이와 고친 이.
+--   - 앞으로 일을 맡는 자리만 남긴 고용으로 옮긴다: 프로젝트의 코디네이터 · 프로젝트 구성원(남긴 고용이 이미 그 프로젝트에 있으면 유일 제약
+--     project_invitee_project_id_agent_instance_id_key 와 부딪혀 옮기지 않고 보관한 고용의 줄로 둔다) · 작업의 담당자와 후보 · 옛 계획 줄의 맡은 이.
+--   - 행위의 기록은 바꾸지 않는다. 스레드를 끝낸 이(thread_closure.by_agent_instance_id) · 작업을 만든 이(task.created_by_agent_instance_id) ·
+--     옛 계획 줄을 고친 이(plan_item.updated_by_agent_instance_id)는 보관한 하모니가 한 일로 그대로 둔다(보안 점검 2026-11-24).
 --   - 채널 메시지를 쓴 이(channel_message.author_agent_instance_id)는 옮기지 못한다. 덧붙이기만 하는 표(channel_message_append_only)라 보관한 하모니가 쓴 말로 남는다.
 --   - 옮기지 않는 것: 세션과 그 예약(session · session_wake). 채널 세션은 채널마다 하나이고 (스레드, 고용)마다 세션 하나를 session_thread_agent_instance 가 지켜 옮기면 부딪힌다.
 --     코디네이터를 하모니로 옮길 때와 같이(커널의 coordinateProjects) 옛 세션은 기록으로 남고 대화는 남긴 하모니의 새 채널 세션에서 다시 시작한다.
@@ -68,23 +69,14 @@ from moved_instance m
 where pi.tenant_id = m.tenant_id and pi.agent_instance_id = m.old_id
   and not exists (select 1 from os.project_invitee other where other.project_id = pi.project_id and other.agent_instance_id = m.new_id);
 
-update os.thread_closure t set by_agent_instance_id = m.new_id
-from moved_instance m where t.tenant_id = m.tenant_id and t.by_agent_instance_id = m.old_id;
-
 update os.task t set assignee_agent_instance_id = m.new_id
 from moved_instance m where t.tenant_id = m.tenant_id and t.assignee_agent_instance_id = m.old_id;
 
 update os.task t set candidate_agent_instance_id = m.new_id
 from moved_instance m where t.tenant_id = m.tenant_id and t.candidate_agent_instance_id = m.old_id;
 
-update os.task t set created_by_agent_instance_id = m.new_id
-from moved_instance m where t.tenant_id = m.tenant_id and t.created_by_agent_instance_id = m.old_id;
-
 update os.plan_item p set owner_agent_instance_id = m.new_id
 from moved_instance m where p.tenant_id = m.tenant_id and p.owner_agent_instance_id = m.old_id;
-
-update os.plan_item p set updated_by_agent_instance_id = m.new_id
-from moved_instance m where p.tenant_id = m.tenant_id and p.updated_by_agent_instance_id = m.old_id;
 
 drop table harmony_agent, keep_agent, keep_instance, moved_instance;
 
