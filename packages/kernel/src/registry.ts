@@ -104,7 +104,7 @@ export interface LiveSession
     readonly home?: boolean;
     /** 인스턴스로 연 세션의 인스턴스 · 고정한 에이전트 정의의 버전 · 메모리 저장소 */
     readonly instance?: InstanceBinding;
-    /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹화 턴을 찾는다 */
+    /** 코디네이터의 채널 세션이면 그 채널(`project:<번호>`, 10c-5). 재생은 턴마다 같은 말의 녹화 턴을 찾는다 */
     readonly channel?: string;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;

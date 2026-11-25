@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type TenantEvent } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -42,12 +42,16 @@ const isTeam = (value: { readonly kind: string } | undefined): boolean => value?
 const TEAM_TABLES = ["teams", "projectTeams", "templates", "templateVersions", "teamTemplates"] as const;
 
 /**
- * 파일에 남은 팀의 줄을 걷는다(2026-11-20): 팀 · 팀 템플릿의 표, 팀 공간과 그 공간의 공유, 팀 채널의 메시지와 계획, 팀 채널의 세션(머리의 채널이 팀이거나
- * 뿌리가 팀 채널의 메시지). 걷은 공간의 번호(`gone`)를 함께 돌려줘 그 공간의 파일과 버전도 걷게 한다.
+ * 파일에 남은 팀의 줄을 버린다(2026-11-20): 팀 · 팀 템플릿의 표, 팀 공간과 그 공간의 공유, 팀 채널의 메시지(계획은 2026-11-23 부터 `withPlanTasks` 가 프로젝트의 줄만 뿌리 작업으로 옮긴다),
+ * 팀 채널의 세션(머리의 채널이 팀이거나 뿌리가 팀 채널의 메시지). 버린 공간의 번호(`gone`)를 함께 돌려줘 그 공간의 파일과 버전도 버리게 한다.
  *
+ * ⚠ **Postgres 는 마이그레이션(`20261123001000`)이 팀의 표와 줄을 지웠지만, 파일 DB 에는 마이그레이션이 없어 이 거르기가 그 일을 맡는다**(2026-11-23).
+ *    파일 DB 는 개발용이라 옛 `ledger.json` 의 팀 칸은 열 때 버리기만 하고, 다음 저장부터 파일에서도 사라진다. Postgres 처럼 버린 팀 공간의 바이트를
+ *    지울 대기열(`byteSweep`)에 넣지는 않는다. 로컬 바이트 저장소(`.sessions/bytes`)에 남는 것은 개발 데이터이고 지워도 되는 폴더다.
+ *    아직 열지 않은 옛 파일이 있을 수 있어 이 함수는 둔다. 거르는 것은 팀의 줄뿐이라 지금 모양의 파일에는 아무 일도 하지 않는다.
  * ⚠ 팀 채널의 세션을 남기면 채널도 연 사람도 없는 세션으로 읽혀 조직의 누구나 본다(보안 리뷰 2026-11-20). 그 세션의 이벤트 파일은 남아도 세션이 없어 읽히지 않는다.
  */
-const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: LedgerState["driveShares"]; channelMessages?: LedgerState["channelMessages"]; planItems?: LedgerState["planItems"]; sessions?: LedgerState["sessions"] }>(stored: T): T & { readonly gone: ReadonlySet<string> } =>
+const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: LedgerState["driveShares"]; channelMessages?: LedgerState["channelMessages"]; sessions?: LedgerState["sessions"] }>(stored: T): T & { readonly gone: ReadonlySet<string> } =>
 {
     const kept: Record<string, unknown> = { ...stored };
 
@@ -67,7 +71,6 @@ const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: 
         spaces: Object.fromEntries(spaces.filter(([id]) => !gone.has(id))),
         driveShares: Object.fromEntries(Object.entries(stored.driveShares ?? {}).filter(([, share]) => !gone.has(share.spaceId) && !gone.has(share.targetSpaceId))),
         channelMessages: (stored.channelMessages ?? []).filter((message) => !isTeam(message.channel)),
-        planItems: Object.fromEntries(Object.entries(stored.planItems ?? {}).filter(([, item]) => !isTeam(item.channel))),
         sessions: Object.fromEntries(Object.entries(stored.sessions ?? {}).filter(([, session]) => !teamSession(session))),
         gone,
     };
@@ -81,6 +84,8 @@ type StoredInstance = Omit<AgentInstance, "status"> & Partial<Pick<AgentInstance
 type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFiles" | "driveLog" | "appGrants" | "teams" | "connectors"> & {
     /** 2026-11-19 전의 실행 기록. 표를 지워(`20261119008000`) 읽을 때 버리고, 다음 저장부터는 적지 않는다 */
     runs?: unknown;
+    /** 2026-11-23 전의 채널의 계획. 읽을 때 뿌리 작업으로 옮기고(`withPlanTasks`), 다음 저장부터는 적지 않는다 */
+    planItems?: Record<string, StoredPlanItem>;
     connectors?: Record<string, Omit<Connector, "auth"> & { auth?: unknown }>;
     projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     agentInstances?: Record<string, StoredInstance>;
@@ -211,7 +216,7 @@ const tenantLogFiles = (logDir: string) =>
     };
 };
 
-export const fileStore = (dir: string): Store =>
+export const fileStore = (dir: string): Store & UpkeepStore =>
 {
     const eventsDir = join(dir, "events");
     const ledgerFile = join(dir, "ledger.json");
@@ -228,7 +233,7 @@ export const fileStore = (dir: string): Store =>
     // ⚠ 다른 프로세스가 파일을 바꿔 DB 를 다시 지어도 실행되는 턴(`os` 창구 · 대리 창구)은 남는다
     const shelf = turnShelf();
 
-    const open = (): Store =>
+    const open = (): Store & UpkeepStore =>
     {
         const loaded: unknown = existsSync(ledgerFile) ? JSON.parse(readFileSync(ledgerFile, "utf8")) : emptyLedger();
 
@@ -250,12 +255,15 @@ export const fileStore = (dir: string): Store =>
         // ⚠ 로그를 상태 파일에 두던 때(2026-11-19 의 첫 모양)의 칸은 걷는다. 로그는 조직마다의 파일(`tenant-log/`)에 있다
         Reflect.deleteProperty(loaded, "tenantLog");
 
-        const { instances: legacyInstances, hookSecrets: _secrets, appSubscriptions: _subscriptions, runs: _runs, ...rest } = loaded;
+        const { instances: legacyInstances, hookSecrets: _secrets, appSubscriptions: _subscriptions, runs: _runs, planItems, ...rest } = loaded;
         const agentInstances = Object.fromEntries(Object.entries({ ...legacyInstances, ...loaded.agentInstances }).map(([key, { schedule: _schedule, hookTarget: _target, ...row }]) => [key, { ...row, status: row.status ?? "active" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
-        // ⚠ 팀은 2026-11-20 에 걷었다. 팀 · 팀 템플릿의 표와 팀 공간(그 파일 · 버전 · 공유) · 팀 채널의 메시지 · 계획은 열 때 걷고, 다음 쓰기에서 파일에서도 사라진다
+        // ⚠ 팀은 2026-11-20 에 걷었다. 팀 · 팀 템플릿의 표와 팀 공간(그 파일 · 버전 · 공유) · 팀 채널의 메시지 · 계획은 열 때 버리고, 다음 쓰기에서 파일에서도 사라진다.
+        //   Postgres 는 마이그레이션(20261123001000)이 지운다
         const { gone, ...teamless } = withoutTeams(rest);
+        // ⚠ 채널의 계획은 2026-11-23 에 프로젝트 보드로 옮겼다. 프로젝트의 계획 줄은 열 때 뿌리 작업으로 옮기고(Postgres 는 20261123002000), 다음 쓰기에서 파일에서 사라진다
+        const tasks = withPlanTasks(planItems ?? {}, teamless.tasks ?? {}, teamless.channelMessages ?? []);
         // ⚠ 동의가 사람마다가 되기 전(2026-11-18)의 조직 하나의 줄(사람 칸이 없다)은 걷는다. Postgres 는 새 표(os.person_app_grant)에서 읽는다
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).flatMap(([key, row]) => (row.userId === undefined ? [] : [[key, { ...row, userId: row.userId, shareConversations: row.shareConversations ?? false }]])));
         // ⚠ API 키를 걷기 전(2026-11-18)의 커넥터는 키 인증을 든다. 로그인으로 읽고, 다음 쓰기에서 파일에 남는다
@@ -287,7 +295,7 @@ export const fileStore = (dir: string): Store =>
             triggerSecrets: teamless.triggerSecrets ?? {},
         });
 
-        return memoryStore({ ...emptyLedger(), ...teamless, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents }, {
+        return memoryStore({ ...emptyLedger(), ...teamless, tasks, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents }, {
             turnShelf: shelf,
             save: (state) =>
             {
@@ -341,7 +349,7 @@ export const fileStore = (dir: string): Store =>
     let store = open();
 
     /** 남이 상태 파일을 바꿨으면 다시 연다 */
-    const current = (): Store =>
+    const current = (): Store & UpkeepStore =>
     {
         const now = stamp(ledgerFile);
 

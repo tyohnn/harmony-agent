@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { emptyLedger, memoryStore } from "@os-playground/agents";
+import { emptyLedger, memoryStore, type Store, type UpkeepStore } from "@os-playground/agents";
 
 import { kernelEnv, LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
 import { jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE } from "./cookies";
@@ -10,7 +10,8 @@ import { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_PASSWORD } from ".
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LOCAL = { AUTH_ADAPTER: "local", AUTH_SECRET: "gate-test-secret-0123456789abcdefghij" };
 
-const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+/** 서버가 뜰 때의 맞추기 재료(`UpkeepStore`)도 드는 메모리 DB 를 그대로 둔다 */
+const fresh = (): KernelEnv & { readonly store: Store & UpkeepStore } => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
 
 const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -54,7 +55,7 @@ describe("관문", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         expect(await gate(jarOf(null), kernel, NOW, LOCAL)).toEqual({ kind: "no-session" });
         expect(await gate(jarOf(`${LOCAL_SESSION_COOKIE}=forged.value`), kernel, NOW, LOCAL)).toEqual({ kind: "no-session" });
@@ -64,7 +65,7 @@ describe("관문", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         const first = await gate(jarOf(await signedIn(kernel, "me@playground.local")), kernel, NOW, LOCAL);
         const chosen = await gate(jarOf(await signedIn(kernel, "me@playground.local", NEIGHBOR_TENANT.id)), kernel, NOW, LOCAL);
@@ -78,7 +79,7 @@ describe("관문", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         expect(await gate(jarOf(await signedIn(kernel, "neighbor@playground.local", LOCAL_TENANT.id)), kernel, NOW, LOCAL)).toMatchObject({ kind: "admitted", tenantId: NEIGHBOR_TENANT.id });
     });
@@ -87,7 +88,7 @@ describe("관문", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
         await kernel.store.ensureLocalAccount({ userId: "00000000-0000-4000-8000-000000000199", email: "alone@playground.local", name: "혼자", passwordHash: (await kernel.store.findLocalAccount("me@playground.local"))?.passwordHash ?? "", createdAt: NOW.toISOString() });
 
         expect(await gate(jarOf(await signedIn(kernel, "alone@playground.local")), kernel, NOW, LOCAL)).toEqual({ kind: "no-access" });
@@ -100,7 +101,7 @@ describe("조직 바꾸기와 나가기", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         expect(await chooseTenant(jarOf(await signedIn(kernel, "me@playground.local")), NEIGHBOR_TENANT.id, kernel, NOW, LOCAL))
             .toMatchObject({ kind: "switched", tenantId: NEIGHBOR_TENANT.id, cookie: { name: ORG_COOKIE, value: NEIGHBOR_TENANT.id, httpOnly: true } });
@@ -112,7 +113,7 @@ describe("조직 바꾸기와 나가기", () =>
     {
         const kernel = fresh();
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         const result = await signIn("neighbor@playground.local", SEED_PASSWORD, kernel, NOW, LOCAL);
 
@@ -133,11 +134,11 @@ describe("시드", () =>
     {
         const kernel = fresh();
 
-        expect(await prepareAuth(kernel, LOCAL)).toBe("local");
+        expect(await prepareAuth(kernel, kernel.store, LOCAL)).toBe("local");
 
         const before = await kernel.store.findLocalAccount("me@playground.local");
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         expect((await kernel.store.listTenants()).map((tenant) => tenant.name)).toEqual([LOCAL_TENANT.name, NEIGHBOR_TENANT.name]);
         expect((await kernel.store.listMemberships(LOCAL_USER.id)).map((membership) => [membership.tenantId, membership.role])).toEqual([[LOCAL_TENANT.id, "owner"], [NEIGHBOR_TENANT.id, "member"]]);
@@ -156,7 +157,7 @@ describe("시드", () =>
         await kernel.store.ensureMember(LOCAL_TENANT.id, { userId: LOCAL_USER.id, role: "owner", name: "나" });
         await kernel.store.ensureLocalAccount({ userId: LOCAL_USER.id, email: "me@playground.local", name: "나", passwordHash: hash, createdAt: NOW.toISOString() });
 
-        await prepareAuth(kernel, LOCAL);
+        await prepareAuth(kernel, kernel.store, LOCAL);
 
         expect(await kernel.store.findLocalAccount("me@playground.local")).toMatchObject({ userId: LOCAL_USER.id, name: "김지수", passwordHash: hash });
         expect((await kernel.store.listMemberships(LOCAL_USER.id)).map((membership) => membership.name)).toEqual(["김지수", "김지수"]);
@@ -166,7 +167,7 @@ describe("시드", () =>
     {
         const kernel = fresh();
 
-        expect(await prepareAuth(kernel, { AUTH_ADAPTER: "supabase", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co" })).toBe("supabase");
+        expect(await prepareAuth(kernel, kernel.store, { AUTH_ADAPTER: "supabase", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co" })).toBe("supabase");
         expect(await kernel.store.listTenants()).toEqual([]);
     });
 });

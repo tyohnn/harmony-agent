@@ -26,7 +26,7 @@ const rename = async (page: Page, name: string): Promise<void> =>
 
 test.describe("에이전트", () =>
 {
-    test("아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 만들기의 템플릿으로 만들면 그 템플릿이 끈 도구가 꺼진 채 상세가 열린다", async ({ page }) =>
+    test("아이콘 줄의 에이전트는 사이드바를 맨 위 겹으로 둔 채 탐색 화면을 열며, 추천의 운영 에이전트는 마켓의 고용 화면으로 가고 만들기는 설명과 빈 에이전트만 둔다", async ({ page }) =>
     {
         // ⚠ 「홈」(`/sessions`)은 마지막 프로젝트로 옮겨 가므로(2026-11-17) 옮겨 가지 않는 화면에서 시작한다
         await page.goto("/inbox");
@@ -36,16 +36,18 @@ test.describe("에이전트", () =>
         await expect(page.locator('[data-slot="drill-layer"]')).toHaveCount(0);
         await expect(page.getByRole("group", { name: "분류" }).getByRole("button")).toHaveText(["전체", "내 에이전트", "우리 조직", "개발", "문서", "운영", "리서치"]);
         await expect(page.getByRole("list", { name: "추천" }).getByRole("listitem")).toHaveCount(4);
-        await page.getByRole("button", { name: "만들기", exact: true }).click();
+        // 예전의 템플릿은 운영이 올린 마켓 게시본이다(2026-11-23). 「추가」 없이 마켓의 고용 화면으로 간다
+        await page.getByRole("group", { name: "분류" }).getByRole("button", { name: "개발" }).click();
+        await page.getByLabel("코드 리뷰어 고용하기").click();
+        await expect(page).toHaveURL(/\/agents\/market\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("heading", { name: /코드 리뷰어/ })).toContainText("기본 제공");
 
+        await page.goto("/agents");
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name: "어떤 에이전트를 만들까요?" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();
-        await page.getByRole("list", { name: "템플릿" }).getByRole("button", { name: /코드 리뷰어/ }).click();
-
-        await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "고용한 에이전트", "관찰 가능성"]);
-        await expect(page.getByRole("switch", { name: "read 켜기" })).toHaveAttribute("aria-checked", "true");
-        await expect(page.getByRole("switch", { name: "write 켜기" })).toHaveAttribute("aria-checked", "false");
+        await expect(page.getByRole("list", { name: "템플릿" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "빈 에이전트로 시작" })).toBeVisible();
     });
 
     test("구성을 고치면 저장 줄이 서고 저장하면 새 버전이 쌓이며, 지난 버전은 읽기만 하고 원본은 앱을 펼친 Managed Agents 의 모양이다", async ({ page, request }) =>

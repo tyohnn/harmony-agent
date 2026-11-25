@@ -55,7 +55,12 @@ const Post = Schema.Struct({
 export type Post = typeof Post.Type;
 
 /** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
-const ChannelSession = Schema.Struct({ sessionId: Schema.String, status: Status });
+const ChannelSession = Schema.Struct({
+    sessionId: Schema.String,
+    status: Status,
+    /** 그 세션이 열린 때(2026-11-23). 뿌리 작업의 카드를 대화의 그 때에 끼울 때 이벤트 시각에 더한다 */
+    startedAt: Schema.optionalKey(Schema.String),
+});
 
 export const ChannelFeed = Schema.Struct({
     name: Schema.String,
@@ -78,20 +83,4 @@ export const Posted = Schema.Struct({ id: Schema.String, sessionId: Schema.optio
 export const Replied = Schema.Struct({ sessionId: Schema.String });
 
 export const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
-
-/** 채널의 계획(2026-11-06). 작업마다 한 줄이고 목록의 차례다 */
-export const PlanItem = Schema.Struct({
-    id: Schema.String,
-    title: Schema.String,
-    status: Schema.Literals(["pending", "in_progress", "completed"]),
-    activeForm: Schema.optionalKey(Schema.String),
-    ownerId: Schema.optionalKey(Schema.String),
-    threadId: Schema.optionalKey(Schema.String),
-});
-
-export type PlanItem = typeof PlanItem.Type;
-
-export const ChannelPlan = Schema.Struct({ items: Schema.Array(PlanItem), editable: Schema.Boolean });
-
-export type ChannelPlan = typeof ChannelPlan.Type;
 

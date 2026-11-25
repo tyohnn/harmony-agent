@@ -1,6 +1,9 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import { updateOutcome, type Agent } from "./definition";
+import { managedKindOf } from "./harmony";
+import type { UpkeepStore } from "./store-upkeep";
+import { tenantUpkeepOf } from "./upkeep";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
 import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
 import { memoryAppAccess } from "./memory-app-access";
@@ -12,6 +15,7 @@ import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memorySkillListings } from "./memory-skill-listings";
 import { memoryAgentListings, sourceOk } from "./memory-agent-listings";
+import { memoryAgentMarket } from "./memory-agent-market";
 import { memorySkillUsage } from "./memory-skill-usage";
 import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryWidgetShares } from "./memory-widget-shares";
@@ -19,6 +23,7 @@ import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryBrowser } from "./memory-browser";
 import { memoryPermissionRules } from "./memory-permission-rules";
 import { memoryToggles } from "./memory-toggles";
+import { memoryByteSweep } from "./memory-byte-sweep";
 import { memoryGithubInstallations } from "./memory-github";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
@@ -93,13 +98,13 @@ const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
     };
 };
 
-export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store =>
+export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store & UpkeepStore =>
 {
     const save = (): void => hooks.save(state);
 
     const sessionOf = (tenantId: string, id: string): SessionRecord | undefined => ofTenant(state.sessions, tenantId, id);
 
-    return {
+    const store: Store = {
         kind: "memory",
         ensureTenant: async (tenant) =>
         {
@@ -190,6 +195,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveShares(state, save),
         ...memoryDeployments(state, save),
         ...memoryAgentListings(state, save),
+        ...memoryAgentMarket(state, save),
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
@@ -204,6 +210,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryBrowser(state, save),
         ...memoryPermissionRules(state, save),
         ...memoryToggles(state, save),
+        ...memoryByteSweep(state, save),
         ...memoryGithubInstallations(state, save),
         ...memoryAgenda(state, save),
         ...memoryOrgSkills(state, save),
@@ -221,6 +228,15 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
         createAgent: async (tenantId, agent) =>
         {
+            // ⚠ 운영이 관리하는 정의는 조직마다 하나다. Postgres 의 agent_managed_unique 와 짝이다
+            const managed = managedKindOf(agent.config);
+            const existing = managed === undefined ? undefined : Object.values(state.agents).find((row) => row.tenantId === tenantId && !row.archived && managedKindOf(row.config) === managed);
+
+            if (existing !== undefined)
+            {
+                return structuredClone(existing);
+            }
+
             const record: Agent = { id: agent.id, tenantId, version: 1, config: structuredClone(agent.config), createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
 
             state.agents[record.id] = record;
@@ -296,6 +312,21 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             if (!sourceOk(state, tenantId, instance) || ofTenant(state.memoryStores, tenantId, instance.memoryStoreId) === undefined || !environmentOk)
             {
                 return undefined;
+            }
+
+            // ⚠ 운영이 관리하는 정의의 내부 줄은 조직마다 하나다. Postgres 의 agent_instance_managed_unique 와 짝이다
+            const managedOf = (agentId: string | undefined): string | undefined =>
+            {
+                const agent = agentId === undefined ? undefined : ofTenant(state.agents, tenantId, agentId);
+
+                return agent === undefined ? undefined : managedKindOf(agent.config);
+            };
+            const managed = managedOf(instance.agentId);
+            const live = managed === undefined ? undefined : Object.values(state.agentInstances).find((row) => row.tenantId === tenantId && row.status !== "archived" && managedOf(row.agentId) === managed);
+
+            if (live !== undefined)
+            {
+                return { ...live };
             }
 
             const record: AgentInstance = { ...instance, tenantId, status: "active" };
@@ -388,4 +419,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 ? []
                 : (state.memoryLog[storeId] ?? []).map(scoped).filter((version) => (path === undefined || version.path === path) && (scope === undefined || version.scope === scope)),
     };
+
+    // ⚠ 서버가 뜰 때의 맞추기 재료는 다른 읽기를 이어 모은다(`upkeep.ts`). 같은 사실을 Postgres 는 질의 하나로 읽는다
+    return { ...store, listTenantUpkeep: () => tenantUpkeepOf(store) };
 };

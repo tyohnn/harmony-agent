@@ -6,8 +6,9 @@ import { channelInfo, channelRhythm, ownThread, threadLines, threadOfSession, ti
 import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
-import { completeThreadPlan } from "./plans";
 import { flushSession } from "./registry";
+import { noteToLead, taskNoteTarget } from "./task-reports";
+import { completeThreadTask } from "./tasks";
 import { appendThreadClosed } from "./thread-notes";
 
 /**
@@ -73,9 +74,12 @@ const lastTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
     return events.slice(starts.at(-1) ?? 0);
 };
 
-/** 그 턴에서 `thread.done` 이 성공했는가 */
+/** 스레드를 끝내는 도구. 작업 스레드에서는 작업을 끝내는 도구도 그 스레드를 끝낸다(2026-11-23) */
+const CLOSING_TOOLS = ["mcp__os__thread_done", "mcp__os__task_complete", "mcp__os__task_fail"];
+
+/** 그 턴에서 `thread.done`(작업 스레드면 `task.complete` · `task.fail` 도)이 성공했는가 */
 const doneIn = (events: ReadonlyArray<SessionEvent>): boolean =>
-    events.some((event) => event.kind === "tool.called" && event.name === "mcp__os__thread_done" && events.some((each) => each.kind === "tool.returned" && each.toolUseId === event.toolUseId && !each.isError));
+    events.some((event) => event.kind === "tool.called" && CLOSING_TOOLS.includes(event.name) && events.some((each) => each.kind === "tool.returned" && each.toolUseId === event.toolUseId && !each.isError));
 
 /** 같은 파일의 여러 버전은 마지막 버전 하나로 적는다 */
 const latestFiles = (files: ReadonlyArray<WrittenFile>): ReadonlyArray<WrittenFile> =>
@@ -98,6 +102,22 @@ const finishThread = async (
     const line = digestLine(parts, rhythm.timezone);
     // ⚠ 코디네이터의 자기 스레드(2026-11-11)가 끝나면 알린다. 채널 세션과 따로 실행된 일이라 채널 세션이 결과를 알아야 한다
     const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId && end.own !== true;
+    // ⚠ 작업 스레드의 알림은 보고다(2026-11-23). 부모를 담당한 에이전트면 그 작업 스레드에, 사람이면 아무도 실행하지 않고, 그 밖은 지금처럼 코디네이터에게 간다
+    const target = await taskNoteTarget(info, root.id, config);
+
+    if (target?.kind === "person")
+    {
+        return { info, root, closure, title, line };
+    }
+
+    if (target?.kind === "lead")
+    {
+        const report = [`「${title}」 작업 스레드가 끝났어요(${end.by ?? end.agent}).`, ...(closure.result === "" ? [] : [`결과: ${closure.result}`]), ...(end.reply === undefined ? [] : [`마지막 답: ${end.reply}`])].join("\n");
+        const sessionId = await noteToLead(info, target, { text: report, threadId: root.id, noteId: note.id, ...(closure.by.type === "instance" ? { agentId: closure.by.instanceId } : {}) }, config);
+
+        return { info, root, closure, title, line, ...(sessionId === undefined ? {} : { noted: { kind: "noted", sessionId, woke: true } }) };
+    }
+
     const noted = info.coordinator === undefined || byCoordinator
         ? undefined
         : await noteToChannel(info, {
@@ -243,7 +263,8 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
         return { kind: "missing" };
     }
 
-    await completeThreadPlan(messageId, { type: "user", userId: person.userId }, config, now);
+    // ⚠ 작업 스레드면 그 작업의 완료로 센다(2026-11-23). 사람은 무엇이든 하지만, 끝나지 않은 자식이 있거나 진행 중이 아닌 작업은 그대로 둔다
+    await completeThreadTask(root, { kind: "person", userId: person.userId }, "사람이 완료로 표시했어요", config, {}, now);
 
     const appended = await appendThreadClosed([threadTopic(messageId), channelTopic(root.channel)], now, config);
 

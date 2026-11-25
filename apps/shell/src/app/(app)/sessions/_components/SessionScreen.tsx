@@ -17,6 +17,7 @@ import { ViewOnlyNote } from "@/components/channel/ViewOnlyNote";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
+import { DesktopPanel } from "@/components/panels/DesktopPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
 import { useDebugMode } from "@/components/screen/useDebugMode";
@@ -59,7 +60,7 @@ import { EventLog } from "./EventLog";
  */
 export function SessionScreen({ page }: { readonly page: SessionPage })
 {
-    const { id, summary, memory, browser } = page;
+    const { id, summary, memory, browser, desktop } = page;
     const { startedAt, environment } = summary;
     const router = useRouter();
     const { events, lost } = useSessionEvents(id);
@@ -207,6 +208,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={shownChanges?.files ?? []} patch={shownChanges?.patch ?? ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("browser") ? [{ key: "browser", title: "브라우저", body: <BrowserPanel sessionId={id} /> }] : []),
+        ...(open.has("desktop") ? [{ key: "desktop", title: "데스크톱", body: <DesktopPanel sessionId={id} /> }] : []),
         ...(open.has("background")
             ? [agentRow === undefined
                 ? {
@@ -284,6 +286,7 @@ export function SessionScreen({ page }: { readonly page: SessionPage })
                 rail={railShown}
                 backgroundCount={background.running.length}
                 browser={browser}
+                desktop={desktop}
                 onToggle={toggle}
                 {...(debug ? { onToggleRail: toggleRail } : {})}
                 onRename={rename}

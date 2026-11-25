@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { managedKindOf, ORG_MEMORY, storedConfig, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store, type UpkeepStore } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";
@@ -17,6 +17,7 @@ import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresSkillListings } from "./postgres-skill-listings";
 import { postgresAgentListings } from "./postgres-agent-listings";
+import { postgresAgentMarket } from "./postgres-agent-market";
 import { postgresSkillUsage } from "./postgres-skill-usage";
 import { postgresWidgetComments } from "./postgres-widget-comments";
 import { postgresWidgetShares } from "./postgres-widget-shares";
@@ -24,6 +25,7 @@ import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresPermissionRules } from "./postgres-permission-rules";
 import { postgresToggles } from "./postgres-toggles";
+import { postgresByteSweep } from "./postgres-byte-sweep";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
@@ -34,6 +36,7 @@ import { postgresDrive } from "./postgres-drive";
 import { postgresDriveShares } from "./postgres-drive-shares";
 import { postgresEnvironments } from "./postgres-environments";
 import { postgresIdentity } from "./postgres-identity";
+import { postgresUpkeep } from "./postgres-upkeep";
 import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
@@ -157,7 +160,7 @@ const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id,
 
 const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, a.created_by, v.config";
 
-export interface PostgresStore extends Store
+export interface PostgresStore extends Store, UpkeepStore
 {
     readonly close: () => Promise<void>;
 }
@@ -258,7 +261,29 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
-            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by) values ($1, $2, 1, $3, $3, $4)", [agent.id, tenantId, agent.now, agent.createdBy ?? null]);
+            // ⚠ 운영이 관리하는 정의는 조직마다 하나다(agent_managed_unique, 20261124000000). 함께 세우면 진 쪽은 넣지 않고 이긴 쪽의 줄을 읽는다
+            const managed = managedKindOf(agent.config) ?? null;
+            const inserted = await client.query(
+                `insert into os.agent (id, tenant_id, version, created_at, updated_at, created_by, managed) values ($1, $2, 1, $3, $3, $4, $5)
+                 on conflict (tenant_id, managed) where managed is not null and not archived do nothing`,
+                [agent.id, tenantId, agent.now, agent.createdBy ?? null, managed],
+            );
+
+            if (inserted.rowCount === 0)
+            {
+                const existing = (await client.query<AgentRow>(
+                    `select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.managed = $2 and not a.archived`,
+                    [tenantId, managed],
+                )).rows[0];
+
+                if (existing === undefined)
+                {
+                    throw new Error(`운영이 관리하는 정의를 세우지도 읽지도 못했어요(${tenantId})`);
+                }
+
+                return toAgent(existing);
+            }
+
             await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
 
             return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false, ...(agent.createdBy === undefined ? {} : { createdBy: agent.createdBy }) };
@@ -317,6 +342,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         ...postgresInstances(db),
         ...postgresAgentListings(db),
+        ...postgresAgentMarket(db),
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
@@ -329,6 +355,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresBrowser(db),
         ...postgresPermissionRules(db),
         ...postgresToggles(db),
+        ...postgresByteSweep(db),
         ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
         ...postgresOrgSkills(db),
@@ -343,6 +370,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresConnectorConnections(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),
+        ...postgresUpkeep(db),
         ...postgresMembership(db),
 
         createMemoryStore: async (tenantId, memory) =>

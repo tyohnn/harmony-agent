@@ -159,6 +159,8 @@ export const paths = {
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/hire`,
     /** 조직에 공유된 에이전트를 고용하는 화면(2026-11-23). 정의가 아니라 게시본의 번호다 */
     sharedAgent: (listingId: string): string => `/agents/shared/${enc(listingId)}`,
+    /** 마켓플레이스의 에이전트를 고용하는 화면(2026-11-23). 마켓 게시본의 번호다 */
+    marketAgent: (listingId: string): string => `/agents/market/${enc(listingId)}`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 삭제) */
@@ -173,6 +175,7 @@ export const paths = {
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
     /** 세션의 자리에 뜬 브라우저를 여는 창구(13b). 스트림 주소와 보기 키를 받는다 */
     browserApi: (id: string): string => `/api/sessions/${enc(id)}/browser`,
+    desktopApi: (id: string): string => `/api/sessions/${enc(id)}/desktop`,
     queueApi: (id: string, queueId: string): string => `/api/sessions/${enc(id)}/queue/${enc(queueId)}`,
     /** 백그라운드 작업 하나를 멈추는 창구 */
     taskStopApi: (id: string, taskId: string): string => `/api/sessions/${enc(id)}/tasks/${enc(taskId)}/stop`,
@@ -182,6 +185,7 @@ export const paths = {
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     projectRulesApi: (id: string): string => `/api/projects/${enc(id)}/rules`,
+    projectTasksApi: (id: string): string => `/api/projects/${enc(id)}/tasks`,
     projectAppsApi: (id: string): string => `/api/projects/${enc(id)}/apps`,
     projectTriggersApi: (id: string): string => `/api/projects/${enc(id)}/triggers`,
     projectTriggerApi: (id: string, triggerId: string): string => `/api/projects/${enc(id)}/triggers/${enc(triggerId)}`,
@@ -202,6 +206,14 @@ export const paths = {
     agentListingsApi: (): string => "/api/agent-listings",
     sharedAgentApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}`,
     sharedHireApi: (listingId: string): string => `/api/agent-listings/${enc(listingId)}/instances`,
+    /** 내 에이전트 정의의 지금 버전을 마켓플레이스에 올린다(2026-11-23) */
+    agentMarketPublishApi: (id: string): string => `/api/agents/${enc(id)}/market`,
+    /** 마켓플레이스에 서 있는 에이전트의 목록, 하나(`GET`)와 거두기(`DELETE`), 그 게시본으로 고용하기, 심사 대기와 심사 */
+    agentMarketApi: (): string => "/api/agent-market",
+    marketAgentApi: (listingId: string): string => `/api/agent-market/${enc(listingId)}`,
+    marketHireApi: (listingId: string): string => `/api/agent-market/${enc(listingId)}/instances`,
+    marketReviewApi: (): string => "/api/agent-market/review",
+    marketReviewDecisionApi: (listingId: string): string => `/api/agent-market/review/${enc(listingId)}`,
     /** 공유받아 고용한 에이전트를 공유 중인 새 버전으로 옮긴다 */
     instanceUpdateApi: (id: string): string => `/api/instances/${enc(id)}/update`,
     instancesApi: (): string => "/api/instances",
@@ -286,7 +298,7 @@ export const paths = {
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
     appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
-    /** 연결을 모아 본다. `me` 는 호출한 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 턴이 쓰는 연결이다 */
+    /** 연결을 모아 본다. `me`(호출한 사람)만이다. 채널의 연결(`team:` · `project:`)은 2026-11-18 에 걷었다 */
     connectionsApi: (): string => "/api/connections?for=me",
     /** 대화 안의 앱 화면이 보일 연결(그 세션의 턴이 싣는 연결과 맺는 자리) */
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
@@ -342,7 +354,6 @@ export const paths = {
     channelPurposeApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
     /** 채널의 켜기 설정(`GET`)과 켜고 끄기(`PUT { kind, id, on }`) */
     channelTogglesApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
-    channelPlanApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,

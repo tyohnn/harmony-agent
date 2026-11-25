@@ -23,8 +23,8 @@ import { higgsBytes, higgsPlaceOfSpace, reachable, writeHiggsFile } from "./higg
 
 /**
  * 드라이브 파일의 바이트. DB 는 버전마다 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
- * 잇기만 하고 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 먼저 하고, 커널의 자격으로 채널 공간을 읽고 쓰는 자리(`channel-context.ts`)와
- * 팀 템플릿(`templates.ts`)이 그 뒤에 이 함수들을 호출한다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
+ * 잇기만 하고 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 먼저 하고, 커널의 자격으로 채널 공간을 읽고 쓰는 자리(`channel-context.ts`)가
+ * 그 뒤에 이 함수들을 호출한다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-DB는-자리만-든다.md`).
  *
  * ⚠ **쓰기는 바이트를 먼저 두고 DB 에 자리를 적는다.** DB 가 받지 않으면(같은 내용 · 어긋난 기준 버전 · 없는 공간) 둔 바이트를 삭제한다. DB 에
  *    적힌 버전이 가리키는 바이트가 없는 일은 없고, 남는 것은 삭제하다 실패한 고아 객체뿐이다.

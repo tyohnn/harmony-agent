@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { eventOfWrite, LOGGED_SESSION_EVENTS, refsOfWrite, sessionTopics, touches, type TenantEvent } from "./tenant-log";
+import { applyTask } from "./task";
+import { actorOfTopics, eventOfWrite, onBehalfOfTopics, stopOfTopics, stopTopic, LOGGED_SESSION_EVENTS, refsOfWrite, sessionTopics, touches, type TenantEvent } from "./tenant-log";
 
 /**
  * 조직마다 하나인 순서 있는 이벤트 로그의 규칙(2026-11-19). 쓰기마다 남길 이벤트의 종류와 토픽, 흐름을 깨우는지를 잰다.
@@ -18,7 +19,8 @@ describe("조직의 이벤트 로그", () =>
         expect(eventOfWrite("startRun", ["tenant", { id: "r1", deploymentId: "d1", trigger: "manual", startedAt: NOW }], undefined)).toBeUndefined();
         expect(eventOfWrite("updateSession", ["tenant", "s1", { title: "새 이름" }, NOW], undefined)).toEqual({ kind: "session.changed", topics: ["session:s1", "shell"] });
         expect(refsOfWrite("updateSession", ["tenant", "s1", { title: "새 이름" }, NOW])).toEqual([{ session: "s1" }]);
-        expect(eventOfWrite("updatePlanItem", ["tenant", "p1", { updatedBy: { type: "user", userId: "u1" }, now: NOW }], undefined, ["channel:project:x"])).toEqual({ kind: "plan.changed", topics: ["channel:project:x"] });
+        // ⚠ 채널의 계획은 2026-11-23 에 프로젝트 보드로 옮겨 그 쓰기가 로그에 남지 않는다. 지난 이벤트의 종류 plan.changed 는 읽으려고 둔다
+        expect(eventOfWrite("updatePlanItem", ["tenant", "p1", { updatedBy: { type: "user", userId: "u1" }, now: NOW }], undefined, ["channel:project:x"])).toBeUndefined();
         expect(eventOfWrite("listChannelMessages", ["tenant", { kind: "project", projectId: "p9" }], [])).toBeUndefined();
         // ⚠ 팀의 쓰기는 2026-11-20 에 걷어 로그에 남지 않는다
         expect(eventOfWrite("createTeam", ["tenant", { id: "t1", name: "보안팀", createdAt: NOW }], undefined)).toBeUndefined();
@@ -82,6 +84,43 @@ describe("조직의 이벤트 로그", () =>
         expect(update(updated("done", "todo"))).toBe("task.ready");
         expect(eventOfWrite("setTaskNeeds", ["tenant", "k2", [], NOW], { kind: "set", ready: true, task: { ...task, status: "todo" } })).toEqual({ kind: "task.ready", topics });
         expect(JSON.stringify(eventOfWrite("updateTask", ["tenant", "k2", 1, { now: NOW }], updated("todo", "in_progress")))).not.toMatch(/비밀/);
+    });
+
+    it("작업을 바꾼 쪽은 그 이벤트의 토픽에 싣고 작업 줄에는 적지 않는다 — 작업 감시자가 스스로 한 정리를 스스로에게 보고하지 않게", () =>
+    {
+        const task = { id: "k2", tenantId: "tenant", projectId: "p1", parentId: "k1", depth: 2, title: "카피", brief: "", status: "canceled", needs: [], ordinal: 1, revision: 2, createdBy: { type: "user", userId: "u1" }, createdAt: NOW, updatedAt: NOW } as const;
+        const byLead = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW, by: { type: "instance", instanceId: "d-lead" } }], { kind: "updated", from: "todo", task });
+        const byPerson = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW, by: { type: "user", userId: "u1" } }], { kind: "updated", from: "todo", task });
+        const unknown = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "canceled", now: NOW }], { kind: "updated", from: "todo", task });
+
+        expect(byLead).toEqual({ kind: "task.canceled", topics: ["channel:project:p1", "task:k2", "task:k1", "by:instance:d-lead"] });
+        expect(actorOfTopics(byLead?.topics ?? [])).toEqual({ type: "instance", instanceId: "d-lead" });
+        expect(actorOfTopics(byPerson?.topics ?? [])).toEqual({ type: "user", userId: "u1" });
+        expect(actorOfTopics(unknown?.topics ?? [])).toBeUndefined();
+        expect(actorOfTopics(["by:robot:x", "by:instance:"])).toBeUndefined();
+        expect(applyTask(task, 2, { status: "todo", now: NOW, by: { type: "user", userId: "u1" } })).toMatchObject({ kind: "updated", task: expect.not.objectContaining({ by: expect.anything() }) });
+    });
+
+    it("할 일을 만들거나 바꾼 쓰기의 사람(그 턴의 사람이나 사람 행위자)을 토픽에 싣고 작업 줄에는 적지 않는다 — 감시자가 맡긴 작업 스레드의 첫 턴을 그 사람이 있는 턴으로 열게", () =>
+    {
+        const task = { id: "k2", tenantId: "tenant", projectId: "p1", parentId: "k1", depth: 2, title: "카피", brief: "", status: "todo", needs: [], ordinal: 1, revision: 1, createdBy: { type: "instance", instanceId: "d-harmony" }, createdAt: NOW, updatedAt: NOW } as const;
+        const created = eventOfWrite("createTask", ["tenant", { id: "k2", projectId: "p1", title: "카피", createdBy: task.createdBy, onBehalfOf: "u1", now: NOW }], task);
+        const done = eventOfWrite("updateTask", ["tenant", "k2", 1, { status: "done", now: NOW, by: { type: "instance", instanceId: "d-copy" }, onBehalfOf: "u2" }], { kind: "updated", from: "in_progress", task: { ...task, status: "done" } });
+        const unattended = eventOfWrite("createTask", ["tenant", { id: "k2", projectId: "p1", title: "카피", createdBy: task.createdBy, now: NOW }], task);
+
+        expect(created?.topics).toContain("for:user:u1");
+        expect(onBehalfOfTopics(created?.topics ?? [])).toBe("u1");
+        expect(onBehalfOfTopics(done?.topics ?? [])).toBe("u2");
+        expect(onBehalfOfTopics(unattended?.topics ?? [])).toBeUndefined();
+        expect(applyTask(task, 1, { status: "in_progress", now: NOW, onBehalfOf: "u2", assignee: { type: "instance", instanceId: "d-copy" } })).toMatchObject({ kind: "updated", task: expect.not.objectContaining({ onBehalfOf: expect.anything() }) });
+    });
+
+    it("멈춘 턴의 이벤트에는 어떻게 멈췄는지(오류 · 사람)를 토픽으로 싣는다 — 감시자가 세션 전체가 아니라 그 턴의 끝으로 판정하게", () =>
+    {
+        expect(stopTopic("failed")).toBe("stop:failed");
+        expect(stopOfTopics(["session:s1", stopTopic("interrupted")])).toBe("interrupted");
+        expect(stopOfTopics(["session:s1", stopTopic("failed")])).toBe("failed");
+        expect(stopOfTopics(["session:s1", "stop:other"])).toBeUndefined();
     });
 
     it("충돌하거나 없는 작업에 쓴 것과 상태가 바뀌지 않은 고침은 로그에 남지 않는다", () =>

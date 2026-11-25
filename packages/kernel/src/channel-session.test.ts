@@ -17,7 +17,6 @@ import type { KernelConfig } from "./config";
 import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment } from "./environments";
 import { createAgent, hire } from "./instances";
 import { answer, flushSession, live } from "./registry";
-import { turnChain } from "./system-tools/relay-chain";
 import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
@@ -269,17 +268,5 @@ describe("스레드가 끝났다는 알림", () =>
         await settled(sessionId, 1);
 
         expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).toMatchObject({ options: { model: "opus-5.5" } });
-    });
-
-    it("스레드 끝으로 실행한 턴은 사슬을 새로 센다. 연 말에 꼬리표가 없어 그 턴에서 처음 선 사슬이고, 팀장이 그 턴에서 세 번까지 전할 수 있다", async () =>
-    {
-        const info = infoOf(await staffed("사슬", [cast.lead], cast.lead));
-        const noted = await noteToChannel(info, { ...note("시장 조사"), reply: "세 번째로 전한 말에 답했어요." }, config);
-        const sessionId = noted.kind === "noted" ? noted.sessionId : "";
-
-        await settled(sessionId, 1);
-
-        expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).not.toHaveProperty("relay");
-        expect(await turnChain(sessionId, config)).toEqual({ chain: { origin: `${sessionId}#0`, hops: 0 }, options: { model: "opus-5.5" } });
     });
 });

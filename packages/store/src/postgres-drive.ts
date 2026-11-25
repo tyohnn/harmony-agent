@@ -17,7 +17,6 @@ interface SpaceRow
     id: string;
     tenant_id: string;
     kind: SpaceScope["kind"];
-    team_id: string | null;
     project_id: string | null;
     agent_instance_id: string | null;
     user_id: string | null;
@@ -96,7 +95,7 @@ const writeValues = (blob: DriveBlob | HiggsBody | null): readonly [string | nul
 };
 
 /** 공간의 칸을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
-export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | "agent_instance_id" | "user_id">): SpaceScope =>
+export const toScope = (row: Pick<SpaceRow, "kind" | "project_id" | "agent_instance_id" | "user_id">): SpaceScope =>
 {
     switch (row.kind)
     {
@@ -130,19 +129,19 @@ export const toEntry = (row: EntryRow): DriveEntry =>
 const toVersion = (row: VersionRow): FileVersion =>
     ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, operation: row.operation, body: toBody(row), author: row.author, createdAt: iso(row.created_at) });
 
-/** 범위를 질의의 칸 다섯(`kind` · `team_id` · `project_id` · `agent_instance_id` · `user_id`)으로 */
-const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null, string | null, string | null] =>
+/** 범위를 질의의 칸 넷(`kind` · `project_id` · `agent_instance_id` · `user_id`)으로 */
+const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null, string | null] =>
 {
     switch (scope.kind)
     {
         case "org":
-            return ["org", null, null, null, null];
+            return ["org", null, null, null];
         case "project":
-            return ["project", null, scope.projectId, null, null];
+            return ["project", scope.projectId, null, null];
         case "agent":
-            return ["agent", null, null, scope.instanceId, null];
+            return ["agent", null, scope.instanceId, null];
         case "dm":
-            return ["dm", null, null, scope.instanceId, scope.userId];
+            return ["dm", null, scope.instanceId, scope.userId];
     }
 };
 
@@ -151,8 +150,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const askable = (values: ReadonlyArray<string | null>): boolean => values.slice(1).every((value) => value === null || UUID.test(value));
 
-const SPACE_BY_SCOPE = `select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid
-    and agent_instance_id is not distinct from $5::uuid and user_id is not distinct from $6::uuid`;
+const SPACE_BY_SCOPE = `select id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at from os.drive_space
+    where tenant_id = $1 and kind = $2 and project_id is not distinct from $3::uuid and agent_instance_id is not distinct from $4::uuid and user_id is not distinct from $5::uuid`;
 
 const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at, meta";
 
@@ -180,7 +179,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
         ensureSpace: async (tenantId, space) =>
         {
             const values = scopeValues(space.scope);
-            const [kind, teamId, projectId, instanceId, userId] = values;
+            const [kind, projectId, instanceId, userId] = values;
 
             if (!askable(values))
             {
@@ -189,14 +188,13 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             // ⚠ 겹치는 공간은 부분 고유 색인이 막고 `do nothing` 이 조용히 넘긴다. 그 뒤에 있던 공간을 다시 읽는다
             await rows(
-                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, agent_instance_id, user_id, created_at)
-                 select $1, $2, $3, $4, $5, $6, $7, $8
-                 where $4::uuid is null
-                   and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
-                   and ($6::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $2 and id = $6))
-                   and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null))
+                `insert into os.drive_space (id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at)
+                 select $1, $2, $3, $4, $5, $6, $7
+                 where ($4::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $4))
+                   and ($5::uuid is null or exists (select 1 from os.agent_instance where tenant_id = $2 and id = $5))
+                   and ($6::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $6 and removed_at is null))
                  on conflict do nothing`,
-                [space.id, tenantId, kind, teamId, projectId, instanceId, userId, space.createdAt],
+                [space.id, tenantId, kind, projectId, instanceId, userId, space.createdAt],
             );
 
             return spaceOf(tenantId, space.scope);

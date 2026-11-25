@@ -16,6 +16,8 @@ export interface AgentInstance
     readonly agentId?: string;
     /** 게시본으로 고용했으면 그 게시본. 그때 `agentVersion` 은 게시본의 버전이고 늘 있다 */
     readonly listingId?: string;
+    /** 마켓 게시본으로 고용했으면 그 게시본(2026-11-23, `agent-market.ts`). 다른 조직이 올린 것일 수 있다. 그때 `agentVersion` 은 심사를 통과한 버전이고 늘 있다 */
+    readonly marketListingId?: string;
     /**
      * 고정한 버전. 내 정의면 그 정의의 버전이고 없으면 세션을 열 때의 최신 버전을 쓴다. 게시본이면 그 게시본의 버전이고 「업데이트」만 옮긴다
      */
@@ -73,8 +75,9 @@ export interface AgentInstancePatch
 export interface DeploymentStore
 {
     /**
-     * 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 정의(`agentId`)나 게시본과 그 버전(`listingId` · `agentVersion`) 가운데 하나만
-     * 가리키고, 그것이 그 테넌트에 있어야 한다. 아니면 `undefined` 다. 게시 중인지는 커널이 본다
+     * 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 정의(`agentId`)나 게시본과 그 버전(`listingId` · `agentVersion`)이나 마켓 게시본과 심사를 통과한 그 버전(`marketListingId`) 가운데 하나만
+     * 가리키고, 그것이 그 테넌트에 있어야 한다. 아니면 `undefined` 다. 게시 중인지는 커널이 본다.
+     * 운영이 관리하는 정의(하모니)의 내부 줄은 조직마다 표시 하나에 보관하지 않은 것 하나다(2026-11-24). 이미 있으면 새로 세우지 않고 있던 것을 돌려준다
      */
     hire(tenantId: string, instance: NewAgentInstance): Promise<AgentInstance | undefined>;
     getAgentInstance(tenantId: string, id: string): Promise<AgentInstance | undefined>;

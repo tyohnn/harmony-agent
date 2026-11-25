@@ -11,7 +11,10 @@
  * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 실행되지 않는다.
  * ⚠ DB 를 넣은 뒤 인증을 준비한다(`prepareAuth`). 어느 어댑터인지는 `AUTH_ADAPTER` 가 정한다(커널의 `auth/gate.ts`).
  * ⚠ 그다음 조직마다 하모니와 사람마다의 기본 프로젝트를 맞춘다(커널의 `ensureHarmonyAndDefaultProjects`, 2026-11-20). 하모니가 없거나 기본 프로젝트가 없는 사람이 있는
- *    옛 조직(마이그레이션이 채우지 못한 조직 · 파일 DB)을 고친다.
+ *    옛 조직(마이그레이션이 채우지 못한 조직 · 파일 DB)을 고친다. 이어서 지울 바이트의 대기열을 비운다(커널의 `sweepAllBytes`, 2026-11-23).
+ *    둘 다 기동을 막지 않게 기다리지 않는다(2026-11-24).
+ * ⚠ 그다음 운영이 올리는 마켓 게시본(예전에 화면에 박혀 있던 템플릿, 2026-11-23)을 열쇠마다 맞춘다(커널의 `ensureOperatorListings`). 설정이 바뀌었으면 새 버전을 더하고
+ *    지운 열쇠의 것은 거둔다. 기동을 막지 않게 기다리지 않는다.
  * ⚠ 개발 서버의 로컬 어댑터면 그다음 데모 조직을 한 번 채운다(커널의 `demo/seed.ts`). 세션은 열지 않는다.
  * ⚠ **일정은 이 서버 안에서 30초마다 실행한다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
  *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 호출하는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
@@ -26,7 +29,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
@@ -58,10 +61,21 @@ export async function register(): Promise<void>
         console.error(`[shell] 바이트 저장소를 닫았어요: ${bytes.reason}`);
     }
     // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
-    const auth = await prepareAuth(kernelEnv());
+    // ⚠ 맞추기 재료의 포트는 조직을 가리지 않는 읽기라 커널의 설정에 싣지 않고 DB 를 고른 답(`ledger.store`)을 여기서만 넘긴다(2026-11-24)
+    const auth = await prepareAuth(kernelEnv(), ledger.store);
 
-    // ⚠ 조직마다 하모니를 맞춘다(2026-11-10). 그 전에 만든 조직에도 메인 봇이 「전체」 팀의 코디네이터로 선다. 실패는 로그만 남기고 기동을 막지 않는다
-    await ensureHarmonyAndDefaultProjects(kernelEnv(), new Date()).catch((error: unknown) => console.error("[shell] 하모니와 기본 프로젝트를 맞추지 못했어요", error));
+    // ⚠ 조직마다 하모니와 사람마다의 기본 프로젝트를 맞추고(2026-11-10 · 2026-11-20), 이어서 DB 의 줄을 지운 쪽(팀을 지운 마이그레이션, 2026-11-23)이 남긴 바이트를
+    //    바이트 저장소에서 지운다. 실패는 로그만 남긴다
+    //    기다리지 않는다(2026-11-24). 늦은 DB(1.2초 지연)에서 첫 요청이 3분 넘게 밀렸다(`docs/findings.md`). 맞추기 전에 온 요청이 하모니를 필요로 하는 길은
+    //    스스로 맞춘다: 프로젝트 열기 · 조직 만들기 · 초대 받기가 `ensureHarmony` 를 부르고, 「홈」은 기본 프로젝트가 없으면 프로젝트 목록으로 간다(`homeLanding`)
+    void ensureHarmonyAndDefaultProjects(kernelEnv(), ledger.store, new Date())
+        .catch((error: unknown) => console.error("[shell] 하모니와 기본 프로젝트를 맞추지 못했어요", error))
+        .then(() => sweepAllBytes(kernelEnv()))
+        .catch((error: unknown) => console.error("[shell] 지울 바이트를 지우지 못했어요", error));
+
+    // ⚠ 운영이 올리는 마켓 게시본(예전의 템플릿)을 맞춘다(2026-11-23). 전역 줄이라 조직마다가 아니라 한 번이고 멱등이다. 실패는 로그만 남긴다
+    //    기다리지 않는다. 늦은 DB(1.2초 지연)에서 첫 요청이 40초 넘게 밀렸다. 맞추기 전에 온 요청은 지난번에 맞춘 줄(처음이면 빈 마켓)을 본다
+    void ensureOperatorListings(kernelEnv().store, new Date()).catch((error: unknown) => console.error("[shell] 운영의 마켓 게시본을 맞추지 못했어요", error));
 
     // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포한 서버 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
     if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off")

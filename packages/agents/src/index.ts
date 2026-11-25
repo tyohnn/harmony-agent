@@ -8,7 +8,7 @@ export { expandedBody } from "./definition-body";
 export type { BodyApp, ManagedAgentsBody } from "./definition-body";
 export { appsToLoad, chosenApps, composeRules, definitionParts, partsIssue, RULE_LINE_LIMITS, ruleLines, rulesIssue, withAppChosen } from "./definition-parts";
 export type { DefinitionParts, DroppedApp, PartsIssue, RulesIssue } from "./definition-parts";
-export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds } from "./harmony";
+export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY, managedInstanceIds, managedKindOf } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, fromDescription, multiagentFlags, subagentIds, TOOL_CHOICES, toolEnabled, webFetchDomains, withAdvisorModel, withAgentToolset, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withToolEnabled } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { appDefaultOf, appToolChoiceOf, builtinChoiceOf, choicesWithin, decodeDeploymentToolPermissions, DeploymentToolPermissions, deploymentToolGates, orgToolGates, TOOL_PERMISSION_LIMITS, ToolChoiceSchema, toolPermissionsIssue, type TurnPresence, withAppDefault, withAppToolChoice, withBuiltinChoice } from "./deployment-tools";
@@ -44,13 +44,11 @@ export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosur
 export { digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
-export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
+export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, BriefingTask, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
 export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
 export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
-export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
-export type { RelayChain, RelayVerdict } from "./channel-relay";
 export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, threadTitle } from "./channel-memory";
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
@@ -91,7 +89,12 @@ export { canControlProject } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
+export { canHireMarketListing, hasUnmarketedVersion, MARKET_CATEGORIES, MARKET_REVIEWS, marketAppsVerdict, marketCategoriesOf, marketPublishVerdict, marketStanding, newerMarketVersion, pendingMarketVersion, rejectReasonOf, standsInMarket } from "./agent-market";
+export { OPERATOR_AGENTS } from "./operator-agents";
+export type { OperatorAgent } from "./operator-agents";
+export type { MarketAppsVerdict, MarketCategory, MarketListing, MarketListingVersion, MarketPublisher, MarketReview, SourceKind, UnlistedApp } from "./agent-market";
 export type { AgentListingFilter, AgentListingStore, NewAgentListing } from "./store-agent-listings";
+export type { AgentMarketStore, MarketDecision, MarketListingFilter, NewMarketVersion, OperatorMarketListing } from "./store-agent-market";
 export { withOwnedAgents } from "./agent-legacy";
 export type { AgentLedgerRows } from "./agent-legacy";
 export { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, defaultProjectOf, isDefaultProject, projectsMadeBy } from "./default-project";
@@ -118,6 +121,7 @@ export { allowRulesOf, PermissionRule, RULE_LIMITS, ruleText } from "./permissio
 export type { PermissionRuleStore, StoredPermissionRule } from "./store-permission-rules";
 export { narrowSkills, TOGGLE_ID_LIMIT, toggleSeatKey, turnedOffOf, type ToggleItem, type ToggleKind, type ToggleSeat, type TurnedOff } from "./toggle";
 export type { StoredToggle, ToggleStore } from "./store-toggles";
+export type { ByteSweepStore, QueuedByte, QueuedSweep } from "./store-byte-sweep";
 export type { GithubInstallationStore } from "./store-github";
 export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
@@ -128,14 +132,14 @@ export type { EnvironmentStore } from "./store-environments";
 export type { InboxStore } from "./store-inbox";
 export type { MemoryLedgerStore } from "./store-memories";
 export type { OrganizationStore } from "./store-organization";
+export type { TenantUpkeep, UpkeepStore } from "./store-upkeep";
+export { tenantUpkeepOf, upkeepDue } from "./upkeep";
 export { DRIVE_BACKENDS } from "./store-projects";
 export type { DriveBackend, ProjectStore } from "./store-projects";
 export type { ProjectTriggerStore } from "./store-project-triggers";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";
-export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
-export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";
@@ -183,18 +187,24 @@ export type { LegacyCredential, OrgScopedLedger } from "./person-only-legacy";
 export type { LegacyLedger, LegacyOrgSkill } from "./org-app-legacy";
 export {
     channelTopic,
+    actorOfTopics,
+    actorTopic,
     eventOfWrite,
     instanceTopic,
     isTenantEvent,
     LOG_RETENTION_DAYS,
     LOGGED_SESSION_EVENTS,
     LOGGED_WRITES,
+    onBehalfOfTopics,
+    onBehalfTopic,
     personTopic,
     refsOfWrite,
     sessionTopic,
     sessionTopics,
     SHELL_TOPIC,
     spaceTopics,
+    stopOfTopics,
+    stopTopic,
     taskEventKind,
     taskTopic,
     taskTopics,
@@ -205,11 +215,14 @@ export {
     touches,
     watchedWrite,
 } from "./tenant-log";
-export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, WatchedName, WatchedWrite } from "./tenant-log";
+export type { LogRef, NewTenantEvent, TenantEvent, TenantEventKind, TurnStop, WatchedName, WatchedWrite } from "./tenant-log";
 export {
     activeCount,
     actorOfTask,
     applyTask,
+    byId,
+    decidesFor,
+    isAssignee,
     BLOCK_KINDS,
     BlockKind,
     childrenSettled,
@@ -225,8 +238,14 @@ export {
     threadFits,
 } from "./task";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
-export type { ApplyOutcome, Readiness, TaskActor, TaskPatch } from "./task";
+export type { ApplyOutcome, AssigneeActor, Readiness, TaskActor, TaskPatch } from "./task";
 export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
+export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export { readyRuns, settledReport, stopVerdict, STOPPED_BY_PERSON, TASK_WATCH_CONSUMER } from "./task-watch";
+export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
+export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
+export type { StoredPlanItem } from "./plan-legacy";
+export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

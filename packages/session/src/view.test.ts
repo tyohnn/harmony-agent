@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionEvent } from "./events";
 import { fold, isBusy, pendingApproval } from "./view";
+import { taskStopNotice } from "./view-notices";
 
 const started: SessionEvent = { kind: "session.started", sessionId: "s1", model: "m", cwd: "/w", tools: ["Read", "Edit"], permissionMode: "default" };
 const said: SessionEvent = { kind: "user.said", text: "README 고쳐 줘" };
@@ -401,6 +402,23 @@ describe("세션 화면 상태", () =>
             { kind: "notice", id: "noted:n2", text: "리서처가 스레드를 완료했어요: 시장 조사" },
             { kind: "notice", id: "noted:n3", text: "주환 님이 스레드를 완료했어요: 근거" },
         ]);
+    });
+
+    it("담당한 세션이 멈춰 커널이 작업을 할 일로 돌리거나 막았다는 알림은 상태를 바꾸지 않고 그 이유와 함께 한 줄로 선다 — 작업 스레드에서 왜 담당자가 빠지거나 멈췄는지 보이게", () =>
+    {
+        const failed: SessionEvent = { kind: "session.failed", message: "녹화가 없어요" };
+        const released: SessionEvent = { kind: "task.stopped", taskId: "k1", title: "카피 쓰기", outcome: "released", reason: "담당하던 세션이 오류로 멈췄어요." };
+        const blocked: SessionEvent = { kind: "task.stopped", taskId: "k2", title: "배너 만들기", outcome: "blocked", reason: "담당하던 세션을 사람이 멈췄어요." };
+        const view = fold([started, said, failed, released, blocked]);
+
+        expect(view.status).toBe(fold([started, said, failed]).status);
+        // ⚠ 커널의 스레드 말(`threadLines`)도 같은 함수로 한 줄을 짓는다
+        expect(view.turns.slice(-2)).toEqual([
+            { kind: "notice", id: "task-stopped:k1:1", text: taskStopNotice(released) },
+            { kind: "notice", id: "task-stopped:k2:2", text: taskStopNotice(blocked) },
+        ]);
+        expect(taskStopNotice(released)).toBe("「카피 쓰기」 작업을 할 일로 돌렸어요. 담당하던 세션이 오류로 멈췄어요.");
+        expect(taskStopNotice(blocked)).toBe("「배너 만들기」 작업이 막혔어요. 담당하던 세션을 사람이 멈췄어요.");
     });
 
     it("끝난 스레드의 알림으로 실행한 말(wake)은 말풍선이 아니라 「끝난 스레드를 보고 다시 실행했어요」 한 줄로 서고, 턴은 실행되는 중이다", () =>

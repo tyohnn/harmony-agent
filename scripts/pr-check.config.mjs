@@ -41,8 +41,9 @@ export default {
 
     e2e: {
         apps: {
-            // 창은 3801 에, 함께 뜨는 본보기 앱은 3820 에 선다(`apps/shell/e2e/ports.ts`)
-            "@os-playground/shell": { dir: "apps/shell", ports: [3801, 3820] },
+            // 창은 3801 에, 함께 뜨는 본보기 앱은 3820, 가짜 깃허브는 3821, 가짜 브라우저 스트림은 3824 에 선다(`apps/shell/e2e/ports.ts`).
+            // ⚠ 목록은 ports.ts 와 같아야 한다(`pr-check/ports.test.mjs`). 빠진 포트에 지난 서버가 남으면 Playwright 가 그 서버를 다시 쓴다
+            "@os-playground/shell": { dir: "apps/shell", ports: [3801, 3820, 3821, 3824] },
             // 콘솔은 3831 에, 창을 3832 에, 본보기 앱을 3850 에 함께 띄운다(`apps/console/e2e/ports.ts`)
             "@os-playground/console": { dir: "apps/console", ports: [3831, 3832, 3850] },
         },

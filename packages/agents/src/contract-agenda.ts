@@ -7,7 +7,7 @@ import type { Store } from "./store";
 import type { Actor } from "./roster";
 
 /**
- * DB 계약 가운데 채널의 계획(`plan_item`)과 세션을 잇는 예약(`session_wake`, 2026-11-06). `storeContract` 가 같은 묶음 안에서 호출한다.
+ * DB 계약 가운데 세션을 잇는 예약(`session_wake`, 2026-11-06). 채널의 계획(`plan_item`)의 계약은 2026-11-23 에 계획과 함께 걷었고, 표는 2026-11-24 에 지웠다. `storeContract` 가 같은 묶음 안에서 호출한다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -18,58 +18,6 @@ const header = (prompt: string): RecordingHeader => ({ kind: "header", version: 
 export const agendaContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
     const person = async (store: Store, tenantId: string): Promise<Actor> => ({ type: "user", userId: (await store.ensureMember(tenantId, { userId: id(), role: "member", name: "나" })).userId });
-
-    it("계획의 작업은 그 채널에만 목록의 차례로 서고, 고치면 고친 칸과 고친 이 · 때만 바뀌며, 삭제하면 사라진다. 다른 테넌트에는 없는 것으로 답한다", async () =>
-    {
-        const store = await ready();
-        const me = await person(store, a);
-        const lead = await coordinatorIn(store, a, "팀장");
-        const team = await projectIn(store, a, "마케팅");
-        const channel = { kind: "project", projectId: team.id } as const;
-        const second = await store.addPlanItem(a, { id: id(), channel, title: "카피 쓰기", status: "pending", ordinal: 2, updatedBy: lead, createdAt: at(1) });
-        const first = await store.addPlanItem(a, { id: id(), channel, title: "자료 모으기", status: "in_progress", activeForm: "자료를 모으는 중", ownerId: lead.instanceId, ordinal: 1, updatedBy: lead, createdAt: at(2) });
-
-        expect(first).toMatchObject({ tenantId: a, channel, title: "자료 모으기", status: "in_progress", activeForm: "자료를 모으는 중", ownerId: lead.instanceId, ordinal: 1, updatedBy: lead, createdAt: at(2), updatedAt: at(2) });
-        expect((await store.listPlanItems(a, channel)).map((item) => item.title)).toEqual(["자료 모으기", "카피 쓰기"]);
-
-        const thread = id();
-        const updated = await store.updatePlanItem(a, second?.id ?? "", { status: "completed", threadId: thread, updatedBy: me, now: at(3) });
-
-        expect(updated).toMatchObject({ title: "카피 쓰기", status: "completed", threadId: thread, updatedBy: me, createdAt: at(1), updatedAt: at(3) });
-        expect((await store.planItemsOfThread(a, thread)).map((item) => item.id)).toEqual([second?.id]);
-
-        const cleared = await store.updatePlanItem(a, first?.id ?? "", { activeForm: null, ownerId: null, updatedBy: me, now: at(4) });
-
-        expect(cleared?.activeForm).toBeUndefined();
-        expect(cleared?.ownerId).toBeUndefined();
-        expect(await store.getPlanItem(b, first?.id ?? "")).toBeUndefined();
-        expect(await store.listPlanItems(b, channel)).toEqual([]);
-        expect(await store.removePlanItem(b, first?.id ?? "")).toBe(false);
-        expect(await store.removePlanItem(a, first?.id ?? "")).toBe(true);
-        expect((await store.listPlanItems(a, channel)).map((item) => item.title)).toEqual(["카피 쓰기"]);
-    });
-
-    it("없는 채널 · 다른 테넌트의 채널 · 조직 밖의 고친 이나 맡은 이로는 작업을 더하거나 고치지 않는다", async () =>
-    {
-        const store = await ready();
-        const me = await person(store, a);
-        const stranger = await person(store, b);
-        const outsider = await coordinatorIn(store, b, "남의 배포");
-        const team = await projectIn(store, a, "마케팅");
-        const channel = { kind: "project", projectId: team.id } as const;
-
-        expect(await store.addPlanItem(a, { id: id(), channel: { kind: "project", projectId: id() }, title: "없는 팀", status: "pending", ordinal: 1, updatedBy: me, createdAt: at(1) })).toBeUndefined();
-        expect(await store.addPlanItem(b, { id: id(), channel, title: "남의 팀", status: "pending", ordinal: 1, updatedBy: stranger, createdAt: at(1) })).toBeUndefined();
-        expect(await store.addPlanItem(a, { id: id(), channel, title: "조직 밖의 이", status: "pending", ordinal: 1, updatedBy: stranger, createdAt: at(1) })).toBeUndefined();
-        expect(await store.addPlanItem(a, { id: id(), channel, title: "남의 배포", status: "pending", ownerId: outsider.instanceId, ordinal: 1, updatedBy: me, createdAt: at(1) })).toBeUndefined();
-
-        const item = await store.addPlanItem(a, { id: id(), channel, title: "카피", status: "pending", ordinal: 1, updatedBy: me, createdAt: at(1) });
-
-        expect(await store.updatePlanItem(a, item?.id ?? "", { status: "completed", updatedBy: stranger, now: at(2) })).toBeUndefined();
-        expect(await store.updatePlanItem(a, item?.id ?? "", { ownerId: outsider.instanceId, updatedBy: me, now: at(2) })).toBeUndefined();
-        expect(await store.updatePlanItem(b, item?.id ?? "", { status: "completed", updatedBy: stranger, now: at(2) })).toBeUndefined();
-        expect((await store.getPlanItem(a, item?.id ?? ""))?.status).toBe("pending");
-    });
 
     it("세션의 예약은 그 테넌트의 세션에만 서고, 때가 온 것만 실행할 것으로 나오며, 같은 때를 두 번 넘기지 않는다. 되풀이는 다음 때로 옮긴다", async () =>
     {

@@ -23,12 +23,10 @@ interface ShareRow
     updated_at: Date;
     path: string;
     owner_kind: SpaceScope["kind"];
-    owner_team_id: string | null;
     owner_project_id: string | null;
     owner_agent_instance_id: string | null;
     owner_user_id: string | null;
     target_kind: SpaceScope["kind"];
-    target_team_id: string | null;
     target_project_id: string | null;
     target_agent_instance_id: string | null;
     target_user_id: string | null;
@@ -45,24 +43,24 @@ interface SharedRow extends ShareRow
 }
 
 const SHARE_COLUMNS = `s.id, s.file_id, s.space_id, s.target_space_id, s.access, s.shared_by, s.created_at, s.updated_at, f.path,
-    o.kind as owner_kind, o.team_id as owner_team_id, o.project_id as owner_project_id, o.agent_instance_id as owner_agent_instance_id, o.user_id as owner_user_id,
-    t.kind as target_kind, t.team_id as target_team_id, t.project_id as target_project_id, t.agent_instance_id as target_agent_instance_id, t.user_id as target_user_id`;
+    o.kind as owner_kind, o.project_id as owner_project_id, o.agent_instance_id as owner_agent_instance_id, o.user_id as owner_user_id,
+    t.kind as target_kind, t.project_id as target_project_id, t.agent_instance_id as target_agent_instance_id, t.user_id as target_user_id`;
 
 const ENTRY_COLUMNS = "f.version, coalesce(f.size, octet_length(f.content))::integer as entry_size, f.media_type, f.author, f.updated_at as file_updated_at, f.meta";
 
 const JOINED = `os.drive_share s
     join os.drive_file f on f.tenant_id = s.tenant_id and f.space_id = s.space_id and f.file_id = s.file_id
-    join os.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id and o.kind <> 'team'
-    join os.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id and t.kind <> 'team'`;
+    join os.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id
+    join os.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id`;
 
 const toShare = (row: ShareRow): FileShare => ({
     id: row.id,
     fileId: row.file_id,
     spaceId: row.space_id,
-    owner: toScope({ kind: row.owner_kind, team_id: row.owner_team_id, project_id: row.owner_project_id, agent_instance_id: row.owner_agent_instance_id, user_id: row.owner_user_id }),
+    owner: toScope({ kind: row.owner_kind, project_id: row.owner_project_id, agent_instance_id: row.owner_agent_instance_id, user_id: row.owner_user_id }),
     path: row.path,
     targetSpaceId: row.target_space_id,
-    target: toScope({ kind: row.target_kind, team_id: row.target_team_id, project_id: row.target_project_id, agent_instance_id: row.target_agent_instance_id, user_id: row.target_user_id }),
+    target: toScope({ kind: row.target_kind, project_id: row.target_project_id, agent_instance_id: row.target_agent_instance_id, user_id: row.target_user_id }),
     access: row.access,
     sharedBy: row.shared_by,
     createdAt: iso(row.created_at),

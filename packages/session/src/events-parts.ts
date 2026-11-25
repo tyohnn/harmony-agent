@@ -54,20 +54,20 @@ export type SpeakerRef = typeof SpeakerRef.Type;
  * 에이전트가 다른 세션에 전한 메시지의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 메시지이면 `user.said` 에 붙는다.
  *
  * - `via`: 어느 도구로 왔나. 새 스레드를 열며(`thread.open`, 맡기기와 자기 스레드 모두) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
- *   코디네이터에게(`coordinator.send`) 보냈다. `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구라 지난 이벤트를 읽으려고만 남긴다.
- * - `origin` · `hops`: 사슬. 처음 턴(사용자 메시지 · 시계 · 웹훅이 연 턴)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 메시지인지다.
- *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
+ *   코디네이터에게(`coordinator.send`) 보냈다. 에이전트가 작업을 담당하면 커널이 하모니의 이름으로 연 작업 스레드의 브리프(`task.claim`, 2026-11-23)다. `dm.thread` 는 2026-11-11 에 `thread.open` 으로 합친 옛 도구라 지난 이벤트를 읽으려고만 남긴다.
+ * - `origin` · `hops`: 사슬. 처음 턴의 번호와 그 뒤 에이전트끼리 몇 번째로 전한 메시지인지다. 사람의 메시지 뒤 세 번의 상한(`RELAY_LIMIT`)을
+ *   걷으며(2026-11-23) 더 적지 않고, 지난 이벤트와 녹화를 읽으려고만 남긴다.
  * - `onBehalfOf`: 그 일을 코디네이터에게 부탁한 사람(2026-11-19, 사람의 결정). 아래 `speakerOf` 를 본다.
  */
 export const Relay = Schema.Struct({
-    via: Schema.Literals(["thread.open", "thread.send", "coordinator.send", "dm.thread"]),
+    via: Schema.Literals(["thread.open", "thread.send", "coordinator.send", "dm.thread", "task.claim"]),
     from: Schema.Struct({ instanceId: Schema.String, name: Schema.String }),
     /** 보낸 세션 */
     sessionId: Schema.String,
     /** 스레드에서 보냈으면 그 스레드의 뿌리 메시지 */
     threadId: Schema.optionalKey(Schema.String),
-    origin: Schema.String,
-    hops: Schema.Number,
+    origin: Schema.optionalKey(Schema.String),
+    hops: Schema.optionalKey(Schema.Number),
     /**
      * 코디네이터가 사람이 시작한 턴에서 스레드를 열어(`thread.open`) 맡겼으면 그 사람이다. 사람이 하모니에게 부탁해서 생긴 일이라, 맡은 스레드의
      * 첫 턴은 그 사람이 있는 턴이고 승인도 그 사람이 한다. 보낸 이(`by`)에 싣지 않는 것은 그 말이 사람이 친 말이 아니라 코디네이터가 전한 말이기
@@ -75,6 +75,11 @@ export const Relay = Schema.Struct({
      * 그 전의 이벤트와 녹화에는 없다.
      */
     onBehalfOf: Schema.optionalKey(SpeakerRef),
+    /**
+     * 커널이 조직의 로그 이벤트 하나에서 보낸 보고의 알림 번호(`tenant-log:<번호>`, 2026-11-23). 빠른 길과 시계가 같은 이벤트를 함께 넘겨도 받는 세션에는 한 번만 선다.
+     * 작업 감시자의 끝남 보고와 다른 에이전트의 작업 스레드로 가는 스레드 끝 알림이 싣는다. 그 전의 이벤트와 녹화에는 없다.
+     */
+    note: Schema.optionalKey(Schema.String),
 });
 
 export type Relay = typeof Relay.Type;
@@ -151,7 +156,7 @@ export const unattendedTurn = (message: {
 }): boolean => speakerOf(message) === undefined;
 
 /**
- * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
+ * 사람이 입력칸에서 `@` 로 선택한 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`project:<번호>`, 지난 녹화는 `team:<번호>` 도) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
  * 커널은 DM 에서만 그 사람의 범위로 읽어 그 턴의 모델 입력 앞에 붙이고, 앱은 그 턴에 곧바로 싣는다(`mention-context.ts`).
  */
 export const Mention = Schema.Union([

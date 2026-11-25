@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, turnReply, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type ThreadLine } from "@os-playground/agents";
-import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
+import { taskStopNotice, type Relay, type SessionEvent, type TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
@@ -175,7 +175,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
             // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 메시지가 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 메시지는 위임장이다
             if (event.relay !== undefined)
             {
-                return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
+                return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" || event.relay.via === "task.claim" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
             }
 
             if (first && delegator !== undefined)
@@ -185,6 +185,12 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
 
             // ⚠ 공유 스레드에는 여러 사람이 답한다(12b). 말에 보낸 이가 있으면 그 사람, 없으면(12b 전의 말) 세션을 연 사람이다
             return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
+        }
+
+        // ⚠ 담당한 세션이 멈춰 커널이 작업을 할 일로 돌리거나 막았다는 알림은 그 이유와 함께 스레드에 선다(2026-11-23, 3단계)
+        if (event.kind === "task.stopped")
+        {
+            return [{ at: iso(timeline, at), who: "보드", role: "notice", text: taskStopNotice(event), sessionId: timeline.record.id }];
         }
 
         const reply = event.kind === "session.finished" ? turnReply(turn, event.result ?? "") : "";

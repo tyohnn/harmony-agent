@@ -3,6 +3,7 @@ import { fold, type Decision, type SessionEvent } from "@os-playground/session";
 
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
+import { noteStoppedTurn } from "./task-watch";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { approvalToken, durablePort, type DurablePort, type DurableTurn } from "./durable-port";
 import { captureTurn } from "./memory-capture";
@@ -227,6 +228,7 @@ export const interruptRemote = async (id: string, config: KernelConfig): Promise
     }
 
     await appendRemote(session, config, { kind: "turn.interrupted" });
+    await noteStoppedTurn(session.id, [{ kind: "turn.interrupted" }], config).catch((error: unknown) => console.error(`[kernel] 멈춘 턴을 작업 감시자에게 알리지 못했어요(${session.id})`, error));
 
     return true;
 };
@@ -379,6 +381,9 @@ export const settleTurn = async (turn: DurableTurn): Promise<DurableTurn | undef
         await captureTurn({ sessionId: session.id, seat: session.seat, ...(session.instance === undefined ? {} : { instanceId: session.instance.record.id }), events, turn: turn.index, closed: closed !== undefined }, config)
             .catch((error: unknown) => console.error(`[kernel] 턴을 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
     }
+
+    // ⚠ 담당한 작업 스레드의 턴이 실패하거나 멈췄으면 작업 감시자가 그 작업의 담당을 놓게 한다(2026-11-23, 3단계)
+    await noteStoppedTurn(session.id, events, config).catch((error: unknown) => console.error(`[kernel] 멈춘 턴을 작업 감시자에게 알리지 못했어요(${session.id})`, error));
 
     const next = nextQueued(eventsOf(session));
 

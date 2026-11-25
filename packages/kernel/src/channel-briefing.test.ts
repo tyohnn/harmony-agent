@@ -183,7 +183,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         return eventsOf(sessionId);
     };
 
-    it("코디네이터가 스레드에 전한 말로 이어진 턴에는 누가 전했는지 · 돌려줄 길 · 사슬을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
+    it("코디네이터가 스레드에 전한 말로 이어진 턴에는 누가 전했는지 · 돌려줄 길을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
     {
         const posted = await postToChannel({ kind: "project", projectId }, { text: ASK }, config);
 
@@ -201,7 +201,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(sent).toEqual({ kind: "continued", sessionId: research });
         expect(relayed?.mode).toBe("delta");
         expect(relayed?.text).toContain("- 보낸 이: 팀장(코디네이터, 채널 세션에서 mcp__os__thread_send)");
-        expect(relayed?.text).toContain("이 말에서 1번 더 전할 수 있다");
+        expect(relayed?.text).not.toContain("사슬");
         expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
     });
 

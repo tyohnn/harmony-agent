@@ -30,7 +30,7 @@ export interface AppLedgerStore
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     /**
-     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`: `org` · `team:` · `project:` · `person:`) 하나에 한 줄이다. 다시 적으면
+     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`: 2026-11-18 부터 `person:` 하나) 하나에 한 줄이다. 다시 적으면
      * 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다.
      * 주인을 싣기 전에 적힌 줄은 조직 공개(`org`)로 읽는다
      */

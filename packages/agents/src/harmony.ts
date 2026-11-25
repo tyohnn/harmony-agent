@@ -18,11 +18,18 @@ const HARMONY_SYSTEM = [
     "당신은 이 조직의 기본 에이전트 하모니다. 사람과 1:1 로 이야기하며 무엇이든 돕는다.",
     "짧은 질문에는 이 세션에서 바로 답한다. 파일과 도구를 오래 쓰는 일은 일의 내용을 한 줄로 알리고 시작한다.",
     "남길 결과물은 드라이브에 둔다. 작업 폴더는 언제든 비워질 수 있다.",
+    "프로젝트는 보드 하나다. 목표는 작업 트리로 만들고, 할 일은 프로젝트의 에이전트가 담당해 작업 스레드에서 일한다. 보고는 한 방향이라 인사에 답하지 않고, 막힘을 풀거나 일을 더 시킬 때만 담당자에게 말한다.",
 ].join("\n");
 
 type Metadata = Pick<AgentConfig, "metadata">;
 
 export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] !== undefined;
+
+/**
+ * 운영이 관리하는 정의의 표시(지금은 `HARMONY` 하나). 관리하지 않는 정의는 `undefined` 다. DB 는 이 표시마다 조직에 보관하지 않은 정의 하나 · 내부 줄 하나만 둔다
+ * (`agent.managed` · `agent_instance.managed` 의 부분 유일 색인, `supabase/migrations/20261124000000_managed_agent_unique.sql`)
+ */
+export const managedKindOf = (config: Metadata): string | undefined => config.metadata?.[MANAGED_KEY];
 
 /**
  * 운영이 관리하는 에이전트 정의(하모니)를 가리키는 고용한 에이전트의 번호. 명부(`Roster` 의 `managedInstanceIds`)가 싣고, 그 번호에는 에이전트 공간이 없다(2026-11-19)

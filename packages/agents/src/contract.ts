@@ -15,6 +15,7 @@ import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { skillListingContract } from "./contract-skill-listings";
 import { agentListingContract } from "./contract-agent-listings";
+import { agentMarketContract } from "./contract-agent-market";
 import { skillUsageContract } from "./contract-skill-usage";
 import { widgetCommentContract } from "./contract-widget-comments";
 import { widgetShareContract } from "./contract-widget-shares";
@@ -22,6 +23,7 @@ import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
 import { permissionRuleContract } from "./contract-permission-rules";
 import { toggleContract } from "./contract-toggles";
+import { byteSweepContract } from "./contract-byte-sweep";
 import { githubInstallationContract } from "./contract-github";
 import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
@@ -34,6 +36,9 @@ import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
 import { defaultProjectContract } from "./contract-default-projects";
+import { managedAgentContract } from "./contract-managed-agents";
+import { upkeepContract } from "./contract-upkeep";
+import type { UpkeepStore } from "./store-upkeep";
 import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
@@ -65,11 +70,11 @@ const session = (tenantId: string, prompt: string, at: string, extra: Partial<Ne
 
 const entry = (at: number, text: string): RecordingEntry => ({ kind: "event", at, event: { kind: "user.said", text } });
 
-export const storeContract = (name: string, make: () => Promise<Store>): void =>
+export const storeContract = (name: string, make: () => Promise<Store & UpkeepStore>): void =>
 {
     describe(`DB 계약 · ${name}`, () =>
     {
-        const ready = async (): Promise<Store> =>
+        const ready = async (): Promise<Store & UpkeepStore> =>
         {
             const store = await make();
 
@@ -300,12 +305,15 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
 
         projectContract(ready, A, B);
         defaultProjectContract(ready, A, B);
+        upkeepContract(ready, A, B);
+        managedAgentContract(ready, A, B);
         projectTriggerContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
         agentListingContract(ready, A, B);
+        agentMarketContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
         appCredentialContract(ready, A, B);
@@ -320,6 +328,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         permissionRuleContract(ready, A, B);
         tenantLogContract(ready, A, B);
         toggleContract(ready, A, B);
+        byteSweepContract(ready, A, B);
         githubInstallationContract(ready, A, B);
         orgSkillContract(ready, A, B);
         orgAppContract(ready, A, B);

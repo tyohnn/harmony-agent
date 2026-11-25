@@ -4,9 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { blankConfig, fromDescription, type AgentConfig } from "@os-playground/agents";
-import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
-import { Card } from "@os-playground/ui/components/card";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { ArrowUp } from "@os-playground/ui/icons";
 
@@ -15,10 +13,8 @@ import { paths } from "@/lib/paths";
 import { FormCrumbs } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { TEMPLATES } from "@/lib/agentTemplates";
-
 /**
- * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트로 시작」.
+ * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸과 「빈 에이전트로 시작」. 템플릿 카드는 운영이 올린 마켓 게시본으로 옮겼다(2026-11-23, 탐색에서 그대로 고용한다).
  *
  * ⚠ Console 은 설명으로 모델이 초안을 짓는다. 이 창은 실물 키가 생기기 전까지 설명을 이름 · 설명 · 프롬프트로 옮겨 만든다
  *    (`fromDescription`). 만들면 그 에이전트 정의의 구성 탭으로 가서 고친다.
@@ -85,19 +81,6 @@ export function CreateAgent()
                         <Button type="submit" size="icon-sm" aria-label="설명으로 만들기" className="absolute right-3 bottom-3" disabled={busy || text.trim() === ""}><ArrowUp aria-hidden /></Button>
                     </form>
                     {error === null ? null : <ErrorText>{error}</ErrorText>}
-                    <ul aria-label="템플릿" className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {TEMPLATES.map((template) => (
-                            <li key={template.key}>
-                                <button type="button" className="h-full w-full text-left" disabled={busy} onClick={() => create(template.config)}>
-                                    <Card className="h-full gap-2 px-5 py-4 transition-colors hover:bg-muted/40">
-                                        <span className="font-medium">{template.title}</span>
-                                        <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{template.description}</span>
-                                        <span className="mt-auto flex flex-wrap gap-1 pt-2">{template.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}</span>
-                                    </Card>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
                     <p className="text-muted-foreground">
                         또는{" "}
                         <button type="button" className="text-primary underline-offset-4 hover:underline" disabled={busy} onClick={() => create(blankConfig("새 에이전트"))}>빈 에이전트로 시작</button>.
