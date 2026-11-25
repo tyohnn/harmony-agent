@@ -120,11 +120,11 @@ const Outcome = Schema.Union([
     Schema.Struct({ outcome: Schema.Literal("requested"), request: Schema.String, protected: Schema.Array(Schema.String) }),
 ]);
 
-const decode = <S extends Schema.Top>(schema: S, value: unknown): S["Type"] =>
+const decode = <S extends Schema.ConstraintDecoder<unknown>>(schema: S, value: unknown): S["Type"] =>
 {
     try
     {
-        return Schema.decodeUnknownSync(schema as never)(value) as S["Type"];
+        return Schema.decodeUnknownSync(schema)(value);
     }
     catch
     {
