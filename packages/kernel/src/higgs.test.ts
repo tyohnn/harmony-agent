@@ -4,7 +4,8 @@ import { createServer } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { higgsHttp, HiggsUnavailable, type HiggsSpaces } from "./higgs";
+import { installHiggs, kernelEnv } from "./config";
+import { higgsHttp, higgsInstallFromEnv, HiggsUnavailable, type HiggsSpaces } from "./higgs";
 import { fakeHiggs } from "./testing/fake-higgs";
 
 /**
@@ -127,6 +128,44 @@ const contract = (name: string, make: () => HiggsSpaces) =>
 };
 
 contract("시험용 Higgs", fakeHiggs);
+
+describe("배포의 Higgs", () =>
+{
+    it("HIGGS_URL 과 서비스 키가 함께 있어야 Higgs 를 켠다 - 하나만 있으면 native 로 남는다", () =>
+    {
+        expect(higgsInstallFromEnv({})).toBeUndefined();
+        expect(higgsInstallFromEnv({ HIGGS_URL: "http://higgs.test" })).toBeUndefined();
+        expect(higgsInstallFromEnv({ HIGGS_SERVICE_KEY: SERVICE_KEY })).toBeUndefined();
+        expect(higgsInstallFromEnv({ HIGGS_URL: "http://higgs.test", HIGGS_SERVICE_KEY: SERVICE_KEY })).toBeDefined();
+    });
+
+    it("드라이브 이름의 배포 머리는 HIGGS_DRIVE_PREFIX 이고 없으면 local- 이다 - 로컬 · 미리 보기 · 프로덕션이 같은 Higgs 를 써도 겹치지 않는다", () =>
+    {
+        const env = { HIGGS_URL: "http://higgs.test", HIGGS_SERVICE_KEY: SERVICE_KEY };
+
+        expect(higgsInstallFromEnv(env)?.prefix).toBe("local-");
+        expect(higgsInstallFromEnv({ ...env, HIGGS_DRIVE_PREFIX: "prod-" })?.prefix).toBe("prod-");
+    });
+
+    it("넣은 Higgs 는 커널의 설정에 실리지만 서비스 키는 설정의 JSON 에 없다 - 서버 기록에 설정을 찍어도 키가 새지 않는다", () =>
+    {
+        expect(kernelEnv({ PATH: process.env.PATH }).higgs).toBeUndefined();
+
+        installHiggs(higgsInstallFromEnv({ HIGGS_URL: "http://higgs.test", HIGGS_SERVICE_KEY: SERVICE_KEY }));
+
+        try
+        {
+            const env = kernelEnv({ PATH: process.env.PATH });
+
+            expect(env.higgs?.prefix).toBe("local-");
+            expect(JSON.stringify(env)).not.toContain(SERVICE_KEY);
+        }
+        finally
+        {
+            installHiggs(undefined);
+        }
+    });
+});
 
 const bin = process.env.HIGGS_BIN;
 if (bin !== undefined && existsSync(bin))

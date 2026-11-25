@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { memoryBytes, memoryStore, NOBODY, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Runner, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 import { changeBus, loggingStore } from "./changes";
+import type { HiggsInstall } from "./higgs";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -34,6 +35,11 @@ export interface KernelEnv
     readonly store: Store;
     /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
+    /**
+     * 프로젝트 공간을 두는 Higgs(2026-11-25, `docs/research/higgs-연동-계획.md`). 창이 띄울 때 `installHiggs` 로 넣고, 안 넣으면 없다.
+     * 있으면 새로 만든 프로젝트의 공간이 Higgs 에 선다(`higgs-drive.ts`)
+     */
+    readonly higgs?: HiggsInstall;
     readonly mode: KernelMode;
     readonly root: string;
     readonly model: string;
@@ -137,7 +143,7 @@ const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "o
 export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
 // ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 DB 를 쓴다. DB 는 프로세스에 하나이고 요청마다 바뀌지 않는다
-const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore };
+const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore; osPlaygroundHiggs?: HiggsInstall };
 
 /**
  * 커널이 쓸 DB 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
@@ -171,6 +177,16 @@ const ledger = (): Store =>
 export const installByteStore = (bytes: ByteStore): void =>
 {
     holder.osPlaygroundBytes = bytes;
+};
+
+/**
+ * 커널이 쓸 Higgs 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 읽기는 `higgsInstallFromEnv`). `undefined` 면 걷는다.
+ *
+ * ⚠ 걷어도 이미 Higgs 에 선 프로젝트는 native 로 내려가지 않는다(`higgs-drive.ts`). 그 공간의 쓰기는 맞추지 못했다고 알린다.
+ */
+export const installHiggs = (higgs: HiggsInstall | undefined): void =>
+{
+    holder.osPlaygroundHiggs = higgs;
 };
 
 const byteStore = (): ByteStore =>
@@ -210,6 +226,7 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
     return {
         store: ledger(),
         bytes: byteStore(),
+        ...(holder.osPlaygroundHiggs === undefined ? {} : { higgs: holder.osPlaygroundHiggs }),
         mode: env.KERNEL_MODE === "real" ? "real" : "replay",
         root,
         model: (env.KERNEL_MODEL ?? "") === "" ? DEFAULT_MODEL[route] : (env.KERNEL_MODEL ?? ""),

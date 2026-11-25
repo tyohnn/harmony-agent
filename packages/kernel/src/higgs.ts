@@ -158,7 +158,8 @@ export const higgsHttp = (options: HiggsHttpOptions): HiggsSpaces =>
         if (init.bytes !== undefined)
         {
             headers["Content-Type"] = "application/octet-stream";
-            request.body = init.bytes;
+            // ⚠ 창의 DOM 타입은 `ArrayBuffer` 위의 바이트만 본문으로 받는다. 복사해 그 모양으로 넘긴다
+            request.body = init.bytes.slice();
         }
         try
         {
@@ -255,6 +256,20 @@ export const higgsHttp = (options: HiggsHttpOptions): HiggsSpaces =>
     };
 };
 
+/**
+ * 배포에 넣은 Higgs. 포트와 드라이브 이름의 배포 머리(`higgsDriveName` 의 `prefix`)다. 커널의 설정(`KernelEnv.higgs`)에 실린다.
+ *
+ * ⚠ 서비스 키는 어댑터의 클로저 안에만 있다. 설정을 JSON 으로 찍어도 보이지 않는다.
+ */
+export interface HiggsInstall
+{
+    readonly spaces: HiggsSpaces;
+    readonly prefix: string;
+}
+
+/** 배포 머리를 정하지 않은 배포의 머리. 로컬 개발이다 */
+const LOCAL_PREFIX = "local-";
+
 /** 배포에 `HIGGS_URL` · `HIGGS_SERVICE_KEY` 가 있으면 Higgs 를 쓴다. 없으면 `undefined` 다 */
 export const higgsFromEnv = (env: Readonly<Record<string, string | undefined>>): HiggsSpaces | undefined =>
 {
@@ -262,4 +277,16 @@ export const higgsFromEnv = (env: Readonly<Record<string, string | undefined>>):
     const serviceKey = env.HIGGS_SERVICE_KEY;
 
     return url === undefined || url === "" || serviceKey === undefined || serviceKey === "" ? undefined : higgsHttp({ url, serviceKey });
+};
+
+/**
+ * 배포의 Higgs(`HIGGS_URL` · `HIGGS_SERVICE_KEY` · `HIGGS_DRIVE_PREFIX`). 창이 뜰 때 `installHiggs` 로 넣는다. 두 값이 함께 없으면 `undefined` 이고
+ * 새 프로젝트는 native 로 선다. 배포 머리를 주지 않으면 `local-` 이다.
+ */
+export const higgsInstallFromEnv = (env: Readonly<Record<string, string | undefined>>): HiggsInstall | undefined =>
+{
+    const spaces = higgsFromEnv(env);
+    const prefix = env.HIGGS_DRIVE_PREFIX;
+
+    return spaces === undefined ? undefined : { spaces, prefix: prefix === undefined || prefix === "" ? LOCAL_PREFIX : prefix };
 };
