@@ -1,31 +1,18 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createServer } from "node:net";
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installHiggs, kernelEnv } from "./config";
 import { higgsHttp, higgsInstallFromEnv, HiggsUnavailable, type HiggsSpaces } from "./higgs";
 import { fakeHiggs } from "./testing/fake-higgs";
+import { higgsBin, HIGGS_SERVICE_KEY, startHiggsServer, type HiggsServer } from "./testing/higgs-server";
 
 /**
  * Higgs 포트의 계약. 시험용 Higgs 로 늘 돌고, `HIGGS_BIN`(higgs-server 실행 파일)이 있으면 진짜 서버로도 돈다.
  * 두 쪽이 같은 계약을 지나야 커널 시험이 가짜로 본 것이 진짜에서도 참이다.
  */
-const SERVICE_KEY = "harmony-service-key-for-tests";
+const SERVICE_KEY = HIGGS_SERVICE_KEY;
 const author = { actor: "agent:카피" };
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 const decoded = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
-
-const freePort = (): Promise<number> => new Promise((done) =>
-{
-    const server = createServer();
-    server.listen(0, "127.0.0.1", () =>
-    {
-        const address = server.address();
-        server.close(() => done(typeof address === "object" && address !== null ? address.port : 0));
-    });
-});
 
 const contract = (name: string, make: () => HiggsSpaces) =>
 {
@@ -167,35 +154,19 @@ describe("배포의 Higgs", () =>
     });
 });
 
-const bin = process.env.HIGGS_BIN;
-if (bin !== undefined && existsSync(bin))
+const bin = higgsBin();
+
+// ⚠ `HIGGS_BIN` 이 없으면 건너뛴다. 저장소는 Rust 를 짓지 않으므로 CI 에서는 건너뛴 것으로 보인다
+describe.skipIf(bin === undefined)("진짜 Higgs 서버(HIGGS_BIN 이 없으면 건너뛴다)", () =>
 {
-    let child: ChildProcess | undefined;
-    let url = "";
+    let server: HiggsServer | undefined;
     beforeAll(async () =>
     {
-        const port = await freePort();
-        url = `http://127.0.0.1:${port}`;
-        // 메모리 저장소로 띄운다(HIGGS_DATABASE_URL 을 넘기지 않는다)
-        const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("HIGGS_")));
-        child = spawn(bin, [], { env: { ...env, HIGGS_ADDR: `127.0.0.1:${port}`, HIGGS_SECRET: "s".repeat(40), HIGGS_SERVICE_KEYS: `harmony=${SERVICE_KEY}` }, stdio: "ignore" });
-        for (let tries = 0; tries < 100; tries += 1)
-        {
-            try
-            {
-                await fetch(`${url}/v1/tree`);
-                return;
-            }
-            catch
-            {
-                await new Promise((done) => setTimeout(done, 50));
-            }
-        }
-        throw new Error(`Higgs 서버(${bin})가 뜨지 않았어요`);
+        server = await startHiggsServer(bin ?? "");
     });
     afterAll(() =>
     {
-        child?.kill();
+        server?.stop();
     });
-    contract("진짜 Higgs 서버", () => higgsHttp({ url, serviceKey: SERVICE_KEY }));
-}
+    contract("진짜 Higgs 서버", () => higgsHttp({ url: server?.url ?? "", serviceKey: SERVICE_KEY }));
+});
