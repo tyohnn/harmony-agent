@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type SpaceScope } from "@os-playground/agents";
+import { sharedFolder, type SpaceScope } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
+import { shareDriveFile } from "./drive-shares";
 import { higgsPlaceOf, type HiggsReady } from "./higgs-drive";
 import { inviteToProject } from "./projects";
 import { driveAnswer, seatDrive, type SeatDrive } from "./seat-drive";
@@ -50,7 +51,8 @@ const ids = { planner: "", project: "" };
 let scope: SpaceScope = { kind: "org" };
 let place: HiggsReady;
 
-const threadDrive = async (): Promise<SeatDrive> =>
+/** 기획봇이 그 채널의 스레드에서 연 세션 */
+const threadSession = async (): Promise<string> =>
 {
     const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: ids.project }, author: { type: "user", userId: LOCAL_USER.id }, text: "@기획봇 정리해 줘", at: "2026-11-25T01:00:00.000Z" });
     const id = randomUUID();
@@ -65,7 +67,12 @@ const threadDrive = async (): Promise<SeatDrive> =>
         openedBy: LOCAL_USER.id,
     });
 
-    const drive = await seatDrive(id, { id: ids.planner, name: "기획봇" }, places, config);
+    return id;
+};
+
+const threadDrive = async (): Promise<SeatDrive> =>
+{
+    const drive = await seatDrive(await threadSession(), { id: ids.planner, name: "기획봇" }, places, config);
 
     if (drive === undefined)
     {
@@ -237,5 +244,64 @@ describe("Higgs 공간에 턴 끝 올리기", () =>
         {
             spies.forEach((spy) => spy.mockRestore());
         }
+    });
+});
+
+describe("공유받은 Higgs 공간의 파일", () =>
+{
+    /** 기획봇이 구성원이 아닌 Higgs 프로젝트를 세워 그 파일 하나를 캠페인 공간에 공유한다 */
+    const sharedFile = async (name: string, path: string, access: "view" | "edit"): Promise<{ readonly owner: SpaceScope; readonly drive: string }> =>
+    {
+        const project = await projectInLedger(name, config);
+        const owner: SpaceScope = { kind: "project", projectId: project.id };
+        const found = await higgsPlaceOf(owner, config);
+
+        await writeDriveFile(owner, { path, content: "주인의 첫 글", baseVersion: 0 }, maker, config);
+        expect(await shareDriveFile(owner, path, scope, access, maker, config)).toMatchObject({ kind: "shared" });
+
+        return { owner, drive: found.kind === "higgs" ? found.drive : "" };
+    };
+
+    it("INV-AGENT-01 고치기로 공유받은 Higgs 공간의 파일은 공유받은 쪽이 고치면 commit 으로 들어간다", async () =>
+    {
+        const { owner, drive } = await sharedFile("공유하는 곳", "공유/표.md", "edit");
+        const by = { type: "session_actor", sessionId: await threadSession() } as const;
+
+        expect(await writeDriveFile(owner, { path: "공유/표.md", content: "기획봇이 고친 표", baseVersion: 1 }, by, config)).toMatchObject({ kind: "written", version: { version: 2 } });
+        expect(base.mainOf(drive).get("/공유/표.md")).toBe("기획봇이 고친 표");
+
+        const file = `${sharedFolder(owner)}/공유/표.md`;
+        const saved = await (await threadDrive()).save([{ file, baseVersion: 2, size: 9, data: encode("턴 끝에 고친 표") }]);
+
+        expect(saved.answer.results).toEqual([{ file, outcome: "written", version: 3 }]);
+        expect(base.mainOf(drive).get("/공유/표.md")).toBe("턴 끝에 고친 표");
+    });
+
+    it("INV-AGENT-01 보기로 공유받은 Higgs 공간의 파일은 공유받은 쪽이 고쳐도 들어가지 않는다", async () =>
+    {
+        const { owner, drive } = await sharedFile("보기만 공유하는 곳", "공유/글.md", "view");
+        const by = { type: "session_actor", sessionId: await threadSession() } as const;
+        const file = `${sharedFolder(owner)}/공유/글.md`;
+
+        expect(await writeDriveFile(owner, { path: "공유/글.md", content: "기획봇", baseVersion: 1 }, by, config)).toEqual({ kind: "denied" });
+
+        const saved = await (await threadDrive()).save([{ file, baseVersion: 1, size: 3, data: encode("기획봇") }]);
+
+        expect(saved.event?.held).toEqual([{ file, reason: "readonly" }]);
+        expect(base.mainOf(drive).get("/공유/글.md")).toBe("주인의 첫 글");
+    });
+
+    it("INV-AGENT-01 고치기로 공유받은 쪽이 고친 파일이 그사이 바뀌었으면 주인 공간에 사본을 만들지 않는다 - 새 파일은 주인 공간에 쓸 수 있는 이만 만든다", async () =>
+    {
+        const { owner, drive } = await sharedFile("사본을 막는 곳", "공유/안.md", "edit");
+        const file = `${sharedFolder(owner)}/공유/안.md`;
+
+        await writeDriveFile(owner, { path: "공유/안.md", content: "주인이 고친 안", baseVersion: 1 }, maker, config);
+
+        const saved = await (await threadDrive()).save([{ file, baseVersion: 1, size: 3, data: encode("기획봇의 안") }]);
+
+        expect(saved.event?.held).toEqual([{ file, reason: "conflict" }]);
+        expect([...base.mainOf(drive).keys()]).toEqual(["/공유/안.md"]);
+        expect(base.mainOf(drive).get("/공유/안.md")).toBe("주인이 고친 안");
     });
 });

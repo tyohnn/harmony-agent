@@ -19,7 +19,6 @@ import {
 } from "@os-playground/agents";
 import { type KernelConfig } from "./config";
 import { errorText } from "./failure";
-import type { HiggsAccessLevel } from "./higgs";
 import { higgsBytes, higgsPlaceOfSpace, reachable, writeHiggsFile } from "./higgs-drive";
 
 /**
@@ -179,17 +178,17 @@ export interface SpaceFileChange
  * 공간에 파일 하나를 새 버전으로 쓴다. DB 의 답을 그대로 돌려준다(새 버전 · `unchanged` · `conflict` · 없는 공간은 `undefined`).
  *
  * ⚠ 판정하지 않는다. 경로와 크기도 호출하는 쪽이 이미 쟀다.
- * ⚠ Higgs 에 둔 공간이면 Higgs 에 commit 한다(`higgs-drive.ts`). 그 세션의 접근(`access`)은 드라이브 API 가 도메인의 `higgsAccess` 로 정해 넘기고,
- *    커널이 스스로 쓰는 길(채널의 문맥 · 옛 메모리 옮기기)은 쓰기다.
+ * ⚠ Higgs 에 둔 공간이면 Higgs 에 commit 한다(`higgs-drive.ts`). 판정은 드라이브 API 가 먼저 했거나, 커널이 스스로 쓰는 길(채널의 문맥 · 옛 메모리
+ *    옮기기)이다.
  */
-export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, author: FileAuthor, config: KernelConfig, now: Date, access: HiggsAccessLevel = "read_write"): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
+export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, author: FileAuthor, config: KernelConfig, now: Date): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
 {
     // ⚠ Higgs 에 둔 공간은 Higgs 에 commit 하고 색인을 맞춘다. Higgs 를 걷은 배포면 멈춘다(native 로 쓰지 않는다)
     const higgs = reachable(await higgsPlaceOfSpace(spaceId, config));
 
     if (higgs !== undefined)
     {
-        return writeHiggsFile(higgs, spaceId, change, author, access, config, now);
+        return writeHiggsFile(higgs, spaceId, change, author, config, now);
     }
 
     const current = await config.store.readDriveFile(config.tenantId, spaceId, change.path);

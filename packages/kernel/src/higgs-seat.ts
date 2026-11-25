@@ -1,10 +1,10 @@
-import { copyPath, toHiggsPath, type FileAuthor, type HiggsAccess } from "@os-playground/agents";
+import { copyPath, toHiggsPath, type FileAuthor } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { type KernelConfig } from "./config";
 import type { JudgedWrite } from "./drive";
 import { sha256, type HiggsChange, type HiggsSession } from "./higgs";
-import { higgsAuthorOf, readSession, reconcileIndex, type HiggsReady } from "./higgs-drive";
+import { higgsAuthorOf, JUDGED_WRITE, readSession, reconcileIndex, type HiggsReady } from "./higgs-drive";
 
 /**
  * 자리의 드라이브가 턴 끝에 Higgs 에 둔 공간으로 올리는 일(2026-11-25, `docs/research/higgs-연동-계획.md`). 턴 하나의 바뀐 파일은 공간마다 commit 하나다.
@@ -12,6 +12,8 @@ import { higgsAuthorOf, readSession, reconcileIndex, type HiggsReady } from "./h
  * ⚠ **판정은 파일마다 드라이브 API 그대로다**(`judgeDriveWrite`). 여기에 오는 것은 판정을 지난 파일뿐이고, 여기서는 commit 과 충돌만 다룬다.
  * ⚠ **세션은 디스크가 받은 commit 에 연다.** 파일마다 기준 버전의 commit 가운데 가장 늦은 것이고, 그 commit 의 tree 에서 기준 버전과 다른 파일은 그사이
  *    남이 고친 것이라 사본으로 올린다. 그 commit 뒤의 변경은 Higgs 가 합친다.
+ * ⚠ **세션은 쓰기(`JUDGED_WRITE`)로 열고 판정을 지난 파일만 넣는다**(INV-AGENT-01). 「고치기」로 공유받은 이도 그 파일은 넣지만, 사본은 주인 공간에 새 파일을
+ *    만드는 일이라 주인 공간에 쓸 수 있는 이(`owned`)만 만든다. 아니면 그 파일은 올리지 않는다(`conflict`). 드라이브 API 의 사본 길과 같다.
  * ⚠ **충돌한 파일만 사본이 된다.** Higgs 가 충돌이라 답하면 같은 base 로 세션을 다시 열어 충돌한 파일을 `copyPath` 의 사본으로 바꿔 한 번 더 commit 한다.
  *    사본마저 충돌하면 그 파일은 올리지 않는다(`conflict`).
  * ⚠ 디스크에서 지운 파일은 실행기가 보내지 않으므로 Higgs 에서도 지우지 않는다.
@@ -111,23 +113,16 @@ const freeCopy = (path: string, agentName: string, taken: Set<string>): string |
 /**
  * 한 공간에 올릴 턴의 파일들을 commit 하나로 넣고 파일마다의 결과를 돌려준다. Higgs 에 닿지 않으면 `HiggsUnavailable` 을 던지고, 부르는 쪽이 그 공간의
  * 파일을 모두 올리지 못한 것으로 알린다.
- *
- * ⚠ 세션의 접근은 도메인의 `higgsAccess` 가 정한 것(`access`)이고 쓰기가 아니면 Higgs 를 부르지 않는다(INV-AGENT-01).
  */
 export const commitSeatWrites = async (
     place: HiggsReady,
     spaceId: string,
     writes: ReadonlyArray<SeatWrite>,
-    turn: { readonly agentName: string; readonly author: FileAuthor; readonly access: HiggsAccess },
+    turn: { readonly agentName: string; readonly author: FileAuthor },
     config: KernelConfig,
     now: Date = new Date(),
 ): Promise<ReadonlyArray<SeatWriteResult>> =>
 {
-    if (turn.access !== "read_write")
-    {
-        return writes.map(({ file }) => ({ file, outcome: "held", reason: "readonly" }));
-    }
-
     // ⚠ 지난 commit 뒤 색인 전에 멈춘 것이 있으면 먼저 따라잡는다. 기준 버전의 줄과 사본 이름이 그 색인을 본다
     await reconcileIndex(place, { author: turn.author }, config, now);
 
@@ -136,8 +131,8 @@ export const commitSeatWrites = async (
     const indexed = new Set((await config.store.listDriveFiles(config.tenantId, spaceId)).map((entry) => entry.path));
     const open = async (): Promise<HiggsSession> =>
     {
-        const session = (base === undefined ? undefined : await place.spaces.open({ drive: place.drive, access: "read_write", author: higgsAuthorOf(turn.author), base }))
-            ?? await place.spaces.open({ drive: place.drive, access: "read_write", author: higgsAuthorOf(turn.author) });
+        const session = (base === undefined ? undefined : await place.spaces.open({ drive: place.drive, access: JUDGED_WRITE, author: higgsAuthorOf(turn.author), base }))
+            ?? await place.spaces.open({ drive: place.drive, access: JUDGED_WRITE, author: higgsAuthorOf(turn.author) });
 
         if (session === undefined)
         {
@@ -171,7 +166,7 @@ export const commitSeatWrites = async (
             continue;
         }
 
-        const copy = freeCopy(write.path, turn.agentName, taken);
+        const copy = write.granted.owned ? freeCopy(write.path, turn.agentName, taken) : undefined;
 
         plans.set(file, copy === undefined ? { kind: "held" } : { kind: "copy", path: copy });
     }
@@ -213,7 +208,7 @@ export const commitSeatWrites = async (
 
             if (file !== undefined && write !== undefined)
             {
-                const copy = plan?.kind === "put" ? freeCopy(write.path, turn.agentName, taken) : undefined;
+                const copy = plan?.kind === "put" && write.granted.owned ? freeCopy(write.path, turn.agentName, taken) : undefined;
 
                 plans.set(file, copy === undefined ? { kind: "held" } : { kind: "copy", path: copy });
             }

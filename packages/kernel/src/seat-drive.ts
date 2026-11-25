@@ -4,7 +4,7 @@ import type { SessionEvent } from "@os-playground/session";
 import { rosterOf, spaceName } from "./access";
 import type { KernelConfig } from "./config";
 import { driveDownload, judgeDriveWrite, listSpace, readDriveBytes, writeDriveFile, type DriveCaller, type DriveWrite } from "./drive";
-import { higgsPlaceOf, higgsWriteAccess, type HiggsPlace } from "./higgs-drive";
+import { higgsPlaceOf, type HiggsPlace } from "./higgs-drive";
 import { commitSeatWrites, type SeatWrite } from "./higgs-seat";
 import { driveChanges, spacePath, type SavedFile } from "./drive-changes";
 import { sessionPlaces } from "./memory-context";
@@ -277,7 +277,7 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
             const first = writes[0]?.write;
             const outcomes = place.kind !== "higgs" || first === undefined
                 ? undefined
-                : await commitSeatWrites(place, spaceId, writes, { agentName: agent.name, author: first.granted.caller.author, access: higgsWriteAccess(first.scope, first.granted) }, config).catch((error: unknown) =>
+                : await commitSeatWrites(place, spaceId, writes, { agentName: agent.name, author: first.granted.caller.author }, config).catch((error: unknown) =>
                 {
                     console.error(`[kernel] 드라이브를 Higgs 에 맞추지 못했어요(${spaceId})`, error instanceof Error ? error.message : error);
 

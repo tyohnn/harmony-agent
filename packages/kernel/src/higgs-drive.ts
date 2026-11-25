@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import {
     bodyMediaType,
     frontmatterOf,
-    higgsAccess,
     higgsDriveName,
     indexPlan,
     isMemoryFile,
@@ -13,13 +12,11 @@ import {
     type DriveFileMeta,
     type FileAuthor,
     type FileVersion,
-    type HiggsAccess,
     type HiggsBody,
     type SpaceScope,
 } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
-import type { FileAccess } from "./drive-access";
 import type { SpaceFileChange } from "./drive-bytes";
 import { HiggsUnavailable, sha256, type HiggsAccessLevel, type HiggsAuthor, type HiggsFile, type HiggsSession, type HiggsSpaces } from "./higgs";
 
@@ -34,7 +31,7 @@ import { HiggsUnavailable, sha256, type HiggsAccessLevel, type HiggsAuthor, type
  *    두 곳에 쓰이지 않게 한다.
  * ⚠ **색인은 head tree 와 색인을 견주어 맞춘다**. 경로로 upsert 해 `file_id` 를 지키고(공유가 cascade 로 지워지지 않는다), main 에 없는 경로만
  *    삭제 버전으로 뺀다. 두 번 불러도 같고, commit 뒤 색인 전에 멈췄어도 다음 맞추기가 따라잡는다. 커서(`indexedCommit`)는 비교 후 교체로 바꾼다.
- * ⚠ 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 먼저 하고, 세션의 접근 수준은 도메인의 `higgsAccess` 가 정해 넘긴다(INV-AGENT-01).
+ * ⚠ 판정하지 않는다. 판정은 드라이브 API(`drive.ts`)가 파일마다 먼저 하고, 그 판정을 지난 쓰기만 쓰기 세션(`JUDGED_WRITE`)으로 넣는다(INV-AGENT-01).
  */
 
 /** 공간이 사는 자리. `unreachable` 은 Higgs 에 선 프로젝트인데 배포에 Higgs 가 없거나 이름을 짓지 못한 때다 */
@@ -114,14 +111,13 @@ export const reachable = (place: HiggsPlace): HiggsReady | undefined =>
 };
 
 /**
- * 판정을 지난 쓰기가 Higgs 세션에 받을 접근(INV-AGENT-01). 판정은 도메인의 `higgsAccess` 하나이고 커널은 재료(명부 · 판정받는 쪽 · 청중)만 넘긴다.
- * 정리기는 도메인의 `compilerWrites` 가 그 파일의 쓰기를 이미 정했다.
+ * 판정을 지난 쓰기가 여는 Higgs 세션의 접근(INV-AGENT-01). 늘 `read_write` 다.
  *
- * ⚠ 「고치기」로 공유받아 파일 하나만 고칠 수 있는 이는 그 공간에 `read` 라 Higgs 에 쓰지 못한다. 세션은 드라이브 전체를 범위로 열리므로 파일 하나의
- *    허락으로 공간 전체의 쓰기를 주지 않는다(1단계).
+ * ⚠ 쓰기의 판정은 파일마다 드라이브 API 가 이미 했다(`fileAccess` 의 `canEditFile` · 청중). 「고치기」로 공유받아 그 파일 하나만 고칠 수 있는 이도 공간에는
+ *    `read` 지만, 그 파일을 쓰려면 쓰기 세션이 있어야 한다. 그래도 넓어지지 않는 까닭은 둘이다. 세션의 토큰은 서버만 쥐고 실행기 · 모델에 가지 않으며,
+ *    커널은 그 세션에 판정을 지난 파일만 넣는다. 공간 전체의 접근(목록 · 받기)은 도메인의 `higgsAccess` 하나가 정한다.
  */
-export const higgsWriteAccess = (scope: SpaceScope, granted: Pick<FileAccess, "caller" | "roster">): HiggsAccess =>
-    granted.caller.actor.type === "compiler" ? "read_write" : higgsAccess(granted.roster, granted.caller.actor, scope, granted.caller.audience);
+export const JUDGED_WRITE: HiggsAccessLevel = "read_write";
 
 /** 버전의 쓴 이를 Higgs commit 의 쓴 이로. 에이전트 · 사람이 아니면 시스템이다 */
 export const higgsAuthorOf = (author: FileAuthor): HiggsAuthor =>
@@ -291,14 +287,13 @@ const baseOf = async (spaceId: string, change: SpaceFileChange, config: KernelCo
  *
  * ⚠ 세션은 기준 버전의 commit 에 연다. 그사이 다른 파일의 변경은 Higgs 가 합치고, 같은 파일이 바뀌었으면 `conflict` 다.
  * ⚠ commit 한 뒤 색인을 맞추고 그 경로의 마지막 버전을 돌려준다. 맞추기 전에 멈췄어도 다음 맞추기가 따라잡는다.
- * ⚠ 접근 수준은 부르는 쪽이 정한다. 드라이브 API 는 도메인의 `higgsAccess` 로 정하고(INV-AGENT-01), 커널이 스스로 쓰는 길은 쓰기다.
+ * ⚠ 세션은 쓰기(`JUDGED_WRITE`)로 연다. 드라이브 API 가 그 파일의 쓰기를 판정했고, 커널이 스스로 쓰는 길은 판정 없이 쓴다(INV-AGENT-01).
  */
 export const writeHiggsFile = async (
     place: HiggsReady,
     spaceId: string,
     change: SpaceFileChange,
     author: FileAuthor,
-    access: HiggsAccessLevel,
     config: KernelConfig,
     now: Date,
 ): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
@@ -317,7 +312,7 @@ export const writeHiggsFile = async (
         return "unchanged";
     }
 
-    const session = await place.spaces.open({ drive: place.drive, access, author: higgsAuthorOf(author), ...based });
+    const session = await place.spaces.open({ drive: place.drive, access: JUDGED_WRITE, author: higgsAuthorOf(author), ...based });
 
     if (session === undefined)
     {
