@@ -39,6 +39,7 @@ import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
+import { higgsPlaceOf, higgsWriteAccess, reachable } from "./higgs-drive";
 import { captureUpload } from "./memory-capture";
 import { type DriveCaller } from "./drive-access";
 
@@ -385,7 +386,16 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
     }
 
     const { write } = judged;
-    const outcome = await writeSpaceFile(write.spaceId, { path: write.path, bytes: write.bytes, mediaType: write.mediaType, ...(write.baseVersion === undefined ? {} : { baseVersion: write.baseVersion }) }, write.granted.caller.author, config, now);
+    // ⚠ Higgs 에 둔 공간이면 세션의 접근을 도메인의 `higgsAccess` 로 정한다. 쓰기가 아니면 Higgs 에 쓰지 않는다(INV-AGENT-01)
+    const higgs = reachable(await higgsPlaceOf(scope, config));
+    const access = higgs === undefined ? "read_write" : higgsWriteAccess(scope, write.granted);
+
+    if (access !== "read_write")
+    {
+        return { kind: "denied" };
+    }
+
+    const outcome = await writeSpaceFile(write.spaceId, { path: write.path, bytes: write.bytes, mediaType: write.mediaType, ...(write.baseVersion === undefined ? {} : { baseVersion: write.baseVersion }) }, write.granted.caller.author, config, now, access);
 
     switch (outcome)
     {

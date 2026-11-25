@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     bodyMediaType,
     frontmatterOf,
+    higgsAccess,
     higgsDriveName,
     indexPlan,
     isMemoryFile,
@@ -11,12 +12,16 @@ import {
     toHiggsPath,
     type DriveFileMeta,
     type FileAuthor,
+    type FileVersion,
+    type HiggsAccess,
     type HiggsBody,
     type SpaceScope,
 } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
-import { HiggsUnavailable, type HiggsAuthor, type HiggsFile, type HiggsSession, type HiggsSpaces } from "./higgs";
+import type { FileAccess } from "./drive-access";
+import type { SpaceFileChange } from "./drive-bytes";
+import { HiggsUnavailable, sha256, type HiggsAccessLevel, type HiggsAuthor, type HiggsFile, type HiggsSession, type HiggsSpaces } from "./higgs";
 
 /**
  * Higgs 에 둔 프로젝트 공간(2026-11-25, `docs/research/higgs-연동-계획.md`). 바이트와 이력은 Higgs 가 갖고, 드라이브의 줄(`drive_file` ·
@@ -107,6 +112,16 @@ export const reachable = (place: HiggsPlace): HiggsReady | undefined =>
 
     return place.kind === "higgs" ? place : undefined;
 };
+
+/**
+ * 판정을 지난 쓰기가 Higgs 세션에 받을 접근(INV-AGENT-01). 판정은 도메인의 `higgsAccess` 하나이고 커널은 재료(명부 · 판정받는 쪽 · 청중)만 넘긴다.
+ * 정리기는 도메인의 `compilerWrites` 가 그 파일의 쓰기를 이미 정했다.
+ *
+ * ⚠ 「고치기」로 공유받아 파일 하나만 고칠 수 있는 이는 그 공간에 `read` 라 Higgs 에 쓰지 못한다. 세션은 드라이브 전체를 범위로 열리므로 파일 하나의
+ *    허락으로 공간 전체의 쓰기를 주지 않는다(1단계).
+ */
+export const higgsWriteAccess = (scope: SpaceScope, granted: Pick<FileAccess, "caller" | "roster">): HiggsAccess =>
+    granted.caller.actor.type === "compiler" ? "read_write" : higgsAccess(granted.roster, granted.caller.actor, scope, granted.caller.audience);
 
 /** 버전의 쓴 이를 Higgs commit 의 쓴 이로. 에이전트 · 사람이 아니면 시스템이다 */
 export const higgsAuthorOf = (author: FileAuthor): HiggsAuthor =>
@@ -232,4 +247,104 @@ export const higgsBytes = async (spaceId: string, path: string, body: HiggsBody,
     const file = tree.find((each) => each.path === toHiggsPath(path) && each.hash === body.hash) ?? tree.find((each) => each.hash === body.hash);
 
     return file === undefined ? undefined : place.spaces.read(session, file);
+};
+
+/** 드라이브 쓰기 하나의 commit 글 */
+const WRITE_MESSAGE = "드라이브 쓰기";
+
+/**
+ * 기준 버전이 가리키는 Higgs commit. 기준 버전을 주지 않았으면 main(`undefined`)이고, 처음 쓰는 파일(0)인데 이미 있거나 기준 버전이 지금 파일의
+ * 내력에 없으면 `conflict` 다.
+ */
+const baseOf = async (spaceId: string, change: SpaceFileChange, config: KernelConfig): Promise<{ readonly base?: string } | "conflict"> =>
+{
+    if (change.baseVersion === undefined)
+    {
+        return {};
+    }
+
+    const current = await config.store.readDriveFile(config.tenantId, spaceId, change.path);
+
+    if (change.baseVersion === 0)
+    {
+        return current === undefined ? {} : "conflict";
+    }
+
+    const row = current === undefined ? undefined : (await config.store.driveFileVersions(config.tenantId, spaceId, change.path)).find((each) => each.version === change.baseVersion);
+
+    if (row?.body === null || row === undefined || current === undefined)
+    {
+        return "conflict";
+    }
+
+    // ⚠ Higgs 로 옮기기 전의 몸이면 지난 commit 이 없다. native 처럼 지금 버전과 견준다
+    if (row.body.kind !== "higgs")
+    {
+        return current.version === change.baseVersion ? {} : "conflict";
+    }
+
+    return { base: row.body.commit };
+};
+
+/**
+ * Higgs 에 둔 공간에 파일 하나를 쓴다(commit 하나). 드라이브 쓰기(`writeSpaceFile`)와 같은 답이다: 색인의 새 버전 · `unchanged` · `conflict`.
+ *
+ * ⚠ 세션은 기준 버전의 commit 에 연다. 그사이 다른 파일의 변경은 Higgs 가 합치고, 같은 파일이 바뀌었으면 `conflict` 다.
+ * ⚠ commit 한 뒤 색인을 맞추고 그 경로의 마지막 버전을 돌려준다. 맞추기 전에 멈췄어도 다음 맞추기가 따라잡는다.
+ * ⚠ 접근 수준은 부르는 쪽이 정한다. 드라이브 API 는 도메인의 `higgsAccess` 로 정하고(INV-AGENT-01), 커널이 스스로 쓰는 길은 쓰기다.
+ */
+export const writeHiggsFile = async (
+    place: HiggsReady,
+    spaceId: string,
+    change: SpaceFileChange,
+    author: FileAuthor,
+    access: HiggsAccessLevel,
+    config: KernelConfig,
+    now: Date,
+): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
+{
+    const based = await baseOf(spaceId, change, config);
+
+    if (based === "conflict")
+    {
+        return "conflict";
+    }
+
+    const current = await config.store.readDriveFile(config.tenantId, spaceId, change.path);
+
+    if (change.bytes === null ? current === undefined : current?.body.kind === "higgs" && current.body.hash === sha256(change.bytes) && current.mediaType === change.mediaType && (change.baseVersion === undefined || change.baseVersion === current.version))
+    {
+        return "unchanged";
+    }
+
+    const session = await place.spaces.open({ drive: place.drive, access, author: higgsAuthorOf(author), ...based });
+
+    if (session === undefined)
+    {
+        return "conflict";
+    }
+
+    // ⚠ 처음 쓰는 파일인데 main 에 이미 있으면(색인이 뒤처졌다) 덮지 않는다. 색인을 맞추고 어긋났다고 답한다
+    if (change.baseVersion === 0 && (await place.spaces.tree(session)).some((file) => file.path === toHiggsPath(change.path)))
+    {
+        await reconcileIndex(place, { author }, config, now);
+
+        return "conflict";
+    }
+
+    const put = change.bytes === null ? { op: "delete" as const, path: toHiggsPath(change.path) } : await place.spaces.put(session, toHiggsPath(change.path), change.bytes);
+    const outcome = await place.spaces.commit(session, [put], WRITE_MESSAGE);
+
+    switch (outcome.outcome)
+    {
+        case "unchanged":
+            return "unchanged";
+        case "conflicted":
+        case "requested":
+            return "conflict";
+        case "committed":
+            await reconcileIndex(place, { author, mediaTypes: new Map([[change.path, change.mediaType]]) }, config, now);
+
+            return (await config.store.driveFileVersions(config.tenantId, spaceId, change.path)).at(-1);
+    }
 };

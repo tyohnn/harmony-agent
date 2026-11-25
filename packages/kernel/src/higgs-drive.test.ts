@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { higgsDriveName, type SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
-import { readDriveFile } from "./drive";
+import { readDriveFile, writeDriveFile } from "./drive";
+import { writeSpaceFile } from "./drive-bytes";
+import { HiggsUnavailable } from "./higgs";
 import { shareDriveFile } from "./drive-shares";
 import { higgsPlaceOf, reconcileIndex, type HiggsReady } from "./higgs-drive";
 import { fakeHiggs } from "./testing/fake-higgs";
@@ -136,6 +138,53 @@ describe("Higgs 의 바이트 읽기", () =>
     });
 });
 
+describe("드라이브 쓰기", () =>
+{
+    it("드라이브 쓰기는 Higgs main 에 commit 하고 색인의 새 버전으로 답한다", async () =>
+    {
+        const written = await writeDriveFile(scope, { path: "쓰기/글.md", content: "첫 글", baseVersion: 0 }, maker, config);
+        const row = await config.store.readDriveFile(config.tenantId, await spaceId(), "쓰기/글.md");
+
+        expect(written).toMatchObject({ kind: "written", version: { version: 1, path: "쓰기/글.md", author: maker } });
+        expect(higgs.mainOf(place.drive).get("/쓰기/글.md")).toBe("첫 글");
+        expect(row?.body).toMatchObject({ kind: "higgs", mediaType: "text/markdown" });
+        expect((await config.store.getSpace(config.tenantId, scope))?.indexedCommit).toBe(row?.body.kind === "higgs" ? row.body.commit : "");
+    });
+
+    it("기준 버전이 지난 commit 이어도 그사이 다른 파일의 변경과 합쳐지고, 같은 파일이 바뀌었으면 conflict 다", async () =>
+    {
+        await writeDriveFile(scope, { path: "합치기/가.md", content: "가 1", baseVersion: 0 }, maker, config);
+        await writeDriveFile(scope, { path: "합치기/나.md", content: "나 1", baseVersion: 0 }, maker, config);
+        await writeDriveFile(scope, { path: "합치기/가.md", content: "가 2", baseVersion: 1 }, maker, config);
+
+        expect(await writeDriveFile(scope, { path: "합치기/나.md", content: "나 2", baseVersion: 1 }, maker, config)).toMatchObject({ kind: "written", version: { version: 2 } });
+        expect(await writeDriveFile(scope, { path: "합치기/가.md", content: "가 다른 2", baseVersion: 1 }, maker, config)).toEqual({ kind: "conflict" });
+        expect(await writeDriveFile(scope, { path: "합치기/가.md", content: "새로", baseVersion: 0 }, maker, config)).toEqual({ kind: "conflict" });
+        expect(higgs.mainOf(place.drive).get("/합치기/가.md")).toBe("가 2");
+        expect(higgs.mainOf(place.drive).get("/합치기/나.md")).toBe("나 2");
+    });
+
+    it("같은 바이트를 다시 쓰면 바뀐 것이 없고, 지우기는 Higgs 에서도 지운다", async () =>
+    {
+        await writeDriveFile(scope, { path: "지우기.md", content: "곧 지움", baseVersion: 0 }, maker, config);
+
+        expect(await writeDriveFile(scope, { path: "지우기.md", content: "곧 지움", baseVersion: 1 }, maker, config)).toEqual({ kind: "unchanged" });
+        expect(await writeDriveFile(scope, { path: "지우기.md", content: null }, maker, config)).toMatchObject({ kind: "written", version: { operation: "deleted" } });
+        expect(higgs.mainOf(place.drive).has("/지우기.md")).toBe(false);
+    });
+
+    it("HIGGS_URL 을 걷은 배포에서 higgs 프로젝트는 native 로 쓰지 않는다", async () =>
+    {
+        const { higgs: _walked, ...bare } = config;
+        const id = await spaceId();
+
+        await expect(writeDriveFile(scope, { path: "걷은 뒤.md", content: "어디에도", baseVersion: 0 }, maker, bare)).rejects.toThrow(HiggsUnavailable);
+        await expect(writeSpaceFile(id, { path: "걷은 뒤.md", bytes: text("어디에도"), mediaType: "text/markdown" }, author, bare, new Date())).rejects.toThrow(HiggsUnavailable);
+        expect(await config.store.readDriveFile(config.tenantId, id, "걷은 뒤.md")).toBeUndefined();
+        expect(await config.store.driveFileVersions(config.tenantId, id, "걷은 뒤.md")).toEqual([]);
+    });
+});
+
 describe("드라이브 이름", () =>
 {
     it("다른 조직의 프로젝트 번호로는 Higgs 세션이 열리지 않는다", async () =>
@@ -157,6 +206,7 @@ describe("드라이브 이름", () =>
 
         expect(await higgsPlaceOf(scope, theirs)).toEqual({ kind: "native" });
         expect(await readDriveFile(scope, "내력.md", { type: "user_actor", userId: outsider.userId }, theirs)).toBeUndefined();
+        expect(await writeDriveFile(scope, { path: "남의 것.md", content: "x", baseVersion: 0 }, { type: "user_actor", userId: outsider.userId }, theirs)).toBeUndefined();
         expect(opened).toEqual([]);
         expect(place.drive).toBe(higgsDriveName({ prefix: PREFIX, tenantId: config.tenantId, projectId: scope.kind === "project" ? scope.projectId : "" }));
     });
