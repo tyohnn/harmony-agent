@@ -33,6 +33,8 @@ export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, namedP
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, hasAgentSpace, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
+export { higgsAccess, higgsDriveName } from "./higgs";
+export type { HiggsAccess } from "./higgs";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
