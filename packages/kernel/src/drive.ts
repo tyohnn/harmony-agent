@@ -39,6 +39,7 @@ import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
+import { higgsPathOf } from "./higgs-drive";
 import { captureUpload } from "./memory-capture";
 import { type DriveCaller } from "./drive-access";
 
@@ -179,8 +180,9 @@ const readGranted = async (granted: FileAccess | undefined, path: string, config
     granted?.spaceId === undefined ? undefined : readSpaceFile(granted.spaceId, path, config, version);
 
 /** 파일 하나를 읽는다. 버전을 주면 그 버전이다. 없는 파일 · 삭제한 버전 · 읽지 못하는 파일은 `undefined` 다 */
-export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveRead | undefined> =>
+export const readDriveFile = async (scope: SpaceScope, given: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveRead | undefined> =>
 {
+    const path = await higgsPathOf(scope, given, config);
     const granted = await fileAccess(scope, path, by, config);
     const read = await readGranted(granted, path, config, version);
 
@@ -188,8 +190,12 @@ export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCa
 };
 
 /** 파일 하나의 바이트 그대로. 사람이 받는 창구(`/api/drive/raw`)가 쓴다 */
-export const readDriveBytes = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
-    readGranted(await fileAccess(scope, path, by, config), path, config, version);
+export const readDriveBytes = async (scope: SpaceScope, given: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
+{
+    const path = await higgsPathOf(scope, given, config);
+
+    return readGranted(await fileAccess(scope, path, by, config), path, config, version);
+};
 
 /**
  * 받는 길. 바이트 저장소가 서명한 주소를 주면(Supabase Storage) 그 주소로 보내고, 아니면(로컬) 바이트를 그대로 준다. 그림처럼 같은 출처에서
@@ -199,8 +205,9 @@ export type DriveDownload =
     | { readonly kind: "redirect"; readonly url: string }
     | { readonly kind: "bytes"; readonly bytes: Uint8Array; readonly entry: DriveEntry; readonly inline: boolean };
 
-export const driveDownload = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveDownload | undefined> =>
+export const driveDownload = async (scope: SpaceScope, given: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveDownload | undefined> =>
 {
+    const path = await higgsPathOf(scope, given, config);
     const spaceId = (await fileAccess(scope, path, by, config))?.spaceId;
 
     if (spaceId === undefined)
@@ -242,8 +249,9 @@ export interface DriveVersion
     readonly createdAt: string;
 }
 
-export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveVersion> | undefined> =>
+export const driveFileHistory = async (scope: SpaceScope, given: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveVersion> | undefined> =>
 {
+    const path = await higgsPathOf(scope, given, config);
     const granted = await fileAccess(scope, path, by, config);
 
     if (granted === undefined)
@@ -316,8 +324,10 @@ export interface JudgedWrite
  * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 버전만 쓴다. 삭제하기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
  *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
-export const judgeDriveWrite = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<{ readonly kind: "judged"; readonly write: JudgedWrite } | Extract<DriveWrite, { readonly kind: "denied" | "invalid" }> | undefined> =>
+export const judgeDriveWrite = async (scope: SpaceScope, asked: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<{ readonly kind: "judged"; readonly write: JudgedWrite } | Extract<DriveWrite, { readonly kind: "denied" | "invalid" }> | undefined> =>
 {
+    // ⚠ Higgs 에 둔 공간이면 경로를 NFC 로 맞춘 뒤 판정하고 쓴다(`higgsPathOf`). 같아 보이는 두 파일이 서지 않는다
+    const change: DriveChange = { ...asked, path: await higgsPathOf(scope, asked.path, config) };
     const granted = await fileAccess(scope, change.path, by, config);
 
     if (granted === undefined)

@@ -173,6 +173,24 @@ describe("드라이브 쓰기", () =>
         expect(higgs.mainOf(place.drive).has("/지우기.md")).toBe(false);
     });
 
+    it("NFD 로 쓴 파일 이름은 NFC 파일과 같은 파일이다", async () =>
+    {
+        const nfc = "정규화/한글 보고서.md".normalize("NFC");
+        const nfd = nfc.normalize("NFD");
+
+        expect(await writeDriveFile(scope, { path: nfd, content: "NFD 로 쓴 글", baseVersion: 0 }, maker, config)).toMatchObject({ kind: "written", version: { version: 1, path: nfc } });
+        expect((await readDriveFile(scope, nfc, maker, config))?.content).toBe("NFD 로 쓴 글");
+        expect(await writeDriveFile(scope, { path: nfc, content: "NFC 로 고친 글", baseVersion: 1 }, maker, config)).toMatchObject({ kind: "written", version: { version: 2, path: nfc } });
+        expect((await readDriveFile(scope, nfd, maker, config))?.content).toBe("NFC 로 고친 글");
+
+        const rows = (await config.store.listDriveFiles(config.tenantId, await spaceId())).filter((entry) => entry.path.normalize("NFC") === nfc);
+        const versions = await config.store.driveFileVersions(config.tenantId, await spaceId(), nfc);
+
+        expect(rows.map((entry) => entry.path)).toEqual([nfc]);
+        expect(new Set(versions.map((each) => each.fileId)).size).toBe(1);
+        expect([...higgs.mainOf(place.drive).keys()].filter((path) => path.normalize("NFC") === `/${nfc}`)).toEqual([`/${nfc}`]);
+    });
+
     it("HIGGS_URL 을 걷은 배포에서 higgs 프로젝트는 native 로 쓰지 않는다", async () =>
     {
         const { higgs: _walked, ...bare } = config;

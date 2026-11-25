@@ -46,11 +46,16 @@ export const higgsAccess = (roster: Roster, actor: Actor, space: SpaceScope, aud
     return canWrite(roster, actor, space) && (audience === undefined || audienceCoversSpace(audience, space, roster)) ? "read_write" : "read";
 };
 
-/** 드라이브 경로(`memory/MEMORY.md`)를 Higgs 경로(`/memory/MEMORY.md`)로 */
-export const toHiggsPath = (path: string): string => `/${path}`;
+/**
+ * 드라이브 경로(`memory/MEMORY.md`)를 Higgs 경로(`/memory/MEMORY.md`)로.
+ *
+ * ⚠ **Higgs 로 가는 경로는 NFC 다.** Higgs 는 유니코드 정규화를 하지 않아 NFC 와 NFD 의 같은 이름이 다른 파일이 되므로 클라이언트가 맞춰 보낸다.
+ *    Harmony 의 색인도 Higgs 공간이면 NFC 경로로 적는다(커널의 `higgsPathOf`).
+ */
+export const toHiggsPath = (path: string): string => `/${path.normalize("NFC")}`;
 
-/** Higgs 경로를 드라이브 경로로. 뿌리 밖이면 `undefined` 다 */
-export const fromHiggsPath = (path: string): string | undefined => path.startsWith("/") && path.length > 1 ? path.slice(1) : undefined;
+/** Higgs 경로를 드라이브 경로로. 뿌리 밖이면 `undefined` 다. 다른 클라이언트가 NFD 로 썼어도 색인은 NFC 경로로 적는다 */
+export const fromHiggsPath = (path: string): string | undefined => path.startsWith("/") && path.length > 1 ? path.slice(1).normalize("NFC") : undefined;
 
 /** 색인의 파일 하나: 드라이브 경로와 그 지금 버전의 Higgs 해시 */
 export interface HiggsIndexedFile
@@ -78,6 +83,9 @@ export interface IndexPlan
 /**
  * 색인을 Higgs main 에 맞출 계획. 색인과 main 을 견주므로 두 번 셈해도 같고, commit 뒤 색인 전에 멈췄어도 다음 셈이 따라잡는다.
  * 드라이브 경로로 읽지 못하는 Higgs 경로(뿌리)는 건너뛴다.
+ *
+ * ⚠ main 에 NFC 와 NFD 의 같은 이름이 함께 있으면(Harmony 밖의 클라이언트가 NFD 로 썼다) 색인은 NFC 로 쓴 파일 하나를 적는다. 둘 사이를 오가며 버전을
+ *    쌓지 않게 한다.
  */
 export const indexPlan = (index: ReadonlyArray<HiggsIndexedFile>, head: ReadonlyArray<HeadFile>): IndexPlan =>
 {
@@ -85,13 +93,19 @@ export const indexPlan = (index: ReadonlyArray<HiggsIndexedFile>, head: Readonly
     const present = new Set<string>();
     const upsert: HeadFile[] = [];
 
+    const chosen = new Map<string, HeadFile>();
+
     for (const file of head)
     {
         const path = fromHiggsPath(file.path);
-        if (path === undefined)
+        if (path !== undefined && (!chosen.has(path) || file.path === file.path.normalize("NFC")))
         {
-            continue;
+            chosen.set(path, file);
         }
+    }
+
+    for (const [path, file] of chosen)
+    {
         present.add(path);
         if (known.get(path) !== file.hash)
         {

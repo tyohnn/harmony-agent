@@ -104,4 +104,22 @@ describe("색인 맞추기", () =>
         expect(fromHiggsPath("/memory/MEMORY.md")).toBe("memory/MEMORY.md");
         expect(fromHiggsPath("/")).toBeUndefined();
     });
+
+    it("Higgs 로 가는 경로와 Higgs 에서 온 경로는 NFC 다 - Higgs 는 정규화하지 않아 NFD 와 NFC 가 다른 파일이 된다", () =>
+    {
+        const nfd = "보고서/한글.md".normalize("NFD");
+
+        expect(toHiggsPath(nfd)).toBe("/보고서/한글.md".normalize("NFC"));
+        expect(fromHiggsPath(`/${nfd}`)).toBe("보고서/한글.md".normalize("NFC"));
+    });
+
+    it("main 에 NFD 와 NFC 의 같은 이름이 함께 있으면 색인은 NFC 파일 하나를 적는다 - 맞추기가 두 파일 사이를 오가지 않는다", () =>
+    {
+        const nfc = "/한글.md".normalize("NFC");
+        const both = [{ path: nfc.normalize("NFD"), hash: "nfd", size: 1 }, { path: nfc, hash: "nfc", size: 1 }];
+        const plan = indexPlan([], both);
+
+        expect(plan.upsert.map((file) => [file.path, file.hash])).toEqual([[nfc.slice(1), "nfc"]]);
+        expect(indexPlan([{ path: nfc.slice(1), hash: "nfc" }], both)).toEqual({ upsert: [], remove: [] });
+    });
 });

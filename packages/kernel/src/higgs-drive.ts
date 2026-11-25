@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     bodyMediaType,
     frontmatterOf,
+    fromHiggsPath,
     higgsAccess,
     higgsDriveName,
     indexPlan,
@@ -70,6 +71,17 @@ export const higgsPlaceOf = async (scope: SpaceScope, config: KernelConfig): Pro
     const drive = config.higgs === undefined ? undefined : higgsDriveName({ prefix: config.higgs.prefix, tenantId: config.tenantId, projectId: project.id });
 
     return config.higgs === undefined || drive === undefined ? { kind: "unreachable", projectId: project.id } : { kind: "higgs", scope: { kind: "project", projectId: project.id }, drive, spaces: config.higgs.spaces };
+};
+
+/**
+ * 드라이브 API 가 그 공간에서 쓸 경로. Higgs 에 둔 공간이면 NFC 로 맞춘다. Higgs 는 정규화하지 않으므로, 색인 · Higgs 의 경로를 늘 NFC 로 두어 NFD 로 쓴
+ * 이름과 NFC 로 읽는 이름이 같은 색인 줄 · 같은 Higgs 파일을 가리키게 한다. native 공간은 받은 그대로다(옛 파일의 경로를 바꾸지 않는다).
+ */
+export const higgsPathOf = async (scope: SpaceScope, path: string, config: KernelConfig): Promise<string> =>
+{
+    const nfc = path.normalize("NFC");
+
+    return nfc === path || (await higgsPlaceOf(scope, config)).kind === "native" ? path : nfc;
 };
 
 // ⚠ 공간의 번호 → 그 공간의 프로젝트. 공간은 범위를 옮기지 않아 한 번 찾으면 바뀌지 않는다. 조직 번호를 함께 키로 둔다
@@ -191,11 +203,22 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
         const rows = await Promise.all((await config.store.listDriveFiles(config.tenantId, space.id)).map((entry) => config.store.readDriveFile(config.tenantId, space.id, entry.path)));
         const current = new Map(rows.flatMap((row) => (row === undefined ? [] : [[row.path, row] as const])));
         const plan = indexPlan([...current.values()].map((row) => ({ path: row.path, hash: row.body.kind === "higgs" ? row.body.hash : undefined })), head);
-        const files = new Map(head.map((file) => [file.path, file]));
+        // ⚠ 경로는 색인의 경로(NFC)로 찾는다. 같은 이름이 NFC 와 NFD 로 함께 있으면 NFC 로 쓴 파일이다(`indexPlan` 과 같다)
+        const files = new Map<string, HiggsFile>();
+
+        for (const file of head)
+        {
+            const path = fromHiggsPath(file.path);
+
+            if (path !== undefined && (!files.has(path) || file.path === file.path.normalize("NFC")))
+            {
+                files.set(path, file);
+            }
+        }
 
         for (const file of plan.upsert)
         {
-            const full: HiggsFile | undefined = files.get(toHiggsPath(file.path));
+            const full: HiggsFile | undefined = files.get(file.path);
             const before = current.get(file.path);
             const mediaType = hint.mediaTypes?.get(file.path) ?? (before === undefined ? mediaTypeOf(file.path, "application/octet-stream") : bodyMediaType(before.body, file.path));
             const written = full === undefined || !isMemoryFile(file.path) ? undefined : memoryMeta(file.path, await place.spaces.read(session, full));
