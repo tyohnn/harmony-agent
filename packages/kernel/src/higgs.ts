@@ -279,14 +279,37 @@ export const higgsFromEnv = (env: Readonly<Record<string, string | undefined>>):
     return url === undefined || url === "" || serviceKey === undefined || serviceKey === "" ? undefined : higgsHttp({ url, serviceKey });
 };
 
+/** 배포한 서버인가. Vercel 이거나 프로덕션 빌드다 */
+const deployed = (env: Readonly<Record<string, string | undefined>>): boolean => (env.VERCEL !== undefined && env.VERCEL !== "") || env.NODE_ENV === "production";
+
 /**
  * 배포의 Higgs(`HIGGS_URL` · `HIGGS_SERVICE_KEY` · `HIGGS_DRIVE_PREFIX`). 창이 뜰 때 `installHiggs` 로 넣는다. 두 값이 함께 없으면 `undefined` 이고
- * 새 프로젝트는 native 로 선다. 배포 머리를 주지 않으면 `local-` 이다.
+ * 새 프로젝트는 native 로 선다. 배포 머리를 주지 않으면 로컬 개발에서만 `local-` 이다.
+ *
+ * ⚠ 배포한 서버(`VERCEL` · `NODE_ENV=production`)가 머리를 주지 않으면 Higgs 를 켜지 않고 그 까닭을 서버 기록에 남긴다. `local-` 로 켜면 로컬 개발과 같은
+ *    Higgs 의 같은 드라이브 이름을 써서 배포의 프로젝트 공간이 로컬의 것과 섞인다.
  */
 export const higgsInstallFromEnv = (env: Readonly<Record<string, string | undefined>>): HiggsInstall | undefined =>
 {
     const spaces = higgsFromEnv(env);
     const prefix = env.HIGGS_DRIVE_PREFIX;
 
-    return spaces === undefined ? undefined : { spaces, prefix: prefix === undefined || prefix === "" ? LOCAL_PREFIX : prefix };
+    if (spaces === undefined)
+    {
+        return undefined;
+    }
+
+    if (prefix !== undefined && prefix !== "")
+    {
+        return { spaces, prefix };
+    }
+
+    if (deployed(env))
+    {
+        console.error("[kernel] 배포에 HIGGS_DRIVE_PREFIX 가 없어 Higgs 를 켜지 않았어요. 로컬 개발의 드라이브 이름(local-)과 섞이지 않게 배포마다 머리를 정해 주세요");
+
+        return undefined;
+    }
+
+    return { spaces, prefix: LOCAL_PREFIX };
 };

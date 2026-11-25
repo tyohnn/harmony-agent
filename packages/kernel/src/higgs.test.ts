@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { installHiggs, kernelEnv } from "./config";
 import { higgsHttp, higgsInstallFromEnv, HiggsUnavailable, type HiggsSpaces } from "./higgs";
@@ -132,6 +132,27 @@ describe("배포의 Higgs", () =>
 
         expect(higgsInstallFromEnv(env)?.prefix).toBe("local-");
         expect(higgsInstallFromEnv({ ...env, HIGGS_DRIVE_PREFIX: "prod-" })?.prefix).toBe("prod-");
+    });
+
+    it("배포(VERCEL 이나 NODE_ENV=production)에서 HIGGS_DRIVE_PREFIX 가 없으면 Higgs 를 켜지 않고 그 까닭을 서버 기록에 남긴다 - local- 머리는 로컬 개발에만 쓴다", () =>
+    {
+        const env = { HIGGS_URL: "http://higgs.test", HIGGS_SERVICE_KEY: SERVICE_KEY };
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+        try
+        {
+            expect(higgsInstallFromEnv({ ...env, VERCEL: "1" })).toBeUndefined();
+            expect(higgsInstallFromEnv({ ...env, NODE_ENV: "production" })).toBeUndefined();
+            expect(higgsInstallFromEnv({ ...env, VERCEL: "1", HIGGS_DRIVE_PREFIX: "" })).toBeUndefined();
+            expect(errors).toHaveBeenCalledTimes(3);
+            expect(String(errors.mock.calls[0]?.[0])).toContain("HIGGS_DRIVE_PREFIX");
+            expect(higgsInstallFromEnv({ ...env, VERCEL: "1", HIGGS_DRIVE_PREFIX: "prod-" })?.prefix).toBe("prod-");
+            expect(higgsInstallFromEnv({ ...env, NODE_ENV: "development" })?.prefix).toBe("local-");
+        }
+        finally
+        {
+            errors.mockRestore();
+        }
     });
 
     it("넣은 Higgs 는 커널의 설정에 실리지만 서비스 키는 설정의 JSON 에 없다 - 서버 기록에 설정을 찍어도 키가 새지 않는다", () =>
