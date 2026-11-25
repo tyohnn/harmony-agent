@@ -1,83 +1,95 @@
-# Higgs 연동 계획(확인받을 묶음)
+# Higgs 연동 계획(합의안)
 
-Harmony OS 의 드라이브 공간을 Higgs(에이전트용 공유 드라이브, `tyohnn/higgs`)에 두는 계획입니다. 이 문서는 `spec-by-test` 의 「확인받을 묶음」이고,
-확인을 받으면 테스트 이름이 정본이 되며 이 문서는 지웁니다.
+Harmony OS 의 프로젝트 공간을 Higgs(에이전트용 공유 드라이브, `tyohnn/higgs`)에 두는 계획입니다. `spec-by-test` 의 「확인받을 묶음」이고,
+테스트가 서면 테스트 이름이 정본이 되며 이 문서는 지웁니다.
+
+이 안은 첫 안을 Fable 검수와 두 차례 토론으로 고친 것입니다. 사람이 정한 것은 B 하나입니다(2026-11-25). 나머지는 사람이
+「검수받고 토론한 뒤 알아서 시작하라」고 맡겼습니다.
 
 ## 왜
 
-지금의 자리 드라이브(`seat-drive.ts`)는 턴 앞에 공간을 통째로 받고, 턴 끝에 바뀐 파일을 하나씩 올리며, 그사이 원본이 바뀌었으면 「(에이전트 고침)」 사본을 남깁니다.
-Higgs 는 그 자리에 세 가지를 줍니다.
+지금의 드라이브는 파일마다 따로 올리고, 그사이 원본이 바뀌었으면 「(에이전트 고침)」 사본을 남깁니다. Higgs 는 이렇게 바꿉니다.
 
-- **turn 하나가 commit 하나가 됩니다.** 여러 파일의 변경이 함께 들어가거나 함께 멈추고, 이력이 남습니다.
-- **그사이 바뀐 파일은 합칩니다.** 다른 파일이면 그대로 합치고, CSV 는 칸마다 합칩니다. 같은 자리를 다르게 고쳤을 때만 충돌로 알립니다. 사본이 쌓이지 않습니다.
-- **필요한 만큼만 받습니다.** mount(FUSE)를 쓰면 큰 공간도 턴 앞에 통째로 받지 않습니다(2단계).
+- **턴 하나가 commit 하나가 됩니다.** 여러 파일의 변경이 함께 들어가거나 함께 멈추고, 이력이 남습니다.
+- **그사이 바뀐 파일은 합칩니다.** 다른 파일이면 그대로 합치고, CSV · JSONL · HWP 는 형식대로 합칩니다. Markdown 은 아직 파일 통째로 견주므로 같은 `.md` 를 함께 고치면 지금처럼 사본이 생깁니다.
 
-## 1단계의 범위
+## 정한 것
 
-- **프로젝트 공간만** Higgs 에 둡니다. 공용 · 에이전트 공간, 공유(`shared/`)는 지금 그대로입니다.
-- **새로 연 프로젝트부터** 입니다. 배포에 `HIGGS_URL` · `HIGGS_SERVICE_KEY` 가 있으면 새 프로젝트의 공간을 Higgs 에 둡니다. 옛 공간은 옮기지 않습니다.
-- 자리의 디스크는 지금처럼 복사 방식(`higgs pull` · `higgs commit`)입니다. mount 는 2단계입니다(샌드박스의 FUSE 는 root 와 `allow_other` 가 있어야 합니다).
-
-## 가정(하나씩 확인받을 것)
-
-| 번호 | 가정 | 다른 길 |
+| | 정한 것 | 까닭 |
 |---|---|---|
-| A | Higgs 에 둔 공간은 **Higgs 가 원본**입니다. Harmony 의 드라이브 표에는 그 공간의 줄을 두지 않고, 드라이브 API(`drive.ts`)가 그 공간의 읽기 · 쓰기 · 내력을 Higgs 로 넘깁니다 | 두 곳에 함께 쓴다(어긋나면 어느 쪽이 맞는지 정할 수 없다) |
-| B | Higgs 의 조직은 **Harmony 배포 하나**이고, 드라이브 이름은 `<조직 번호>/<공간 번호>` 입니다. 조직을 가르는 것은 Harmony 의 판정과 드라이브 이름입니다 | Harmony 조직마다 Higgs 서비스 키(키 관리가 조직 수만큼 는다) |
-| C | 세션의 Higgs 토큰은 **그 세션이 그 공간에 쓸 수 있으면 `read_write`, 아니면 `read`** 입니다. 판정은 지금의 드라이브 판정(`canWrite` · 청중보다 넓음 · 보기만 하는 사람)을 그대로 지납니다 | 토큰에 경로마다 다른 권한(Higgs 에 새 기능) |
-| D | 프로젝트의 `memory/MEMORY.md` 는 **Higgs 의 보호 경로**로 둡니다. 코디네이터(하모니)가 아닌 에이전트가 고치면 변경 요청이 되고, 코디네이터의 토큰은 보호 경로에 바로 씁니다 | MEMORY.md 를 Higgs 밖에 둔다(공간 하나가 두 곳에 나뉜다) |
-| E | 충돌이면 사본을 남기지 않고 **`drive.synced` 에 「합치지 못한 파일」로 알립니다.** 에이전트의 변경은 Higgs 의 그 commit 에 남고, 사람이 화면에서 고르거나 다음 턴이 다시 고칩니다 | 지금처럼 사본을 남긴다(사본이 쌓이는 문제가 그대로) |
-| F | Higgs 토큰은 **턴마다 새로 받아 실행기의 환경으로 줍니다.** 그 턴의 범위 안에서만 쓰이고 길어야 그 턴의 길이입니다. 모델이 셸로 읽어도 이미 고칠 수 있는 파일 밖으로는 닿지 않습니다 | 실행기 대신 서버가 받아 주고 올리기(실행기가 큰 파일을 서버를 거쳐 나른다) |
+| A | **바이트와 이력은 Higgs, 색인 · 공유 · 판정은 Harmony 입니다.** `drive_file` · `drive_file_version` 의 줄은 Higgs main 에서 만든 색인이고, 버전 줄에 commit 번호와 해시를 적습니다. 쓰는 문은 `drive.ts` 하나입니다 | 공유의 외래 키 · 버전 번호 · 메모리 정리기 · 브리핑이 줄을 씁니다. 줄을 없애면 그 기능이 모두 깨집니다 |
+| A1 | 색인은 **head tree 와 색인을 견주어** 맞춥니다. 멱등이고, 공간마다 `indexed_commit` 을 비교 후 교체로 바꿉니다. 경로로 upsert 하고 지워진 파일만 줄을 뺍니다 | commit 뒤 색인 전에 서버가 죽어도 같은 함수로 낫습니다. 줄을 지우고 새로 넣으면 `file_id` 가 바뀌어 공유가 cascade 로 지워집니다 |
+| A2 | 옛 버전은 그 버전 줄의 commit 에 **읽기 세션을 열어** 읽습니다 | Higgs 는 토큰의 base tree 에서 닿는 조각만 줍니다 |
+| B | **Higgs 조직 하나가 Harmony 배포 하나입니다**(2026-11-25 사용자 결정). 드라이브 이름은 `<배포 머리><조직 번호>:<프로젝트 번호>` 이고, 서버의 값(`tenantId` · 프로젝트 줄)으로 짓기만 하며 입력에서 풀어 읽지 않습니다 | 회사 사이는 Harmony 가 지금도 서버 로직으로 가릅니다. 로컬 · 미리 보기 · 프로덕션이 같은 Higgs 를 써도 겹치지 않게 배포 머리를 붙입니다 |
+| C | 세션의 Higgs 접근은 **쓸 수 있으면 `read_write`, 볼 수 있으면 `read`, 아니면 `none`** 입니다. 판정은 지금의 드라이브 판정을 그대로 지납니다. `none` 이면 디스크에서 지웁니다 | 판정을 한 곳에 둡니다 |
+| D | **1단계에서는 보호 경로를 쓰지 않습니다.** `MEMORY.md` · `PROFILE.md` 는 지금처럼 commit 앞에서 판정해 뺍니다 | 보호 경로는 commit 전체를 변경 요청으로 묶는데, 승인 화면은 2단계입니다 |
+| E | **충돌한 파일만 사본이 되고 나머지는 들어갑니다.** 충돌이면 같은 base 로 세션을 다시 열어 충돌한 파일을 뺀 변경을 commit 하고, 충돌한 파일은 사본 경로로 함께 넣습니다 | 지금의 동작(`held` 의 `conflict`)을 지키고 이벤트 스키마를 바꾸지 않습니다 |
+| F | **Higgs 토큰은 서버 밖으로 나가지 않습니다.** 실행기와 연결의 말(`drive.have` · `drive.changed`)은 그대로이고, 서버의 자리 드라이브가 판정한 뒤 commit 합니다 | 실행기의 환경은 모델의 셸도 읽습니다(`runner/CLAUDE.md` 의 비밀 금지). 실행기의 자기 보고는 믿지 않습니다 |
+| G | 어느 쪽에 두는지는 **`os.project.drive_backend` 에 프로젝트를 만들 때 적고 바꾸지 않습니다.** 배포에 `HIGGS_URL` 이 있으면 `higgs` 입니다. 걷은 배포에서 `higgs` 프로젝트는 native 로 내려가지 않고 드라이브를 맞추지 못했다고 알립니다 | 공간은 첫 쓰기 때 섭니다. 내려가면 두 곳에 쓰입니다 |
 
-D 를 위해 Higgs 에 하나가 더 들어갑니다. **토큰에 「보호 경로에 바로 쓰기」를 싣는 것**(host 가 서비스 키로 세션을 열 때만 정한다)입니다.
+## Higgs 쪽에 더할 것
+
+- **지난 commit 에 세션 열기.** 세션 열기에 `base` 를 받습니다. main 에서 닿는 commit 이어야 합니다. host 를 모르는 일반 기능입니다(A2 · E).
+- **SDK 의 토큰 메서드.** `tree` · 파일 읽기 · 조각 올리기 · `commit`. 조각은 서버의 최대 크기 아래로 잘라 올립니다.
 
 ## 테스트 이름
 
+### Higgs
+
+- `지난_commit_에_연_세션은_그_commit_의_tree_를_읽는다`
+- `main_에서_닿지_않는_commit_으로는_세션을_열지_못한다`
+- `지난_base_로_연_세션의_commit_은_그사이의_main_과_합쳐진다`
+
 ### 도메인(`packages/agents`)
 
-- `it("Higgs 공간은 세션이 쓸 수 있을 때만 read_write 토큰을 받고, 청중보다 넓거나 보기만 하면 read 다 - 지금의 드라이브 쓰기 판정을 그대로 지난다")`
-- `it("다른 조직의 공간 번호로는 Higgs 드라이브 이름을 짓지 않는다 - 드라이브 이름의 조직 칸이 조직을 가른다")`
-- `it("코디네이터가 아닌 에이전트의 토큰은 보호 경로에 바로 쓰지 못한다")`
+- `Higgs 드라이브 이름은 배포 머리와 조직 번호와 프로젝트 번호로 짓는다 - 다른 조직의 프로젝트와 겹치지 않는다`
+- `세션이 볼 수 없는 공간은 none 이다 - 거부와 부재를 구분하지 않는다`
+- `청중보다 넓으면 read 이고 쓸 수 있으면 read_write 다`
 
-### 커널(`packages/kernel`)
+### 커널(메모리 DB + 가짜 `HiggsSpaces`, `HIGGS_BIN` 이 있으면 진짜 서버로도)
 
-- `it("Higgs 를 켠 배포에서 새로 연 프로젝트의 공간은 Higgs 에 서고, 옛 공간은 그대로다")`
-- `it("Higgs 공간의 drive.read · drive.list · drive.history 는 Higgs 의 tree 와 log 를 그 세션의 범위로 읽는다")`
-- `it("Higgs 공간의 drive.write 는 commit 하나가 되고, 그사이 다른 파일이 바뀌었으면 합쳐 들어간다")`
-- `it("Higgs 공간의 턴은 턴 앞에 끌어오고 턴 끝에 commit 하며, 충돌이면 사본 없이 drive.synced 의 합치지 못한 파일로 알린다")`
-- `it("MEMORY.md 를 고친 구성원 에이전트의 턴은 변경 요청이 되고, 코디네이터의 턴은 바로 들어간다")`
-- `it("Higgs 가 닿지 않으면 턴은 실행되고 드라이브는 맞추지 못했다고 알린다 - 드라이브 때문에 대화가 멈추지 않는다")`
-- `it("Higgs 토큰은 서버 기록 · 녹화 · 이벤트에 남지 않는다")`
+- `Higgs 를 켠 배포에서 새로 만든 프로젝트는 higgs 이고, 옛 프로젝트는 native 그대로다`
+- `턴의 바뀐 파일들은 commit 하나로 들어가고 색인의 버전이 오른다`
+- `MEMORY.md 는 코디네이터가 아니면, PROFILE.md 는 어느 에이전트든 commit 에서 빠지고 나머지는 들어간다`
+- `충돌한 파일만 사본이 되고 다른 파일은 들어간다`
+- `디스크에서 지운 파일은 Higgs 에서 지워지지 않는다`
+- `색인 맞추기는 두 번 불러도 같고, 공유한 파일의 file_id 를 바꾸지 않는다`
+- `commit 뒤 색인 전에 멈췄으면 다음 맞추기가 따라잡는다`
+- `옛 버전은 그 commit 에서 읽는다`
+- `다른 조직의 프로젝트 번호로는 Higgs 세션이 열리지 않는다`
+- `Higgs 가 닿지 않으면 턴은 끝나고 드라이브는 맞추지 못했다고 알린다`
+- `HIGGS_URL 을 걷은 배포에서 higgs 프로젝트는 native 로 쓰지 않는다`
+- `Higgs 토큰은 이벤트 · 명세 · 서버 기록 · 녹화에 없다`
 
-### 실행기(`packages/kernel/src/runner`)
+### 실행기
 
-- `it("명세의 Higgs 자리는 턴 앞에 끌어오고 end 앞에 commit 하며 결과를 drive.changed 대신 higgs.committed 로 알린다")`
-- `it("Higgs 토큰은 실행기 프로세스의 환경으로만 받고 명세 · 녹화에 적지 않는다")`
+- 바꾸지 않습니다. `real-order.test.ts` 가 그대로 초록이어야 합니다.
 
 ### e2e(`apps/shell`)
 
-- `it("프로젝트 공간의 파일을 두 에이전트가 다른 줄을 고치면 두 변경이 함께 남고 사본이 생기지 않는다")`
+- `두 에이전트가 같은 CSV 의 다른 칸을 고치면 사본 없이 함께 남는다`
 
 ## 공개 인터페이스
 
 | 이름 | 자리 | 무엇 |
 |---|---|---|
-| `HiggsSpaces` 포트 | `packages/kernel/src/higgs.ts` | `openSession(space, access, author)` · `tree` · `read` · `commit` · `log` · `requests` · `approve` · `reject`. 구현은 `@harmony/higgs` SDK |
-| `SpecDrive.higgs` | `runner/spec.ts` | `{ folder, url }`. 토큰은 명세에 싣지 않고 실행기의 환경(`HIGGS_TOKEN`)으로 준다 |
-| `higgsAccess` | `packages/agents` | 세션 · 공간 → `read` · `read_write` · `none`. 지금의 드라이브 쓰기 판정을 부른다 |
+| `HiggsSpaces` 포트 | `packages/kernel/src/higgs.ts` | `open(drive, access, { base? })` · `tree` · `read` · `commit` · `log`. 구현은 Higgs SDK, 시험은 가짜 |
+| `higgsDriveName` | `packages/agents` | 배포 머리 · 조직 · 프로젝트 → 드라이브 이름 |
+| `higgsAccess` | `packages/agents` | 세션 · 공간 → `read` · `read_write` · `none` |
 
 ## 불변식
 
-- 새로: `INV-AGENT-xx` Higgs 토큰의 범위는 그 세션의 드라이브 판정보다 넓지 않다.
-- 걷는 것 없음.
+- 새로: `INV-AGENT-01` Higgs 세션의 접근은 그 세션의 드라이브 판정보다 넓지 않다(`packages/agents/src/invariants.ts` 를 새로 엽니다).
 
 ## 스키마
 
-- `os.space` 에 `backend text not null default 'native'` 를 더합니다(`native` · `higgs`). RLS 는 지금처럼 모두 거절입니다(`anon` · `authenticated` 에 주지 않는다).
-- Higgs 쪽 스키마는 Higgs 저장소의 `migrations/` 가 맡습니다.
+- `os.project` 에 `drive_backend text not null default 'native'`(`native` · `higgs`)를 더합니다.
+- `os.drive_space` 에 `indexed_commit text` 를, `os.drive_file_version` 에 `higgs_commit text` 와 `higgs_hash text` 를 더하고, 몸 검사에 셋째 갈래(Higgs)를 더합니다.
+- RLS 는 지금처럼 모두 거절입니다. 파일 DB(`file-store.ts`)와 계약 테스트에도 같은 칸을 더합니다.
 
 ## 2단계 이후
 
-- 자리의 디스크를 mount 로 바꾸기(샌드박스에 `fuse3` · root mount · `allow_other`).
-- 에이전트 · 공용 공간과 공유를 Higgs 로 옮기기, 옛 공간 옮기기.
-- 프로젝트 화면의 「변경 요청」 탭(승인 · 거절)과 commit 이력.
+- 자리의 디스크를 mount 로 바꾸고 토큰을 샌드박스에 주는 일(네트워크 정책 · 바이너리 · 묶음 해시).
+- 보호 경로와 「변경 요청」 화면, 코디네이터 요청의 서버 승인.
+- Markdown 의 줄 단위 합치기(Higgs 의 형식 엔진).
+- 에이전트 · 공용 공간과 공유를 옮기고, 옛 공간을 옮기기.
