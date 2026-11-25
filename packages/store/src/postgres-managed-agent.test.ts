@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import pg from "pg";
@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { harmonyConfig } from "@os-playground/agents";
 
+import { migrationsBefore } from "./migrations-before";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
@@ -90,7 +91,7 @@ describe.skipIf(url === undefined)("Postgres 에서 하모니를 조직마다 �
             {
                 await scratch.query(readFileSync(STUB, "utf8"));
 
-                for (const file of readdirSync(MIGRATIONS).filter((each) => each.endsWith(".sql") && each < UNIQUE).sort())
+                for (const file of migrationsBefore(MIGRATIONS, UNIQUE))
                 {
                     await scratch.query(readFileSync(join(MIGRATIONS, file), "utf8"));
                 }
