@@ -7,7 +7,7 @@ import { readDriveFile, writeDriveFile } from "./drive";
 import { writeSpaceFile } from "./drive-bytes";
 import { HiggsUnavailable } from "./higgs";
 import { shareDriveFile } from "./drive-shares";
-import { higgsPlaceOf, reconcileIndex, type HiggsReady } from "./higgs-drive";
+import { higgsPlaceOf, higgsPlaceOfSpace, reconcileIndex, type HiggsReady } from "./higgs-drive";
 import { fakeHiggs } from "./testing/fake-higgs";
 import { projectInLedger } from "./testing/fixtures";
 
@@ -240,6 +240,8 @@ describe("드라이브 이름", () =>
         const theirs: KernelConfig = { ...kernelFor(neighbor, { kind: "person", userId: outsider.userId, role: "owner", name: outsider.name }, config), higgs: { spaces: watched, prefix: PREFIX } };
 
         expect(await higgsPlaceOf(scope, theirs)).toEqual({ kind: "native" });
+        expect(await higgsPlaceOfSpace(await spaceId(), theirs)).toEqual({ kind: "native" });
+        expect(await higgsPlaceOfSpace(await spaceId(), config)).toEqual(place);
         expect(await readDriveFile(scope, "내력.md", { type: "user_actor", userId: outsider.userId }, theirs)).toBeUndefined();
         expect(await writeDriveFile(scope, { path: "남의 것.md", content: "x", baseVersion: 0 }, { type: "user_actor", userId: outsider.userId }, theirs)).toBeUndefined();
         expect(opened).toEqual([]);

@@ -10,6 +10,8 @@ export interface DriveStore
     /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 프로젝트 · 고용한 에이전트 · 사람이면 `undefined` 다 */
     ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
+    /** 번호로 공간 하나를 읽는다. 그 테넌트에 없는 번호면 `undefined` 다. 바이트 층처럼 공간의 번호만 든 쪽이 그 범위를 찾는 길이다 */
+    getSpaceById(tenantId: string, spaceId: string): Promise<DriveSpace | undefined>;
     /**
      * Higgs 에 둔 공간의 색인 커서(`indexedCommit`)를 비교 후 교체로 바꾼다. 지금 값이 `expected`(맞춘 적이 없으면 `undefined`)일 때만 `next` 로
      * 바꾸고 `true` 다. 지금 값이 다르거나 그 테넌트에 없는 공간이면 바꾸지 않고 `false` 다. 같은 `expected` 로 둘이 함께 바꾸면 하나만 이긴다

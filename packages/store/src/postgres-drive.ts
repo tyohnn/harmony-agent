@@ -159,7 +159,7 @@ const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_le
 
 const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, higgs_commit, higgs_hash, author, updated_at, meta";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "getSpaceById" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 {
@@ -202,6 +202,12 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             return spaceOf(tenantId, space.scope);
         },
         getSpace: spaceOf,
+        getSpaceById: async (tenantId, spaceId) =>
+        {
+            const [row] = UUID.test(spaceId) ? await rows<SpaceRow>(`select ${SPACE_COLUMNS} from os.drive_space where tenant_id = $1 and id = $2`, [tenantId, spaceId]) : [];
+
+            return row === undefined ? undefined : toSpace(row);
+        },
         setIndexedCommit: async (tenantId, spaceId, expected, next) =>
             UUID.test(spaceId)
             && (await rows<{ id: string }>(

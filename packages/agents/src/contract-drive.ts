@@ -72,6 +72,27 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.getSpace(b, { kind: "project", projectId: team.id })).toBeUndefined();
     });
 
+    it("공간은 번호로도 읽고, 없는 번호와 uuid 꼴이 아닌 번호는 없는 것으로 답한다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "번호로 읽기");
+        const space = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
+
+        expect(await store.getSpaceById(a, space?.id ?? "")).toEqual(space);
+        expect(await store.getSpaceById(a, id())).toBeUndefined();
+        expect(await store.getSpaceById(a, "공간")).toBeUndefined();
+    });
+
+    it("두 조직: DriveStore.getSpaceById 는 다른 조직의 공간 번호로 읽지 못한다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "남이 읽기");
+        const space = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
+
+        expect(await store.getSpaceById(b, space?.id ?? "")).toBeUndefined();
+        expect(await store.getSpaceById(a, space?.id ?? "")).toMatchObject({ tenantId: a, scope: { kind: "project", projectId: team.id } });
+    });
+
     it("파일을 쓰고 고치고 삭제할 때마다 버전 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 버전에 남는다", async () =>
     {
         const store = await ready();

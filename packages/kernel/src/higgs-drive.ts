@@ -84,33 +84,16 @@ export const higgsPathOf = async (scope: SpaceScope, path: string, config: Kerne
     return nfc === path || (await higgsPlaceOf(scope, config)).kind === "native" ? path : nfc;
 };
 
-// ⚠ 공간의 번호 → 그 공간의 프로젝트. 공간은 범위를 옮기지 않아 한 번 찾으면 바뀌지 않는다. 조직 번호를 함께 키로 둔다
-const projectOfSpace = new Map<string, string>();
-
 /**
- * 공간의 번호로 그 자리를 찾는다. 바이트 층(`drive-bytes.ts`)은 공간의 번호만 들고 있어 이 길을 쓴다. 조직의 Higgs 프로젝트 가운데 그 공간을 찾는다
+ * 공간의 번호로 그 자리를 찾는다. 바이트 층(`drive-bytes.ts`)은 공간의 번호만 들고 있어 이 길을 쓴다. 그 조직의 공간 줄을 번호로 읽어 그 범위로 찾는다.
+ *
+ * ⚠ 모듈 스코프에 공간 → 프로젝트를 담아 두지 않는다. 서버의 상태가 요청 사이에 남지 않게 늘 DB 에서 읽는다(`.claude/rules/next-react.md`).
  */
 export const higgsPlaceOfSpace = async (spaceId: string, config: KernelConfig): Promise<HiggsPlace> =>
 {
-    const key = `${config.tenantId}:${spaceId}`;
-    const known = projectOfSpace.get(key);
+    const space = await config.store.getSpaceById(config.tenantId, spaceId);
 
-    if (known !== undefined)
-    {
-        return higgsPlaceOf({ kind: "project", projectId: known }, config);
-    }
-
-    for (const project of (await config.store.listProjects(config.tenantId)).filter((row) => row.driveBackend === "higgs"))
-    {
-        if ((await config.store.getSpace(config.tenantId, { kind: "project", projectId: project.id }))?.id === spaceId)
-        {
-            projectOfSpace.set(key, project.id);
-
-            return higgsPlaceOf({ kind: "project", projectId: project.id }, config);
-        }
-    }
-
-    return NATIVE;
+    return space === undefined ? NATIVE : higgsPlaceOf(space.scope, config);
 };
 
 /** Higgs 에 닿을 수 있는 자리. 걷은 배포의 Higgs 프로젝트면 멈춘다(native 로 내려가지 않는다) */

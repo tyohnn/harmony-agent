@@ -2,7 +2,7 @@ import { bodyMediaType, bodySize, sameBody, sameScope, writtenBody, type DriveBo
 import { ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "getSpaceById" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 /**
  * 메모리 DB 의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 버전을 따로 둔다.
@@ -56,6 +56,12 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
         getSpace: async (tenantId, scope) =>
         {
             const found = spaceOf(tenantId, scope);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        getSpaceById: async (tenantId, spaceId) =>
+        {
+            const found = ofTenant(state.spaces, tenantId, spaceId);
 
             return found === undefined ? undefined : structuredClone(found);
         },
