@@ -89,6 +89,8 @@ const HELD_TEXT = {
     conflict: "다른 사람이 먼저 고쳤는데 사본도 업로드하지 못했어요",
     invalid: "크기나 이름 · 형식이 맞지 않아 업로드하지 못했어요",
     outside: "새 파일을 둘 수 없는 폴더라 업로드하지 못했어요",
+    // ⚠ 서버가 이 파일들에 답하지 않아 실행기가 맞춘 목록을 그대로 두고 다음 턴에 다시 보낸다(`seat-drive.ts`)
+    unreachable: "드라이브에 닿지 못해 다음 턴에 다시 업로드해요",
 } as const;
 
 /** 알림 한 줄에 적는 파일의 수. 넘으면 「외 N개」로 줄인다 */
@@ -115,7 +117,7 @@ export const driveNotices = (view: SessionView, event: Extract<SessionEvent, { k
     const groups: ReadonlyArray<readonly [string, string, ReadonlyArray<string>]> = [
         ["uploaded", "드라이브에 업로드했어요", event.uploaded],
         ["copied", "다른 사람이 먼저 고쳐서 사본으로 업로드했어요", event.copied.map((each) => each.copy)],
-        ...(["wider", "readonly", "conflict", "invalid", "outside"] as const).map((reason) => [reason, HELD_TEXT[reason], event.held.filter((each) => each.reason === reason).map((each) => each.file)] as const),
+        ...(["wider", "readonly", "conflict", "invalid", "outside", "unreachable"] as const).map((reason) => [reason, HELD_TEXT[reason], event.held.filter((each) => each.reason === reason).map((each) => each.file)] as const),
     ];
     const notices = groups.filter(([, , files]) => files.length > 0).map(([key, text, files]) => ({ kind: "notice" as const, id: `drive:${at}:${key}`, text: `${text} · ${listed(files)}` }));
 

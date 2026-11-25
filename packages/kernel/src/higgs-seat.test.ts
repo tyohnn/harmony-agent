@@ -187,7 +187,7 @@ describe("Higgs 공간에 턴 끝 올리기", () =>
         expect(main("메모.md")).toBe("고친 메모");
     });
 
-    it("Higgs 가 닿지 않으면 턴은 끝나고 드라이브는 맞추지 못했다고 알린다", async () =>
+    it("Higgs 가 닿지 않으면 턴은 끝나고 드라이브는 맞추지 못했다고 알린다 - 그 파일에는 답하지 않아 실행기가 다음 턴에 다시 올린다", async () =>
     {
         const emitted: Array<SessionEvent> = [];
         const drive = await threadDrive();
@@ -196,8 +196,8 @@ describe("Higgs 공간에 턴 끝 올리기", () =>
 
         const answer = await driveAnswer({ emit: (event) => emitted.push(event) }, drive, { type: "drive.changed", files: [{ file: "project/닿지 않음.md", baseVersion: 0, size: 1, data: encode("x") }] });
 
-        expect(answer).toEqual({ type: "drive.saved", results: [{ file: "project/닿지 않음.md", outcome: "held" }] });
-        expect(emitted).toMatchObject([{ kind: "drive.synced", uploaded: [], held: [{ file: "project/닿지 않음.md", reason: "conflict" }] }]);
+        expect(answer).toEqual({ type: "drive.saved", results: [] });
+        expect(emitted).toMatchObject([{ kind: "drive.synced", uploaded: [], held: [{ file: "project/닿지 않음.md", reason: "unreachable" }] }]);
         expect(errors).toHaveBeenCalled();
     });
 
