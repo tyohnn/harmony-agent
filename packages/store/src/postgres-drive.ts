@@ -150,7 +150,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const askable = (values: ReadonlyArray<string | null>): boolean => values.slice(1).every((value) => value === null || UUID.test(value));
 
-const SPACE_BY_SCOPE = `select id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at from os.drive_space
+const SPACE_COLUMNS = "id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at, indexed_commit";
+
+const SPACE_BY_SCOPE = `select ${SPACE_COLUMNS} from os.drive_space
     where tenant_id = $1 and kind = $2 and project_id is not distinct from $3::uuid and agent_instance_id is not distinct from $4::uuid and user_id is not distinct from $5::uuid`;
 
 const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at, meta";
