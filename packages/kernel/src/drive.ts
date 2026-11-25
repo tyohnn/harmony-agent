@@ -295,16 +295,28 @@ const linkChange = (change: DriveChange): ReturnType<typeof readLink> | undefine
     return readLink(typeof change.content === "string" ? change.content : new TextDecoder("utf-8", { fatal: false }).decode(change.content));
 };
 
+/** 판정을 지난 쓰기 하나. 바이트 · 형식은 정준 꼴로 바꾼 것이고, 주인 공간은 이미 섰다 */
+export interface JudgedWrite
+{
+    readonly scope: SpaceScope;
+    readonly spaceId: string;
+    readonly path: string;
+    readonly bytes: Uint8Array | null;
+    readonly mediaType: string;
+    readonly baseVersion?: number;
+    readonly granted: FileAccess;
+}
+
 /**
- * 파일 하나를 새 버전으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
- * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
+ * 파일 하나의 쓰기를 판정한다. 지나면 쓸 것(`judged`)을, 아니면 쓰기의 답(`denied` · `invalid`)이나 읽지 못하는 파일(`undefined`)을 돌려준다.
+ * 판정은 `writeDriveFile` 과 같고, 자리의 드라이브(`seat-drive.ts`)가 턴의 파일을 하나씩 판정한 뒤 한꺼번에 쓸 때도 이 함수를 지난다.
  *
  * ⚠ **링크 파일(`.link` 이거나 링크의 형식)은 내용이 `{ url, title? }` 이고 http · https 주소일 때만 쓴다**(2026-11-06). 사람 · 세션 · 앱이 모두 이 함수를
  *    지나므로 세 길이 같은 검사를 받는다. 형식은 늘 링크의 형식이고, 내용은 정준 꼴(`linkText`)로 다시 써 둔다.
  * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 버전만 쓴다. 삭제하기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
  *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
-export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
+export const judgeDriveWrite = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<{ readonly kind: "judged"; readonly write: JudgedWrite } | Extract<DriveWrite, { readonly kind: "denied" | "invalid" }> | undefined> =>
 {
     const granted = await fileAccess(scope, change.path, by, config);
 
@@ -356,7 +368,24 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return undefined;
     }
 
-    const outcome = await writeSpaceFile(space.id, { path: change.path, bytes, mediaType, ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }) }, granted.caller.author, config, now);
+    return { kind: "judged", write: { scope, spaceId: space.id, path: change.path, bytes, mediaType, ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }), granted } };
+};
+
+/**
+ * 파일 하나를 새 버전으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
+ * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다. 판정은 `judgeDriveWrite` 다.
+ */
+export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
+{
+    const judged = await judgeDriveWrite(scope, change, by, config, now);
+
+    if (judged?.kind !== "judged")
+    {
+        return judged;
+    }
+
+    const { write } = judged;
+    const outcome = await writeSpaceFile(write.spaceId, { path: write.path, bytes: write.bytes, mediaType: write.mediaType, ...(write.baseVersion === undefined ? {} : { baseVersion: write.baseVersion }) }, write.granted.caller.author, config, now);
 
     switch (outcome)
     {
@@ -367,7 +396,7 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
             return { kind: outcome };
         default:
             // ⚠ 사람이 팀 · 프로젝트 공간에 올린 글 파일은 메모리의 날것으로 쌓는다(2026-11-06). 쌓지 못해도 쓰기는 끝난 것이다
-            await captureUpload(scope, outcome, mediaType, config, now).catch((error: unknown) => console.error(`[kernel] 올린 파일을 메모리의 날것으로 쌓지 못했어요(${change.path})`, error));
+            await captureUpload(scope, outcome, write.mediaType, config, now).catch((error: unknown) => console.error(`[kernel] 올린 파일을 메모리의 날것으로 쌓지 못했어요(${write.path})`, error));
 
             return { kind: "written", version: outcome };
     }
