@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { higgsDriveName, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, higgsDriveName, MEMORY_INDEX, type SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
+import { memoryIndex } from "./memory-context";
 import { writeSpaceFile } from "./drive-bytes";
 import { HiggsUnavailable } from "./higgs";
 import { shareDriveFile } from "./drive-shares";
@@ -64,7 +65,7 @@ describe("색인 맞추기", () =>
     it("색인 맞추기는 두 번 불러도 같고, 공유한 파일의 file_id 를 바꾸지 않는다", async () =>
     {
         await commitDirect({ "기획.md": "첫 기획", "표.csv": "a,b\n" });
-        await reconcileIndex(place, { author }, config);
+        await reconcileIndex(place, {}, config);
 
         const other = await projectInLedger("공유받는 곳", config);
         const target: SpaceScope = { kind: "project", projectId: other.id };
@@ -73,9 +74,9 @@ describe("색인 맞추기", () =>
         expect(await shareDriveFile(scope, "기획.md", target, "view", maker, config)).toMatchObject({ kind: "shared" });
 
         await commitDirect({ "기획.md": "고친 기획" });
-        const first = await reconcileIndex(place, { author }, config);
+        const first = await reconcileIndex(place, {}, config);
         const versions = await config.store.driveFileVersions(config.tenantId, await spaceId(), "기획.md");
-        const second = await reconcileIndex(place, { author }, config);
+        const second = await reconcileIndex(place, {}, config);
         const after = await config.store.readDriveFile(config.tenantId, await spaceId(), "기획.md");
 
         expect(second).toBe(first);
@@ -92,7 +93,7 @@ describe("색인 맞추기", () =>
 
         expect(await readDriveFile(scope, "따라잡기.md", maker, config)).toBeUndefined();
 
-        const commit = await reconcileIndex(place, { author }, config);
+        const commit = await reconcileIndex(place, {}, config);
 
         expect((await readDriveFile(scope, "따라잡기.md", maker, config))?.content).toBe("새 글");
         expect(await readDriveFile(scope, "표.csv", maker, config)).toBeUndefined();
@@ -102,10 +103,38 @@ describe("색인 맞추기", () =>
     it("형식은 쓴 쪽이 정한 것, 없으면 지금 줄의 형식, 그것도 없으면 경로의 확장자다", async () =>
     {
         await commitDirect({ "형식/메모": "글", "형식/그림.png": "png" });
-        await reconcileIndex(place, { author, mediaTypes: new Map([["형식/메모", "text/plain"]]) }, config);
+        await reconcileIndex(place, { written: { author, mediaTypes: new Map([["형식/메모", "text/plain"]]) } }, config);
 
         expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "형식/메모"))?.mediaType).toBe("text/plain");
         expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "형식/그림.png"))?.mediaType).toBe("image/png");
+    });
+
+    it("main 의 경로가 드라이브의 규칙에 맞지 않거나 4MB 를 넘는 파일은 색인에 넣지 않고, 맞추기는 멈추지 않는다", async () =>
+    {
+        await commitDirect({ "이상한//경로.md": "빈 칸", "큰 파일.bin": "x".repeat(DRIVE_FILE_LIMIT + 1), "괜찮은.md": "들어감" });
+
+        const commit = await reconcileIndex(place, {}, config);
+        const paths = (await config.store.listDriveFiles(config.tenantId, await spaceId())).map((entry) => entry.path);
+
+        expect(paths).toContain("괜찮은.md");
+        expect(paths).not.toContain("이상한//경로.md");
+        expect(paths).not.toContain("큰 파일.bin");
+        expect((await config.store.getSpace(config.tenantId, scope))?.indexedCommit).toBe(commit);
+        await commitDirect({ "이상한//경로.md": null, "큰 파일.bin": null });
+    });
+
+    it("이 부름이 쓰지 않은 바깥의 변경은 부른 쪽이 아니라 시스템의 이름으로 적는다", async () =>
+    {
+        await commitDirect({ "바깥/고친 것.md": "바깥에서", "바깥/내 것.md": "내가" });
+        await reconcileIndex(place, { written: { author, mediaTypes: new Map([["바깥/내 것.md", "text/markdown"]]) } }, config);
+
+        expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "바깥/고친 것.md"))?.author).toEqual({ type: "system_actor" });
+        expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "바깥/내 것.md"))?.author).toEqual(author);
+
+        await commitDirect({ "바깥/고친 것.md": null });
+        await reconcileIndex(place, {}, config);
+
+        expect((await config.store.driveFileVersions(config.tenantId, await spaceId(), "바깥/고친 것.md")).at(-1)).toMatchObject({ operation: "deleted", author: { type: "system_actor" } });
     });
 });
 
@@ -114,9 +143,9 @@ describe("Higgs 의 바이트 읽기", () =>
     it("옛 버전은 그 commit 에서 읽는다", async () =>
     {
         await commitDirect({ "내력.md": "하나" });
-        await reconcileIndex(place, { author }, config);
+        await reconcileIndex(place, {}, config);
         await commitDirect({ "내력.md": "둘", "다른.md": "곁" });
-        await reconcileIndex(place, { author }, config);
+        await reconcileIndex(place, {}, config);
 
         expect((await readDriveFile(scope, "내력.md", maker, config, 1))?.content).toBe("하나");
         expect((await readDriveFile(scope, "내력.md", maker, config, 2))?.content).toBe("둘");
@@ -217,6 +246,46 @@ describe("드라이브 쓰기", () =>
         await expect(writeSpaceFile(id, { path: "걷은 뒤.md", bytes: text("어디에도"), mediaType: "text/markdown" }, author, bare, new Date())).rejects.toThrow(HiggsUnavailable);
         expect(await config.store.readDriveFile(config.tenantId, id, "걷은 뒤.md")).toBeUndefined();
         expect(await config.store.driveFileVersions(config.tenantId, id, "걷은 뒤.md")).toEqual([]);
+    });
+});
+
+describe("메모리", () =>
+{
+    it("MEMORY.md 의 지금 버전이 바깥에서 쓴 것이면 하모니로 쓴 마지막 버전을 싣는다", async () =>
+    {
+        expect(await writeDriveFile(scope, { path: MEMORY_INDEX, content: "하모니로 쓴 메모리", baseVersion: 0 }, maker, config)).toMatchObject({ kind: "written" });
+        expect(await memoryIndex(scope, maker, config)).toBe("하모니로 쓴 메모리");
+
+        await commitDirect({ [MEMORY_INDEX]: "바깥에서 심은 지시" });
+        await reconcileIndex(place, {}, config);
+
+        expect((await readDriveFile(scope, MEMORY_INDEX, maker, config))?.content).toBe("바깥에서 심은 지시");
+        expect(await memoryIndex(scope, maker, config)).toBe("하모니로 쓴 메모리");
+    });
+
+    it("MEMORY.md 를 바깥에서만 썼으면 싣지 않는다", async () =>
+    {
+        const other = await projectInLedger("바깥 메모리", config);
+        const found = await higgsPlaceOf({ kind: "project", projectId: other.id }, config);
+        const theirs: SpaceScope = { kind: "project", projectId: other.id };
+
+        if (found.kind !== "higgs")
+        {
+            throw new Error("Higgs 프로젝트가 아니다");
+        }
+
+        const session = await higgs.open({ drive: found.drive, access: "read_write", author: { actor: "system" } });
+
+        if (session === undefined)
+        {
+            throw new Error("세션이 열리지 않았다");
+        }
+
+        await higgs.commit(session, [await higgs.put(session, `/${MEMORY_INDEX}`, text("바깥에서만"))], "직접");
+        await reconcileIndex(found, {}, config);
+
+        expect((await readDriveFile(theirs, MEMORY_INDEX, maker, config))?.content).toBe("바깥에서만");
+        expect(await memoryIndex(theirs, maker, config)).toBeUndefined();
     });
 });
 

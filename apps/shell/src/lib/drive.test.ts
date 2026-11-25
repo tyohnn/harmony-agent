@@ -44,6 +44,11 @@ describe("버전을 쓴 이", () =>
         expect(authorLabel({ type: "session_actor", sessionId: "s-1", instanceId: "inst-9" }, NAMES)).toBe("삭제한 고용한 에이전트의 세션");
     });
 
+    it("드라이브 밖에서 쓴 버전은 「외부 변경」으로 적는다", () =>
+    {
+        expect(authorLabel({ type: "system_actor" }, NAMES)).toBe("외부 변경");
+    });
+
     it("앱이 쓴 버전은 번호를 보이지 않고 「앱」으로 적는다", () =>
     {
         expect(authorLabel({ type: "app_actor", appId: "app_123" }, NAMES)).toBe("앱");

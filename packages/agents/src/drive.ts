@@ -53,6 +53,11 @@ export type FileAuthor =
     | { readonly type: "user_actor"; readonly userId: string }
     | { readonly type: "app_actor"; readonly appId: string }
     /**
+     * 시스템(2026-11-25). Higgs 에 둔 공간의 색인을 맞추다 이 서버가 쓰지 않은 변경(바깥에서 Higgs 에 쓴 것)을 만났을 때의 쓴 이다. 누가 썼는지 모르므로
+     * 맞추기를 부른 이의 이름으로 적지 않는다
+     */
+    | { readonly type: "system_actor" }
+    /**
      * 백그라운드 정리기(2026-11-06). 날것(capture) 하나를 정리해 쓴 버전이다. 그 capture 가 출처(세션 · 스레드 · 파일)를 들고 있어 버전마다 출처를 따라간다.
      * 고용한 에이전트의 날것이면 그 고용한 에이전트를 함께 적는다
      */

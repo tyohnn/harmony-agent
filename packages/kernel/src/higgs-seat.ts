@@ -124,7 +124,7 @@ export const commitSeatWrites = async (
 ): Promise<ReadonlyArray<SeatWriteResult>> =>
 {
     // ⚠ 지난 commit 뒤 색인 전에 멈춘 것이 있으면 먼저 따라잡는다. 기준 버전의 줄과 사본 이름이 그 색인을 본다
-    await reconcileIndex(place, { author: turn.author }, config, now);
+    await reconcileIndex(place, {}, config, now);
 
     const { candidates, hashes } = await basesOf(spaceId, writes, config);
     const base = await chooseBase(place, candidates, hashes);
@@ -217,12 +217,13 @@ export const commitSeatWrites = async (
         session = await open();
     }
 
-    await reconcileIndex(place, { author: turn.author, mediaTypes: new Map(pending.flatMap(({ file, write }) =>
+    // ⚠ 이 턴이 commit 한 경로만 그 쓴 이로 적는다. 올리지 못한 파일의 경로에 선 남의 변경은 시스템의 것이다
+    await reconcileIndex(place, { written: { author: turn.author, mediaTypes: new Map(settled ? pending.flatMap(({ file, write }) =>
     {
         const plan = plans.get(file);
 
-        return [[write.path, write.mediaType] as const, ...(plan?.kind === "copy" ? [[plan.path, write.mediaType] as const] : [])];
-    })) }, config, now);
+        return plan?.kind === "put" ? [[write.path, write.mediaType] as const] : plan?.kind === "copy" ? [[plan.path, write.mediaType] as const] : [];
+    }) : []) } }, config, now);
 
     for (const { file, write } of pending)
     {

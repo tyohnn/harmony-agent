@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import {
     bodyMediaType,
+    DRIVE_FILE_LIMIT,
     frontmatterOf,
     fromHiggsPath,
     higgsAccess,
@@ -11,6 +12,7 @@ import {
     mediaTypeOf,
     nextMeta,
     toHiggsPath,
+    validDrivePath,
     type DriveFileMeta,
     type FileAuthor,
     type FileVersion,
@@ -128,9 +130,13 @@ export const higgsAuthorOf = (author: FileAuthor): HiggsAuthor =>
         case "compiler_actor":
             return { actor: author.instanceId === undefined ? "system" : `agent:${author.instanceId}` };
         case "app_actor":
+        case "system_actor":
             return { actor: "system" };
     }
 };
+
+/** 이 서버가 쓰지 않은 변경의 쓴 이. 맞추기를 부른 이의 이름으로 적지 않는다 */
+export const SYSTEM_AUTHOR: FileAuthor = { type: "system_actor" };
 
 const SYSTEM: HiggsAuthor = { actor: "system" };
 
@@ -142,11 +148,10 @@ export const readSession = async (place: HiggsReady, base?: string): Promise<Hig
 const memoryMeta = (path: string, bytes: Uint8Array): DriveFileMeta | undefined =>
     isMemoryFile(path) ? (frontmatterOf(new TextDecoder().decode(bytes)) ?? {}) : undefined;
 
-/** 맞추기가 새 버전의 줄에 적을 것. 이 commit 을 쓴 이와, 쓴 쪽이 정한 형식(경로 → 형식)이다 */
+/** 맞추기가 새 버전의 줄에 적을 것. 이 부름이 Higgs 에 쓴 파일(`written`)이 있으면 그 쓴 이와 쓴 쪽이 정한 형식(경로 → 형식)이다 */
 export interface IndexHint
 {
-    readonly author: FileAuthor;
-    readonly mediaTypes?: ReadonlyMap<string, string>;
+    readonly written?: { readonly author: FileAuthor; readonly mediaTypes: ReadonlyMap<string, string> };
 }
 
 /** 맞추기를 거듭하는 위 끝. 커서를 남이 먼저 바꿨으면 새 head 로 다시 맞춘다 */
@@ -155,8 +160,10 @@ const ROUNDS = 3;
 /**
  * 공간의 색인을 Higgs main 에 맞추고 맞춘 commit 을 돌려준다. 공간이 서지 않았으면 `undefined` 다. Higgs 에 닿지 않으면 `HiggsUnavailable` 이다.
  *
- * ⚠ 새 버전의 쓴 이는 이 맞추기를 부른 쪽이다(`hint.author`). 서버만 Higgs 에 쓰므로 다른 쓴 이의 변경은 commit 뒤 색인 전에 멈춘 것뿐이고, 그것을 따라잡는
- *    다음 맞추기가 제 이름으로 적는다.
+ * ⚠ 새 버전의 쓴 이는 이 부름이 쓴 파일(`hint.written`)만 그 쓴 이고, 나머지는 시스템(`SYSTEM_AUTHOR`)이다. 바깥에서 Higgs 에 쓴 변경을 맞추기를 부른
+ *    이의 이름으로 적지 않는다. 메모리를 실을 때 그 버전을 가려내는 표지다(`memory-context.ts` 의 `memoryIndex`).
+ * ⚠ 드라이브의 판정을 지나지 않은 파일이라 경로(`validDrivePath`)와 크기(`DRIVE_FILE_LIMIT`)는 여기서 다시 본다. 어긋난 파일은 색인에 넣지 않고 서버 기록에만
+ *    남긴다. 넣다가 던지면 맞추기가 영영 멈추기 때문이다.
  * ⚠ 형식은 쓴 쪽이 정한 것, 없으면 지금 줄의 형식, 그것도 없으면 경로의 확장자다.
  */
 export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
@@ -199,11 +206,19 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
             }
         }
 
+        const authorOf = (path: string): FileAuthor => (hint.written?.mediaTypes.has(path) === true ? hint.written.author : SYSTEM_AUTHOR);
+
         for (const file of plan.upsert)
         {
+            if (!validDrivePath(file.path) || file.size > DRIVE_FILE_LIMIT)
+            {
+                console.error(`[kernel] 드라이브의 규칙에 맞지 않는 Higgs 파일을 색인에 넣지 않았어요(${place.drive}: ${file.path}, ${file.size}바이트)`);
+                continue;
+            }
+
             const full: HiggsFile | undefined = files.get(file.path);
             const before = current.get(file.path);
-            const mediaType = hint.mediaTypes?.get(file.path) ?? (before === undefined ? mediaTypeOf(file.path, "application/octet-stream") : bodyMediaType(before.body, file.path));
+            const mediaType = hint.written?.mediaTypes.get(file.path) ?? (before === undefined ? mediaTypeOf(file.path, "application/octet-stream") : bodyMediaType(before.body, file.path));
             const written = full === undefined || !isMemoryFile(file.path) ? undefined : memoryMeta(file.path, await place.spaces.read(session, full));
             const meta = written === undefined ? undefined : nextMeta(before?.meta, written);
             const body: HiggsBody = { kind: "higgs", commit: session.base, hash: file.hash, size: file.size, mediaType };
@@ -213,7 +228,7 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
                 fileId: before?.fileId ?? randomUUID(),
                 path: file.path,
                 blob: body,
-                author: hint.author,
+                author: authorOf(file.path),
                 now: now.toISOString(),
                 ...(meta === undefined ? {} : { meta }),
             });
@@ -221,7 +236,7 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
 
         for (const path of plan.remove)
         {
-            await config.store.writeDriveFile(config.tenantId, space.id, { id: randomUUID(), fileId: current.get(path)?.fileId ?? randomUUID(), path, blob: null, author: hint.author, now: now.toISOString() });
+            await config.store.writeDriveFile(config.tenantId, space.id, { id: randomUUID(), fileId: current.get(path)?.fileId ?? randomUUID(), path, blob: null, author: authorOf(path), now: now.toISOString() });
         }
 
         if (await config.store.setIndexedCommit(config.tenantId, space.id, space.indexedCommit, session.base))
@@ -238,7 +253,7 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
  * tree 를 한 번 읽는다.
  *
  * ⚠ 공간 전체의 접근은 도메인의 `higgsAccess` 하나로 판정한다. 부른 쪽이 그 공간에 닿지 않으면(`none`) 맞추지 않는다(INV-AGENT-01).
- * ⚠ 새 버전의 쓴 이는 맞추기를 부른 쪽이다(`reconcileIndex` 와 같다). Higgs 에 닿지 않으면 맞추지 않고 지금의 색인으로 답한다.
+ * ⚠ 이 부름은 쓰지 않으므로 따라잡은 버전의 쓴 이는 시스템이다(`reconcileIndex`). Higgs 에 닿지 않으면 맞추지 않고 지금의 색인으로 답한다.
  */
 export const catchUpSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<void> =>
 {
@@ -256,7 +271,7 @@ export const catchUpSpace = async (scope: SpaceScope, by: DriveCaller, config: K
         return;
     }
 
-    await reconcileIndex(place, { author: caller.author }, config).catch((error: unknown) =>
+    await reconcileIndex(place, {}, config).catch((error: unknown) =>
         console.error(`[kernel] 받기 전에 드라이브의 색인을 Higgs 에 맞추지 못했어요(${place.drive})`, error instanceof Error ? error.message : error));
 };
 
@@ -357,7 +372,7 @@ export const writeHiggsFile = async (
     // ⚠ 처음 쓰는 파일인데 main 에 이미 있으면(색인이 뒤처졌다) 덮지 않는다. 색인을 맞추고 어긋났다고 답한다
     if (change.baseVersion === 0 && (await place.spaces.tree(session)).some((file) => file.path === toHiggsPath(change.path)))
     {
-        await reconcileIndex(place, { author }, config, now);
+        await reconcileIndex(place, {}, config, now);
 
         return "conflict";
     }
@@ -373,7 +388,7 @@ export const writeHiggsFile = async (
         case "requested":
             return "conflict";
         case "committed":
-            await reconcileIndex(place, { author, mediaTypes: new Map([[change.path, change.mediaType]]) }, config, now);
+            await reconcileIndex(place, { written: { author, mediaTypes: new Map([[change.path, change.mediaType]]) } }, config, now);
 
             return (await config.store.driveFileVersions(config.tenantId, spaceId, change.path)).at(-1);
     }
