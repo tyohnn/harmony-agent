@@ -53,7 +53,7 @@ export const toHiggsPath = (path: string): string => `/${path}`;
 export const fromHiggsPath = (path: string): string | undefined => path.startsWith("/") && path.length > 1 ? path.slice(1) : undefined;
 
 /** 색인의 파일 하나: 드라이브 경로와 그 지금 버전의 Higgs 해시 */
-export interface IndexedFile
+export interface HiggsIndexedFile
 {
     readonly path: string;
     readonly hash: string | undefined;
@@ -79,7 +79,7 @@ export interface IndexPlan
  * 색인을 Higgs main 에 맞출 계획. 색인과 main 을 견주므로 두 번 셈해도 같고, commit 뒤 색인 전에 멈췄어도 다음 셈이 따라잡는다.
  * 드라이브 경로로 읽지 못하는 Higgs 경로(뿌리)는 건너뛴다.
  */
-export const indexPlan = (index: ReadonlyArray<IndexedFile>, head: ReadonlyArray<HeadFile>): IndexPlan =>
+export const indexPlan = (index: ReadonlyArray<HiggsIndexedFile>, head: ReadonlyArray<HeadFile>): IndexPlan =>
 {
     const known = new Map(index.map((file) => [file.path, file.hash]));
     const present = new Set<string>();

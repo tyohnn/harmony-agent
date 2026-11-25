@@ -8,6 +8,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Postgres DB 의 프로젝트와 코디네이터에게 한 말(`os.project` · `os.project_message`), 그리고 따로 초대한 이(`os.project_invitee`) ·
  * 코디네이터(10단계). 사람마다의 기본 프로젝트(`is_default`, 2026-11-20)도 여기서 세운다.
  *
+ * ⚠ 드라이브를 어디에 두는지(`drive_backend`, `20261125000000`)는 만들 때만 적는다. 고치는 질의는 그 칸을 건드리지 않고, 트리거가 바꾸기를 거절한다.
+ *
  * ⚠ 참여한 팀(`os.project_team`)과 연 팀(`origin_team_id`)은 2026-11-20 에 팀과 함께 걷어 읽지도 쓰지도 않는다. 표와 칸은 다음 마이그레이션이 지운다.
  *
  * ⚠ 코디네이터는 고용한 에이전트 하나이고 칸은 비지 않는다(`coordinator_agent_instance_id`, 20261106001000). 사람은 맡지 못한다.
@@ -26,13 +28,15 @@ interface ProjectRow
     created_at: Date;
     created_by: string;
     is_default: boolean;
+    /** 프로젝트 공간을 어디에 두는가(`20261125000000`). 검사 제약이 `native` · `higgs` 만 받는다 */
+    drive_backend: string;
     coordinator_agent_instance_id: string;
     invitees: Array<ActorColumns & { invited_at: string }>;
     messages: Array<{ text: string; thread_id: string; at: string }>;
 }
 
 const PROJECT_QUERY = `
-    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.rules, p.created_at, p.created_by, p.is_default, p.coordinator_agent_instance_id,
+    select p.id, p.tenant_id, p.name, p.pinned, p.visibility, p.purpose, p.rules, p.created_at, p.created_by, p.is_default, p.drive_backend, p.coordinator_agent_instance_id,
            coalesce((select json_agg(json_build_object('user_id', i.user_id, 'agent_instance_id', i.agent_instance_id, 'invited_at', i.invited_at) order by i.invited_at)
                      from os.project_invitee i where i.project_id = p.id), '[]') as invitees,
            coalesce((select json_agg(json_build_object('text', m.text, 'thread_id', m.thread_id, 'at', m.at) order by m.seq)
@@ -52,6 +56,7 @@ const toProject = (row: ProjectRow): Project => ({
         createdAt: iso(row.created_at),
         createdBy: row.created_by,
         ...(row.is_default ? { isDefault: true } : {}),
+        ...(row.drive_backend === "higgs" ? { driveBackend: "higgs" } : {}),
         messages: row.messages.map((message) => ({ text: message.text, threadId: message.thread_id, at: isoText(message.at) })),
         invitees: row.invitees.map((invitee) => ({ ...toActor(invitee), invitedAt: isoText(invitee.invited_at) })),
         visibility: row.visibility,
@@ -86,9 +91,9 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
                 }
 
                 await client.query(
-                    `insert into os.project (id, tenant_id, name, pinned, created_at, coordinator_agent_instance_id, visibility, purpose, created_by)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy],
+                    `insert into os.project (id, tenant_id, name, pinned, created_at, coordinator_agent_instance_id, visibility, purpose, created_by, drive_backend)
+                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                    [project.id, tenantId, project.name, project.pinned, project.createdAt, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy, project.driveBackend ?? "native"],
                 );
 
                 return true;
@@ -120,12 +125,12 @@ export const postgresProjects = ({ rows, transaction }: Database): ProjectLedger
 
             // ⚠ 둘이 함께 세우면 부분 유일 색인(project_default_unique)이 하나만 받고, 진 쪽은 아무것도 넣지 않고 이긴 쪽의 줄을 읽는다
             await rows(
-                `insert into os.project (id, tenant_id, name, pinned, created_at, coordinator_agent_instance_id, visibility, purpose, created_by, is_default)
-                 select $1, $2, $3, $4, $5, $6, $7, $8, $9, true
+                `insert into os.project (id, tenant_id, name, pinned, created_at, coordinator_agent_instance_id, visibility, purpose, created_by, is_default, drive_backend)
+                 select $1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10
                  where exists (select 1 from os.agent_instance where tenant_id = $2 and id = $6::uuid)
                    and exists (select 1 from os.member where tenant_id = $2 and user_id = $9 and removed_at is null)
                  on conflict do nothing`,
-                [project.id, tenantId, project.name, project.pinned, project.createdAt, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy],
+                [project.id, tenantId, project.name, project.pinned, project.createdAt, project.coordinator.instanceId, project.visibility ?? "public", project.purpose ?? null, project.createdBy, project.driveBackend ?? "native"],
             );
 
             return existing();

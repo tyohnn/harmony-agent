@@ -126,6 +126,48 @@ export const projectContract = (ready: () => Promise<Store>, a: string, b: strin
         expect((await store.listProjects(a)).find((row) => row.id === made?.id)?.createdBy).toBe(maker);
     });
 
+    it("프로젝트는 드라이브를 어디에 두는지 만들 때 적은 그대로 읽기와 목록에 돌려주고, 적지 않거나 native 면 그 칸이 없다", async () =>
+    {
+        const store = await ready();
+        const coordinator = await coordinatorIn(store, a);
+        const maker = await person(store, a, "만든 이");
+        const higgs = await store.createProject(a, { id: id(), name: "Higgs 프로젝트", createdAt: at(3), createdBy: maker, pinned: false, coordinator, driveBackend: "higgs" });
+        const native = await store.createProject(a, { id: id(), name: "native 프로젝트", createdAt: at(3), createdBy: maker, pinned: false, coordinator, driveBackend: "native" });
+        const plain = await store.createProject(a, { id: id(), name: "적지 않은 프로젝트", createdAt: at(3), createdBy: maker, pinned: false, coordinator });
+
+        expect(higgs?.driveBackend).toBe("higgs");
+        expect((await store.getProject(a, higgs?.id ?? ""))?.driveBackend).toBe("higgs");
+        expect((await store.listProjects(a)).find((row) => row.id === higgs?.id)?.driveBackend).toBe("higgs");
+        expect(await store.getProject(a, native?.id ?? "")).not.toHaveProperty("driveBackend");
+        expect(await store.getProject(a, plain?.id ?? "")).not.toHaveProperty("driveBackend");
+    });
+
+    it("프로젝트의 드라이브 자리는 updateProject 로 바뀌지 않는다. 고칠 칸에 섞어 넘겨도 다른 칸만 고친다", async () =>
+    {
+        const store = await ready();
+        const coordinator = await coordinatorIn(store, a);
+        const maker = await person(store, a, "만든 이");
+        const higgs = await store.createProject(a, { id: id(), name: "Higgs 프로젝트", createdAt: at(3), createdBy: maker, pinned: false, coordinator, driveBackend: "higgs" });
+        const native = await store.createProject(a, { id: id(), name: "native 프로젝트", createdAt: at(3), createdBy: maker, pinned: false, coordinator });
+        // ⚠ 포트의 고칠 칸에는 driveBackend 가 없다. 그래도 섞여 들어온 값을 DB 가 받지 않는지 잰다
+        const down = { name: "이름만 바뀐다", driveBackend: "native" };
+        const up = { name: "이것도 이름만", driveBackend: "higgs" };
+
+        expect(await store.updateProject(a, higgs?.id ?? "", down)).toMatchObject({ name: "이름만 바뀐다", driveBackend: "higgs" });
+        expect(await store.updateProject(a, native?.id ?? "", up)).not.toHaveProperty("driveBackend");
+        expect((await store.getProject(a, higgs?.id ?? ""))?.driveBackend).toBe("higgs");
+        expect(await store.getProject(a, native?.id ?? "")).not.toHaveProperty("driveBackend");
+    });
+
+    it("두 조직: Higgs 에 둔 프로젝트도 다른 조직의 읽기와 목록에 나오지 않는다", async () =>
+    {
+        const store = await ready();
+        const made = await store.createProject(a, { id: id(), name: "Higgs 프로젝트", createdAt: at(3), createdBy: await makerIn(store, a), pinned: false, coordinator: await coordinatorIn(store, a), driveBackend: "higgs" });
+
+        expect(await store.getProject(b, made?.id ?? "")).toBeUndefined();
+        expect((await store.listProjects(b)).some((row) => row.id === made?.id)).toBe(false);
+    });
+
     it("두 조직: 다른 조직의 사람을 만든 사람으로 적어 프로젝트를 열지 못한다", async () =>
     {
         const store = await ready();

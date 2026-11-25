@@ -36,6 +36,11 @@ export interface DriveSpace
     readonly tenantId: string;
     readonly scope: SpaceScope;
     readonly createdAt: string;
+    /**
+     * Higgs 에 둔 공간에서 색인(`drive_file` · `drive_file_version` 의 줄)이 마지막으로 맞춘 commit(2026-11-25). 색인은 Higgs main 의 tree 와 견주어 맞춘다.
+     * 칸이 없으면 아직 맞춘 적이 없다. 바꾸는 길은 비교 후 교체(`setIndexedCommit`) 하나다
+     */
+    readonly indexedCommit?: string;
 }
 
 /**
@@ -59,14 +64,33 @@ export type FileAuthor =
     };
 
 /**
- * 버전의 몸. 바이트 저장소로 옮긴 버전은 바이트의 자리(`stored`)를, 옮기기 전의 버전(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
+ * Higgs 가 든 바이트의 자리(2026-11-25). 바이트와 이력은 Higgs 에 있고, 버전의 줄은 Higgs main 에서 만든 색인이라 그 바이트가 들어간 commit 과
+ * Higgs 가 셈한 해시를 적는다. 바이트는 그 commit 에 연 Higgs 세션으로 읽는다.
+ */
+export interface HiggsBody
+{
+    readonly kind: "higgs";
+    /** 그 바이트가 들어간 Higgs commit */
+    readonly commit: string;
+    /** Higgs 가 셈한 바이트의 해시. 같은 바이트인지는 이것으로 잰다 */
+    readonly hash: string;
+    /** 바이트 수 */
+    readonly size: number;
+    readonly mediaType: string;
+}
+
+/**
+ * 버전의 몸. 바이트 저장소로 옮긴 버전은 바이트의 자리(`stored`)를, 옮기기 전의 버전(v0 에 글로 표에 둔 것)은 그 글(`inline`)을,
+ * Higgs 에 둔 공간의 버전은 Higgs 의 자리(`higgs`)를 든다.
  *
- * ⚠ 새로 쓰는 버전은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
+ * ⚠ native 공간에 새로 쓰는 버전은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 실행될 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
  *    동안에도 그 글로 그대로 읽힌다.
+ * ⚠ `higgs` 는 바이트 저장소의 키가 없다. 바이트 저장소로 읽지 않고 Higgs 포트로 읽는다.
  */
 export type DriveBody =
     | { readonly kind: "stored"; readonly blob: DriveBlob }
-    | { readonly kind: "inline"; readonly text: string };
+    | { readonly kind: "inline"; readonly text: string }
+    | HiggsBody;
 
 /**
  * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것과 DB 에만 두는 칸(읽은 때 · 충돌, 2026-11-06, `memory-meta.ts`). 드라이브 쓰기가 적어 두어
@@ -137,16 +161,54 @@ export const byteSize = (content: string): number => new TextEncoder().encode(co
 export const fitsDrive = (content: string): boolean => byteSize(content) <= DRIVE_FILE_LIMIT;
 
 /** 몸의 바이트 수 */
-export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));
+export const bodySize = (body: DriveBody): number =>
+{
+    switch (body.kind)
+    {
+        case "stored":
+            return body.blob.size;
+        case "inline":
+            return byteSize(body.text);
+        case "higgs":
+            return body.size;
+    }
+};
 
 /** 몸의 미디어 형식. 옮기기 전의 버전은 경로의 확장자로 선택한 글의 형식이다 */
-export const bodyMediaType = (body: DriveBody, path: string): string => (body.kind === "stored" ? body.blob.mediaType : mediaTypeOf(path));
+export const bodyMediaType = (body: DriveBody, path: string): string =>
+{
+    switch (body.kind)
+    {
+        case "stored":
+            return body.blob.mediaType;
+        case "inline":
+            return mediaTypeOf(path);
+        case "higgs":
+            return body.mediaType;
+    }
+};
 
-/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 버전은 글끼리만 견준다(해시를 셈하지 않는 DB 도 같은 답을 내게) */
+/**
+ * 두 몸이 같은 바이트와 형식인가. 옮기기 전의 버전은 글끼리만 견준다(해시를 셈하지 않는 DB 도 같은 답을 내게).
+ * Higgs 의 몸은 해시와 형식으로 견주고 commit 은 보지 않는다. 다른 commit 에 들어간 같은 바이트는 바뀌지 않은 것이다. 갈래가 다른 몸은 늘 다르다
+ */
 export const sameBody = (left: DriveBody, right: DriveBody): boolean =>
-    left.kind === "stored" && right.kind === "stored"
-        ? left.blob.sha256 === right.blob.sha256 && left.blob.mediaType === right.blob.mediaType
-        : left.kind === "inline" && right.kind === "inline" && left.text === right.text;
+{
+    switch (left.kind)
+    {
+        case "stored":
+            return right.kind === "stored" && left.blob.sha256 === right.blob.sha256 && left.blob.mediaType === right.blob.mediaType;
+        case "inline":
+            return right.kind === "inline" && left.text === right.text;
+        case "higgs":
+            return right.kind === "higgs" && left.hash === right.hash && left.mediaType === right.mediaType;
+    }
+};
+
+/**
+ * 쓰기가 받는 바이트의 자리를 버전의 몸으로. 바이트 저장소의 자리(`DriveBlob`)는 `stored` 이고, Higgs 의 몸은 그대로다
+ */
+export const writtenBody = (blob: DriveBlob | HiggsBody): DriveBody => ("kind" in blob ? blob : { kind: "stored", blob });
 
 export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
 {

@@ -86,6 +86,12 @@ const bytesOf = async (version: { readonly id: string; readonly spaceId: string;
         return encoder.encode(body.text);
     }
 
+    // ⚠ Higgs 에 둔 버전의 바이트는 바이트 저장소에 없다. Higgs 포트로 읽는 길은 `higgs-drive.ts` 가 잇는다
+    if (body.kind === "higgs")
+    {
+        return undefined;
+    }
+
     const bytes = await config.bytes.get(body.blob.key);
 
     if (bytes === undefined)

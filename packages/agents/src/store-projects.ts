@@ -1,6 +1,17 @@
 import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
 import type { Actor, AgentActor, ChannelVisibility, ProjectStaffing } from "./roster";
 
+/**
+ * 프로젝트 공간의 바이트를 어디에 두는가(2026-11-25, Higgs 연동). `native` 는 바이트 저장소, `higgs` 는 Higgs 다. 공간은 첫 쓰기 때 서므로
+ * 자리를 바꾸면 두 곳에 쓰이게 된다.
+ *
+ * ⚠ DB 의 `os.project.drive_backend` 와 그 검사 제약 `project_drive_backend_check`(`20261125000000_higgs_drive.sql`)와 짝이다. 한쪽을 고치면 다른 쪽도 고친다.
+ * ⚠ 프로젝트를 만들 때 적고 바꾸지 않는다. Postgres 는 트리거 `os.project_drive_backend_guard` 가 바꾸기를 거절한다.
+ */
+export const DRIVE_BACKENDS = ["native", "higgs"] as const;
+
+export type DriveBackend = (typeof DRIVE_BACKENDS)[number];
+
 export interface ProjectMessage
 {
     readonly text: string;
@@ -38,6 +49,10 @@ export interface Project extends ProjectStaffing
      * 다른 프로젝트에는 칸이 없다
      */
     readonly isDefault?: true;
+    /**
+     * 프로젝트 공간을 Higgs 에 두면 `higgs` 다(`DriveBackend`). 칸이 없으면 바이트 저장소(`native`)다. 만들 때 정하고 바꾸지 않는다
+     */
+    readonly driveBackend?: "higgs";
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
 
@@ -55,6 +70,8 @@ export interface NewProject
     readonly visibility?: ChannelVisibility;
     /** 프로젝트 채널의 목적. 주지 않으면 칸이 없다 */
     readonly purpose?: string;
+    /** 프로젝트 공간을 어디에 두는가. 주지 않으면 `native` 다. 이때 한 번 적고 바꾸지 않는다 */
+    readonly driveBackend?: DriveBackend;
 }
 
 /** 기본 프로젝트를 세울 때 넘기는 것(2026-11-20). 이름 · 코디네이터 · 공개 범위는 커널이 정하고, 만든 사람이 그 기본 프로젝트의 사람이다 */
@@ -74,7 +91,7 @@ export interface ProjectStore
     ensureDefaultProject(tenantId: string, project: NewDefaultProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
-    /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다 */
+    /** 이름 · 고정 · 목적 · 규칙을 고친다. 준 칸만 바꾼다. 드라이브를 어디에 두는지(`driveBackend`)는 바꾸지 않는다 */
     updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string; readonly rules?: ReadonlyArray<string> }): Promise<Project | undefined>;
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */

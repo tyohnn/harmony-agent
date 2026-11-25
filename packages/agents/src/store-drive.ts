@@ -1,4 +1,4 @@
-import type { DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
+import type { DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, HiggsBody, InlineVersion, SpaceScope } from "./drive";
 import type { DriveBlob } from "./drive-bytes";
 import type { FileShare, ShareAccess, SharedEntry } from "./drive-share";
 
@@ -10,12 +10,17 @@ export interface DriveStore
     /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 프로젝트 · 고용한 에이전트 · 사람이면 `undefined` 다 */
     ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
+    /**
+     * Higgs 에 둔 공간의 색인 커서(`indexedCommit`)를 비교 후 교체로 바꾼다. 지금 값이 `expected`(맞춘 적이 없으면 `undefined`)일 때만 `next` 로
+     * 바꾸고 `true` 다. 지금 값이 다르거나 그 테넌트에 없는 공간이면 바꾸지 않고 `false` 다. 같은 `expected` 로 둘이 함께 바꾸면 하나만 이긴다
+     */
+    setIndexedCommit(tenantId: string, spaceId: string, expected: string | undefined, next: string): Promise<boolean>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
     listDriveFiles(tenantId: string, spaceId: string): Promise<ReadonlyArray<DriveEntry>>;
     /** 지금 파일 한 줄. 내용 대신 몸(바이트의 자리, 옮기기 전의 버전이면 그 글)을 든다 */
     readDriveFile(tenantId: string, spaceId: string, path: string): Promise<DriveFile | undefined>;
     /**
-     * 쓰거나(바이트의 자리 `blob`) 삭제한다(`null`). 버전 번호가 하나 오른 버전을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
+     * 쓰거나(바이트 저장소의 자리 `DriveBlob`, Higgs 에 둔 공간이면 Higgs 의 몸 `HiggsBody`) 삭제한다(`null`). 버전 번호가 하나 오른 버전을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
      * 기준 버전(`baseVersion`, 처음 쓰는 파일은 0)이 지금 버전과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
      *
      * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. DB 는 바이트를 보지 않는다.
@@ -26,7 +31,7 @@ export interface DriveStore
     writeDriveFile(
         tenantId: string,
         spaceId: string,
-        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number; readonly meta?: DriveFileMeta },
+        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | HiggsBody | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number; readonly meta?: DriveFileMeta },
     ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
     /** 지금 파일의 meta 를 적는다. 지금 버전이 `version` 일 때만 적고 `true` 다. 버전이 바뀌었거나 없는 파일이면 `false` 다(이미 있던 파일을 옮기는 길) */
     setDriveFileMeta(tenantId: string, spaceId: string, path: string, version: number, meta: DriveFileMeta): Promise<boolean>;
