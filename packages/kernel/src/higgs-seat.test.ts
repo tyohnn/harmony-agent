@@ -245,6 +245,15 @@ describe("Higgs 공간에 턴 끝 올리기", () =>
             spies.forEach((spy) => spy.mockRestore());
         }
     });
+
+    it("링크 파일은 드라이브 쓰기처럼 정준 꼴로 바꿔 Higgs 에 넣는다 - 디스크의 남는 칸은 싣지 않는다", async () =>
+    {
+        const raw = JSON.stringify({ url: "https://example.com/autumn", title: "가을", extra: "남는 칸" });
+        const saved = await (await threadDrive()).save([{ file: "project/링크/가을.link", baseVersion: 0, size: raw.length, data: encode(raw) }]);
+
+        expect(saved.answer.results).toEqual([{ file: "project/링크/가을.link", outcome: "written", version: 1 }]);
+        expect(main("링크/가을.link")).toBe(`${JSON.stringify({ url: "https://example.com/autumn", title: "가을" }, null, 2)}\n`);
+    });
 });
 
 describe("Higgs 공간에서 턴 앞에 받기", () =>

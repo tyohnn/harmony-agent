@@ -241,9 +241,18 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
                     continue;
                 }
 
+                // ⚠ 바이트는 판정이 지은 정준 꼴(링크 파일의 `linkText`)이다. 디스크의 바이트로 덮지 않는다. 내용을 실어 판정했으니 비지 않는다
+                const canonical = judged.write.bytes;
+
+                if (canonical === null)
+                {
+                    hold(change.file, "invalid");
+                    continue;
+                }
+
                 const group = turnWrites.get(judged.write.spaceId) ?? { place, writes: [] };
 
-                group.writes.push({ file: change.file, write: { ...judged.write, bytes, baseVersion: change.baseVersion }, before, prefix: change.file.slice(0, change.file.length - target.path.length) });
+                group.writes.push({ file: change.file, write: { ...judged.write, bytes: canonical, baseVersion: change.baseVersion }, before, prefix: change.file.slice(0, change.file.length - target.path.length) });
                 turnWrites.set(judged.write.spaceId, group);
                 continue;
             }
