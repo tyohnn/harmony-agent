@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Roster, SpaceScope } from "./drive";
-import { higgsAccess, higgsDriveName } from "./higgs";
+import { fromHiggsPath, higgsAccess, higgsDriveName, indexPlan, toHiggsPath } from "./higgs";
 import type { Actor, AgentActor } from "./roster";
 import type { Audience } from "./visibility";
 
@@ -73,5 +73,35 @@ describe("Higgs 접근", () =>
         expect(higgsAccess(roster, agent("카피"), merger, mergerChannel)).toBe("none");
         expect(higgsAccess(roster, agent("카피"), campaign, { kind: "nobody" })).toBe("none");
         expect(higgsAccess(roster, user("남"), campaign)).toBe("none");
+    });
+});
+
+describe("색인 맞추기", () =>
+{
+    const head = [
+        { path: "/memory/MEMORY.md", hash: "h1", size: 10 },
+        { path: "/notes/q3.csv", hash: "h2", size: 20 },
+    ];
+
+    it("색인에 없거나 해시가 다른 파일은 새 버전을 적고, main 에 없는 파일은 색인에서 뺀다", () =>
+    {
+        const plan = indexPlan([{ path: "memory/MEMORY.md", hash: "old" }, { path: "gone.md", hash: "h9" }], head);
+
+        expect(plan.upsert.map((file) => [file.path, file.hash])).toEqual([["memory/MEMORY.md", "h1"], ["notes/q3.csv", "h2"]]);
+        expect(plan.remove).toEqual(["gone.md"]);
+    });
+
+    it("색인 맞추기는 두 번 불러도 같다 - 맞춘 색인으로 다시 셈하면 할 일이 없다", () =>
+    {
+        const indexed = head.map((file) => ({ path: file.path.slice(1), hash: file.hash }));
+
+        expect(indexPlan(indexed, head)).toEqual({ upsert: [], remove: [] });
+    });
+
+    it("드라이브 경로와 Higgs 경로는 앞의 / 하나로 오간다", () =>
+    {
+        expect(toHiggsPath("memory/MEMORY.md")).toBe("/memory/MEMORY.md");
+        expect(fromHiggsPath("/memory/MEMORY.md")).toBe("memory/MEMORY.md");
+        expect(fromHiggsPath("/")).toBeUndefined();
     });
 });

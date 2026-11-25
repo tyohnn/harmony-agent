@@ -45,3 +45,59 @@ export const higgsAccess = (roster: Roster, actor: Actor, space: SpaceScope, aud
 
     return canWrite(roster, actor, space) && (audience === undefined || audienceCoversSpace(audience, space, roster)) ? "read_write" : "read";
 };
+
+/** 드라이브 경로(`memory/MEMORY.md`)를 Higgs 경로(`/memory/MEMORY.md`)로 */
+export const toHiggsPath = (path: string): string => `/${path}`;
+
+/** Higgs 경로를 드라이브 경로로. 뿌리 밖이면 `undefined` 다 */
+export const fromHiggsPath = (path: string): string | undefined => path.startsWith("/") && path.length > 1 ? path.slice(1) : undefined;
+
+/** 색인의 파일 하나: 드라이브 경로와 그 지금 버전의 Higgs 해시 */
+export interface IndexedFile
+{
+    readonly path: string;
+    readonly hash: string | undefined;
+}
+
+/** Higgs main 의 파일 하나 */
+export interface HeadFile
+{
+    readonly path: string;
+    readonly hash: string;
+    readonly size: number;
+}
+
+export interface IndexPlan
+{
+    /** 새 버전을 적을 파일(없던 파일이나 해시가 다른 파일) */
+    readonly upsert: ReadonlyArray<HeadFile>;
+    /** 색인에서 뺄 드라이브 경로(main 에 없는 파일) */
+    readonly remove: ReadonlyArray<string>;
+}
+
+/**
+ * 색인을 Higgs main 에 맞출 계획. 색인과 main 을 견주므로 두 번 셈해도 같고, commit 뒤 색인 전에 멈췄어도 다음 셈이 따라잡는다.
+ * 드라이브 경로로 읽지 못하는 Higgs 경로(뿌리)는 건너뛴다.
+ */
+export const indexPlan = (index: ReadonlyArray<IndexedFile>, head: ReadonlyArray<HeadFile>): IndexPlan =>
+{
+    const known = new Map(index.map((file) => [file.path, file.hash]));
+    const present = new Set<string>();
+    const upsert: HeadFile[] = [];
+
+    for (const file of head)
+    {
+        const path = fromHiggsPath(file.path);
+        if (path === undefined)
+        {
+            continue;
+        }
+        present.add(path);
+        if (known.get(path) !== file.hash)
+        {
+            upsert.push({ ...file, path });
+        }
+    }
+
+    return { upsert, remove: index.filter((file) => !present.has(file.path)).map((file) => file.path) };
+};
