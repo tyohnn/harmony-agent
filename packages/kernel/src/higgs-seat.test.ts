@@ -247,6 +247,27 @@ describe("Higgs 공간에 턴 끝 올리기", () =>
     });
 });
 
+describe("Higgs 공간에서 턴 앞에 받기", () =>
+{
+    it("받기 전에 색인을 맞춰 다른 곳에서 Higgs 에 쓴 파일도 받는다", async () =>
+    {
+        const session = await base.open({ drive: place.drive, access: "read_write", author: { actor: "system" } });
+
+        if (session === undefined)
+        {
+            throw new Error("세션이 열리지 않았다");
+        }
+
+        await base.commit(session, [await base.put(session, "/밖에서/쓴 글.md", new TextEncoder().encode("밖에서 쓴 글"))], "밖에서");
+
+        const pulled = await (await threadDrive()).pull([]);
+        const put = pulled.put.find((each) => each.file === "project/밖에서/쓴 글.md");
+
+        expect(put?.version).toBe(1);
+        expect(put === undefined || !("data" in put.source) ? undefined : Buffer.from(put.source.data, "base64").toString()).toBe("밖에서 쓴 글");
+    });
+});
+
 describe("공유받은 Higgs 공간의 파일", () =>
 {
     /** 기획봇이 구성원이 아닌 Higgs 프로젝트를 세워 그 파일 하나를 캠페인 공간에 공유한다 */

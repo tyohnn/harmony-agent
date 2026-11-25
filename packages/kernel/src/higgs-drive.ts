@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     bodyMediaType,
     frontmatterOf,
+    higgsAccess,
     higgsDriveName,
     indexPlan,
     isMemoryFile,
@@ -17,6 +18,7 @@ import {
 } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
+import { fullRoster, resolve, type DriveCaller } from "./drive-access";
 import type { SpaceFileChange } from "./drive-bytes";
 import { HiggsUnavailable, sha256, type HiggsAccessLevel, type HiggsAuthor, type HiggsFile, type HiggsSession, type HiggsSpaces } from "./higgs";
 
@@ -223,6 +225,33 @@ export const reconcileIndex = async (place: HiggsReady, hint: IndexHint, config:
     }
 
     throw new HiggsUnavailable("드라이브의 색인을 Higgs 에 맞추지 못했어요");
+};
+
+/**
+ * 받기 전에 그 공간의 색인을 Higgs main 에 맞춘다. 다른 곳에서 Higgs 에 쓴 변경도 목록에 서게 한다. 색인이 이미 main 이면 tree 를 읽지 않고, 뒤처졌으면
+ * tree 를 한 번 읽는다.
+ *
+ * ⚠ 공간 전체의 접근은 도메인의 `higgsAccess` 하나로 판정한다. 부른 쪽이 그 공간에 닿지 않으면(`none`) 맞추지 않는다(INV-AGENT-01).
+ * ⚠ 새 버전의 쓴 이는 맞추기를 부른 쪽이다(`reconcileIndex` 와 같다). Higgs 에 닿지 않으면 맞추지 않고 지금의 색인으로 답한다.
+ */
+export const catchUpSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<void> =>
+{
+    const place = await higgsPlaceOf(scope, config);
+
+    if (place.kind !== "higgs")
+    {
+        return;
+    }
+
+    const [caller, roster] = await Promise.all([resolve(by, config), fullRoster(config)]);
+
+    if (caller === undefined || caller.actor.type === "compiler" || higgsAccess(roster, caller.actor, scope, caller.audience) === "none")
+    {
+        return;
+    }
+
+    await reconcileIndex(place, { author: caller.author }, config).catch((error: unknown) =>
+        console.error(`[kernel] 받기 전에 드라이브의 색인을 Higgs 에 맞추지 못했어요(${place.drive})`, error instanceof Error ? error.message : error));
 };
 
 /**

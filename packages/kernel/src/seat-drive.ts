@@ -4,7 +4,7 @@ import type { SessionEvent } from "@os-playground/session";
 import { rosterOf, spaceName } from "./access";
 import type { KernelConfig } from "./config";
 import { driveDownload, judgeDriveWrite, listSpace, readDriveBytes, writeDriveFile, type DriveCaller, type DriveWrite } from "./drive";
-import { higgsPlaceOf, type HiggsPlace } from "./higgs-drive";
+import { catchUpSpace, higgsPlaceOf, type HiggsPlace } from "./higgs-drive";
 import { commitSeatWrites, type SeatWrite } from "./higgs-seat";
 import { driveChanges, spacePath, type SavedFile } from "./drive-changes";
 import { sessionPlaces } from "./memory-context";
@@ -26,6 +26,7 @@ import type { SeatPlaces } from "./seats";
  * ⚠ **그사이 원본이 바뀌었으면 덮어쓰지 않고 `<이름> (<에이전트 이름> 고침).<확장자>` 로 새 파일을 업로드한다.** 그 이름도 있으면 번호를 단다.
  * ⚠ **Higgs 에 둔 공간의 파일은 파일마다 같은 판정(`judgeDriveWrite`)을 지난 뒤 공간마다 commit 하나로 올린다**(`higgs-seat.ts`). 충돌한 파일만 사본이 되고,
  *    Higgs 에 닿지 않으면 그 공간의 파일을 올리지 못했다고 알리고(`unreachable`) 턴은 그대로 끝난다. 그 파일에는 답하지 않으므로 다음 턴에 실행기가 다시 올린다.
+ * ⚠ **Higgs 에 둔 공간은 받기 전에 색인을 main 에 맞춘다**(`catchUpSpace`). 서버 밖에서 Higgs 에 쓴 변경도 디스크에 온다.
  * ⚠ **턴 하나에 받기 · 올리기를 한 번씩만 답한다.** 실행기가 거듭 물어 서버가 목록 · 서명 · 쓰기를 되풀이하지 않게 한다. 받기는 `SEAT_PULL_LIMIT`, 올리기는 `SEAT_SYNC_LIMIT` 까지이고
  *    넘는 나머지 · 같은 파일의 거듭 · 너무 긴 경로는 답하지 않는다. 답하지 않은 파일은 실행기가 다음 턴에 다시 올리고, 받지 않은 파일은 다음 턴 앞에 받는다.
  */
@@ -147,6 +148,12 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
         }
 
         pulled = true;
+
+        // ⚠ Higgs 에 둔 공간은 받기 전에 색인을 main 에 맞춘다. 다른 곳에서 Higgs 에 쓴 변경도 받는다
+        for (const slot of slots)
+        {
+            await catchUpSpace(slot.scope, by, config);
+        }
 
         const plan = pullPlan((await mirrorOf(slots, agent, by, config)).remote, disk);
         const put: Array<DrivePull["put"][number]> = [];
