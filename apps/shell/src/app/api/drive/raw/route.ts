@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { DRIVE_FILE_LIMIT, plainMediaType } from "@os-playground/agents";
 import { driveDownload, writeDriveFile } from "@os-playground/kernel";
 
-import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, callerOf, versionOf } from "../../_lib/drive";
+import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNAVAILABLE, UNREADABLE, callerOf, versionOf } from "../../_lib/drive";
 import { disposition, SAFE_HEADERS } from "../../_lib/bytes";
 import { asPerson } from "../../_lib/kernel";
 
@@ -104,6 +104,8 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             return Response.json({ error: written.reason ?? "경로나 파일 형식을 확인해 주세요." }, { status: 400 });
         case "conflict":
             return Response.json({ error: "같은 이름의 파일이 이미 있어요." }, { status: 409 });
+        case "unavailable":
+            return UNAVAILABLE();
         case "unchanged":
             return Response.json({ kind: "unchanged" });
         case "written":

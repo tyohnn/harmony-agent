@@ -109,6 +109,12 @@ export const writeFacts = async (sourced: ReadonlyArray<SourcedFact>, read: Read
             throw new Error(`정리하는 사이 ${toolPathOf(plan.place, plan.path)} 가 바뀌었어요`);
         }
 
+        // ⚠ 드라이브에 닿지 못했으면 던져 이 묶음을 다시 할 일로 둔다(정리는 세 번까지 다시 한다)
+        if (outcome?.kind === "unavailable")
+        {
+            throw new Error(`드라이브에 연결하지 못해 ${toolPathOf(plan.place, plan.path)} 를 쓰지 못했어요`);
+        }
+
         if (outcome?.kind === "written")
         {
             written.push(toolPathOf(plan.place, plan.path));

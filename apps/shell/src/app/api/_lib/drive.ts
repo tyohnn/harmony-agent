@@ -28,3 +28,6 @@ export const NO_PATH = (): Response => Response.json({ error: "파일을 선택�
 
 /** 읽지 못하는 공간은 없는 것으로 답한다. 공간이 있는지조차 알리지 않는다 */
 export const UNREADABLE = (): Response => Response.json({ error: "이 공간을 찾지 못했어요." }, { status: 404 });
+
+/** 파일이 있는 드라이브에 닿지 못해 쓰지 못했다. 쓴 것이 없으니 다시 저장하면 된다 */
+export const UNAVAILABLE = (): Response => Response.json({ error: "드라이브에 연결하지 못해 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요." }, { status: 503 });

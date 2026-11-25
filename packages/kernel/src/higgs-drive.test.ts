@@ -191,12 +191,29 @@ describe("드라이브 쓰기", () =>
         expect([...higgs.mainOf(place.drive).keys()].filter((path) => path.normalize("NFC") === `/${nfc}`)).toEqual([`/${nfc}`]);
     });
 
+    it("Higgs 에 닿지 않으면 드라이브 쓰기는 unavailable 로 답하고 색인에 버전을 쌓지 않는다", async () =>
+    {
+        higgs.down(true);
+
+        try
+        {
+            expect(await writeDriveFile(scope, { path: "닿지 않음.md", content: "못 씀", baseVersion: 0 }, maker, config)).toEqual({ kind: "unavailable" });
+        }
+        finally
+        {
+            higgs.down(false);
+        }
+
+        expect(await config.store.driveFileVersions(config.tenantId, await spaceId(), "닿지 않음.md")).toEqual([]);
+        expect(higgs.mainOf(place.drive).has("/닿지 않음.md")).toBe(false);
+    });
+
     it("HIGGS_URL 을 걷은 배포에서 higgs 프로젝트는 native 로 쓰지 않는다", async () =>
     {
         const { higgs: _walked, ...bare } = config;
         const id = await spaceId();
 
-        await expect(writeDriveFile(scope, { path: "걷은 뒤.md", content: "어디에도", baseVersion: 0 }, maker, bare)).rejects.toThrow(HiggsUnavailable);
+        expect(await writeDriveFile(scope, { path: "걷은 뒤.md", content: "어디에도", baseVersion: 0 }, maker, bare)).toEqual({ kind: "unavailable" });
         await expect(writeSpaceFile(id, { path: "걷은 뒤.md", bytes: text("어디에도"), mediaType: "text/markdown" }, author, bare, new Date())).rejects.toThrow(HiggsUnavailable);
         expect(await config.store.readDriveFile(config.tenantId, id, "걷은 뒤.md")).toBeUndefined();
         expect(await config.store.driveFileVersions(config.tenantId, id, "걷은 뒤.md")).toEqual([]);

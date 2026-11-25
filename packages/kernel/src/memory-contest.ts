@@ -55,7 +55,8 @@ export const markContested = async (
 
     if (written?.kind !== "written")
     {
-        return written?.kind === "conflict" ? { kind: "conflict" } : { kind: "denied" };
+        // ⚠ 드라이브에 닿지 못했으면 어긋난 것으로 답해 정리기가 다음에 다시 한다
+        return written?.kind === "conflict" || written?.kind === "unavailable" ? { kind: "conflict" } : { kind: "denied" };
     }
 
     const contest: ContestedClaim = { id, claim: found.claim, existing: found.existing, captureId: found.captureId, proposal, at: now.toISOString() };
@@ -84,7 +85,9 @@ export type ContestResolution =
     | { readonly kind: "denied" }
     /** 사람이 쓴 글이 비었거나 메모리 파일의 규칙에 어긋난다 */
     | { readonly kind: "invalid" }
-    | { readonly kind: "conflict" };
+    | { readonly kind: "conflict" }
+    /** 드라이브에 닿지 못해 쓰지 못했다 */
+    | { readonly kind: "unavailable" };
 
 /** 사람이 충돌 하나를 선택한다. `manual` 이면 `text` 가 새 버전의 글이다 */
 export const resolveContest = async (scope: SpaceScope, path: string, contestId: string, choice: ContestChoice, text: string | undefined, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<ContestResolution> =>
@@ -132,6 +135,8 @@ export const resolveContest = async (scope: SpaceScope, path: string, contestId:
                 return { kind: "conflict" };
             case "invalid":
                 return { kind: "invalid" };
+            case "unavailable":
+                return { kind: "unavailable" };
             default:
                 return { kind: "denied" };
         }

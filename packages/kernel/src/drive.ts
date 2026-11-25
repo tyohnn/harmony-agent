@@ -39,6 +39,7 @@ import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
+import { HiggsUnavailable } from "./higgs";
 import { higgsPathOf } from "./higgs-drive";
 import { captureUpload } from "./memory-capture";
 import { type DriveCaller } from "./drive-access";
@@ -72,6 +73,8 @@ export type DriveWrite =
     | { readonly kind: "written"; readonly version: FileVersion }
     | { readonly kind: "unchanged" }
     | { readonly kind: "conflict" }
+    /** 파일이 Higgs 에 있는 공간인데 Higgs 에 닿지 못했다. 쓴 것이 없으니 잠시 뒤 다시 쓰면 된다 */
+    | { readonly kind: "unavailable" }
     /** 쓸 수 없는 경로 · 크기 · 형식이다. 링크 파일의 내용이 틀렸으면 그 이유(`reason`, 해요체)를 싣는다 */
     | { readonly kind: "invalid"; readonly reason?: string }
     /**
@@ -384,6 +387,7 @@ export const judgeDriveWrite = async (scope: SpaceScope, asked: DriveChange, by:
 /**
  * 파일 하나를 새 버전으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
  * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다. 판정은 `judgeDriveWrite` 다.
+ * Higgs 에 둔 공간인데 Higgs 에 닿지 않으면 `unavailable` 이다(쓴 것이 없다).
  */
 export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
 {
@@ -396,12 +400,26 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
 
     const { write } = judged;
     // ⚠ Higgs 에 둔 공간이어도 판정은 위의 파일 단위 판정 하나다. 바이트 층이 판정을 지난 이 파일만 Higgs 에 넣는다(INV-AGENT-01, `higgs-drive.ts` 의 `JUDGED_WRITE`)
-    const outcome = await writeSpaceFile(write.spaceId, { path: write.path, bytes: write.bytes, mediaType: write.mediaType, ...(write.baseVersion === undefined ? {} : { baseVersion: write.baseVersion }) }, write.granted.caller.author, config, now);
+    // ⚠ Higgs 에 닿지 않으면 던지지 않고 `unavailable` 로 답한다. 부르는 쪽(창구 · 도구 · 정리기)이 그 답을 알리거나 다음에 다시 쓴다
+    const outcome = await writeSpaceFile(write.spaceId, { path: write.path, bytes: write.bytes, mediaType: write.mediaType, ...(write.baseVersion === undefined ? {} : { baseVersion: write.baseVersion }) }, write.granted.caller.author, config, now)
+        .catch((error: unknown) =>
+        {
+            if (error instanceof HiggsUnavailable)
+            {
+                console.error(`[kernel] 드라이브에 쓰지 못했어요. Higgs 에 닿지 않아요(${write.path})`, error.message);
+
+                return "unavailable" as const;
+            }
+
+            throw error;
+        });
 
     switch (outcome)
     {
         case undefined:
             return undefined;
+        case "unavailable":
+            return { kind: "unavailable" };
         case "unchanged":
         case "conflict":
             return { kind: outcome };
