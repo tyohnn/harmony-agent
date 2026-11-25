@@ -60,7 +60,7 @@ export interface ActorNames
     readonly instances: Readonly<Record<string, string>>;
 }
 
-/** 버전을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 고용한 에이전트의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
+/** 버전을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 고용한 에이전트의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」, 드라이브 밖에서 쓴 것은 「외부 변경」이다 */
 export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
 {
     switch (author.type)
@@ -73,6 +73,8 @@ export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
             return "앱";
         case "compiler_actor":
             return "메모리 정리";
+        case "system_actor":
+            return "외부 변경";
     }
 };
 

@@ -74,6 +74,7 @@ const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 
 const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 호출해 writable 이 true 인 공간을 선택하세요.";
 export const WIDER_SPACE = "이 공간은 지금 세션보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 세션의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
+const DRIVE_UNAVAILABLE = "드라이브에 연결하지 못해 쓰지 못했어요. 쓴 것은 없으니 잠시 뒤 다시 써 주세요.";
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 버전을 읽고, 그 버전 번호를 baseVersion 으로 주어 다시 쓰세요.";
 const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
 
@@ -174,6 +175,8 @@ export const driveWrite = defineTool({
                 return fail(written.wider === true ? WIDER_SPACE : DENIED);
             case "conflict":
                 return fail(CONFLICT);
+            case "unavailable":
+                return fail(DRIVE_UNAVAILABLE);
             case "invalid":
                 return fail(written.reason ?? INVALID);
         }

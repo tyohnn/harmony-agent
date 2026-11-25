@@ -1,8 +1,8 @@
-import { sameBody, sameScope, type DriveBody, type DriveFile, type DriveSpace, type FileVersion, type SpaceScope } from "./drive";
+import { bodyMediaType, bodySize, sameBody, sameScope, writtenBody, type DriveBody, type DriveFile, type DriveSpace, type FileVersion, type SpaceScope } from "./drive";
 import { ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "getSpaceById" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 /**
  * 메모리 DB 의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 버전을 따로 둔다.
@@ -59,6 +59,26 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
 
             return found === undefined ? undefined : structuredClone(found);
         },
+        getSpaceById: async (tenantId, spaceId) =>
+        {
+            const found = ofTenant(state.spaces, tenantId, spaceId);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        setIndexedCommit: async (tenantId, spaceId, expected, next) =>
+        {
+            const found = ofTenant(state.spaces, tenantId, spaceId);
+
+            if (found === undefined || found.indexedCommit !== expected)
+            {
+                return false;
+            }
+
+            state.spaces[spaceId] = { ...found, indexedCommit: next };
+            save();
+
+            return true;
+        },
         listDriveFiles: async (tenantId, spaceId) =>
             Object.values(filesOf(tenantId, spaceId))
                 // ⚠ 글자 값의 차례로 늘어놓는다. Postgres DB 의 `collate "C"` 와 같은 차례다
@@ -84,7 +104,7 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             const past = log.filter((version) => version.path === change.path);
             const current = past.length;
             const fileId = past.at(-1)?.fileId ?? change.fileId;
-            const body: DriveBody | null = change.blob === null ? null : { kind: "stored", blob: structuredClone(change.blob) };
+            const body: DriveBody | null = change.blob === null ? null : writtenBody(structuredClone(change.blob));
 
             if (change.baseVersion !== undefined && change.baseVersion !== current)
             {
@@ -108,7 +128,7 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
                 createdAt: change.now,
             };
 
-            if (change.blob === null || body === null)
+            if (body === null)
             {
                 delete files[change.path];
 
@@ -126,8 +146,8 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
                     path: change.path,
                     body,
                     version: version.version,
-                    size: change.blob.size,
-                    mediaType: change.blob.mediaType,
+                    size: bodySize(body),
+                    mediaType: bodyMediaType(body, change.path),
                     author: structuredClone(change.author),
                     updatedAt: change.now,
                     ...(change.meta === undefined ? {} : { meta: structuredClone(change.meta) }),

@@ -1,4 +1,4 @@
-export { eachTenant, installByteStore, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
+export { eachTenant, installByteStore, installHiggs, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
 export { changeBus, followLog, installChangeBus, loggingStore, memoryChangeBus } from "./changes";
 export type { ChangeBus } from "./changes";
@@ -198,3 +198,5 @@ export { sessionStats, statOf } from "./session-stats";
 export type { SessionStat } from "./session-stats";
 export { completeGithubInstall, githubApp, githubInstallUrl, githubStatus, listInstalledRepositories, removeGithubInstall, type GithubApp, type GithubStatus, type InstallOutcome, type InstalledRepository, type RepositoryList } from "./github-app";
 export { githubWebhook } from "./github-webhook";
+export { higgsInstallFromEnv, HiggsUnavailable } from "./higgs";
+export type { HiggsInstall } from "./higgs";

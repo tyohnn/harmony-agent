@@ -1,9 +1,9 @@
-import { channelOfSpace, composeMemory, frontmatterOf, indexWriter, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type PlacedMemory, type MemoryPlace } from "@os-playground/agents";
+import { channelOfSpace, composeMemory, frontmatterOf, indexWriter, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type PlacedMemory, type MemoryPlace, type SpaceScope } from "@os-playground/agents";
 
 import { rangeOfSession } from "./access";
 import { readChannelFile, writeChannelFile } from "./channel-context";
 import type { KernelConfig } from "./config";
-import { listSpace, readDriveFile, type DriveCaller } from "./drive";
+import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { moveOldMemory } from "./memory-move";
 import { errorText } from "./failure";
 
@@ -54,6 +54,26 @@ const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Pro
     }
 };
 
+/**
+ * 자리 하나의 `memory/MEMORY.md` 가운데 세션에 실을 글. 없으면 `undefined` 다.
+ *
+ * ⚠ 지금 버전을 시스템(`system_actor`)이 적었으면 바깥에서 Higgs 에 쓴 것이라 싣지 않고, 이 서버로 쓴 마지막 버전을 싣는다. MEMORY.md 는 시스템 프롬프트에
+ *    들어가므로 드라이브의 판정을 지나지 않은 글이 지시가 되지 않게 한다. 이 서버로 쓴 버전이 없거나 그 버전이 삭제면 싣지 않는다.
+ */
+export const memoryIndex = async (space: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
+{
+    const current = await readDriveFile(space, MEMORY_INDEX, by, config);
+
+    if (current === undefined || current.author.type !== "system_actor")
+    {
+        return current?.content ?? undefined;
+    }
+
+    const trusted = ((await driveFileHistory(space, MEMORY_INDEX, by, config)) ?? []).filter((version) => version.author.type !== "system_actor").at(-1);
+
+    return trusted === undefined || trusted.operation === "deleted" ? undefined : (await readDriveFile(space, MEMORY_INDEX, by, config, trusted.version))?.content ?? undefined;
+};
+
 /** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
 const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
 {
@@ -64,7 +84,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig,
 
     const entries = (await listSpace(place.space, by, config)) ?? [];
     const own = entries.filter((entry) => entry.shared === undefined);
-    const index = own.some((entry) => entry.path === MEMORY_INDEX) ? (await readDriveFile(place.space, MEMORY_INDEX, by, config))?.content ?? undefined : undefined;
+    const index = own.some((entry) => entry.path === MEMORY_INDEX) ? await memoryIndex(place.space, by, config) : undefined;
     const files = await Promise.all(own.filter((entry) => isMemoryFile(entry.path)).map(async (entry) =>
     {
         if (entry.meta !== undefined)

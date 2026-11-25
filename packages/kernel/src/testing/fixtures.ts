@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { blankConfig, type ChannelVisibility, type Project } from "@os-playground/agents";
 
-import { ensureTenant, personOf, type KernelConfig } from "../config";
+import { driveBackendOf, ensureTenant, personOf, type KernelConfig } from "../config";
 import { openProject } from "../projects";
 import type { StartedSession } from "../turns";
 
@@ -92,6 +92,7 @@ export const projectMadeBy = async (
         coordinator: { type: "instance", instanceId: spec.coordinator },
         visibility: spec.visibility ?? "public",
         purpose: "",
+        ...driveBackendOf(config),
     });
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: id }, createdAt: now });
 

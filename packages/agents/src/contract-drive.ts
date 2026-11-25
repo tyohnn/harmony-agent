@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { coordinatorIn, makerIn, projectIn } from "./contract-fixtures";
-import type { DriveBody, FileAuthor } from "./drive";
+import type { DriveBody, FileAuthor, HiggsBody } from "./drive";
 import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
@@ -30,6 +30,10 @@ const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => (
     sha256: fakeSha(text),
     mediaType,
 });
+
+/** Higgs 에 둔 바이트의 자리. 해시는 흉내다 */
+const higgs = (commit: string, text: string, mediaType: string = "text/csv"): HiggsBody =>
+    ({ kind: "higgs", commit, hash: fakeSha(text), size: new TextEncoder().encode(text).length, mediaType });
 
 /** 버전의 몸이 그 글의 자리인가 */
 const holds = (body: DriveBody | null | undefined, text: string): boolean => body?.kind === "stored" && body.blob.sha256 === fakeSha(text);
@@ -66,6 +70,27 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: id() }, createdAt: at(1) })).toBeUndefined();
         expect(await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: theirs?.id ?? "" }, createdAt: at(1) })).toBeUndefined();
         expect(await store.getSpace(b, { kind: "project", projectId: team.id })).toBeUndefined();
+    });
+
+    it("공간은 번호로도 읽고, 없는 번호와 uuid 꼴이 아닌 번호는 없는 것으로 답한다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "번호로 읽기");
+        const space = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
+
+        expect(await store.getSpaceById(a, space?.id ?? "")).toEqual(space);
+        expect(await store.getSpaceById(a, id())).toBeUndefined();
+        expect(await store.getSpaceById(a, "공간")).toBeUndefined();
+    });
+
+    it("두 조직: DriveStore.getSpaceById 는 다른 조직의 공간 번호로 읽지 못한다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "남이 읽기");
+        const space = await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(1) });
+
+        expect(await store.getSpaceById(b, space?.id ?? "")).toBeUndefined();
+        expect(await store.getSpaceById(a, space?.id ?? "")).toMatchObject({ tenantId: a, scope: { kind: "project", projectId: team.id } });
     });
 
     it("파일을 쓰고 고치고 삭제할 때마다 버전 번호가 하나씩 오르고, 삭제한 파일을 다시 쓰면 번호가 이어지며, 누가 썼는지가 버전에 남는다", async () =>
@@ -181,5 +206,69 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await store.readDriveFile(b, mine, "a.md")).toBeUndefined();
         expect(await store.driveFileVersions(b, mine, "a.md")).toEqual([]);
         expect(await store.writeDriveFile(b, mine, { id: id(), fileId: id(), path: "a.md", blob: blob("덮어쓰기"), author: person, now: at(2) })).toBeUndefined();
+    });
+
+    it("Higgs 에 둔 버전은 commit · 해시 · 크기 · 형식을 받은 그대로 지금 파일 · 목록 · 내력에 돌려준다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "Higgs");
+        const spaceId = (await store.ensureSpace(a, { id: id(), scope: { kind: "project", projectId: team.id }, createdAt: at(0) }))?.id ?? "";
+        const first = higgs("c1", "이름,값\n가,1\n");
+        const second = higgs("c2", "이름,값\n가,2\n");
+
+        expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "표.csv", blob: first, author: session, now: at(1) })).toMatchObject({ version: 1, operation: "created", body: first });
+        expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "표.csv", blob: second, author: session, now: at(2), baseVersion: 1 })).toMatchObject({ version: 2, operation: "modified", body: second });
+        expect(await store.readDriveFile(a, spaceId, "표.csv")).toMatchObject({ version: 2, size: second.size, mediaType: "text/csv", body: second });
+        expect(await store.listDriveFiles(a, spaceId)).toEqual([{ spaceId, fileId: expect.any(String), path: "표.csv", version: 2, size: second.size, mediaType: "text/csv", author: session, updatedAt: at(2) }]);
+        expect((await store.driveFileVersions(a, spaceId, "표.csv")).map((version) => version.body)).toEqual([first, second]);
+        expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "표.csv", blob: null, author: session, now: at(3) })).toMatchObject({ version: 3, operation: "deleted", body: null });
+    });
+
+    it("Higgs 의 몸은 해시와 형식이 같으면 다른 commit 이어도 바뀌지 않은 쓰기이고, 바이트 저장소의 몸과는 늘 다르다", async () =>
+    {
+        const store = await ready();
+        const spaceId = await orgSpace(store, a);
+        const write = (body: DriveBlob | HiggsBody, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "표.csv", blob: body, author: person, now: at(minute) });
+
+        expect(await write(higgs("c1", "가"), 1)).toMatchObject({ version: 1 });
+        expect(await write(higgs("c2", "가"), 2)).toBe("unchanged");
+        expect(await write(higgs("c3", "가", "text/plain"), 3)).toMatchObject({ version: 2 });
+        expect(await write(blob("가", "text/plain"), 4)).toMatchObject({ version: 3, body: { kind: "stored" } });
+        expect(await write(higgs("c4", "가", "text/plain"), 5)).toMatchObject({ version: 4, body: { kind: "higgs", commit: "c4" } });
+        expect((await store.readDriveFile(a, spaceId, "표.csv"))?.body).toEqual(higgs("c4", "가", "text/plain"));
+    });
+
+    it("공간의 색인 커서는 처음에 없고, 지금 값과 기대한 값이 같을 때만 바뀌며, 바뀐 값을 공간과 함께 돌려준다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "색인");
+        const scope = { kind: "project", projectId: team.id } as const;
+        const space = await store.ensureSpace(a, { id: id(), scope, createdAt: at(0) });
+        const spaceId = space?.id ?? "";
+
+        expect(space).not.toHaveProperty("indexedCommit");
+        expect(await store.setIndexedCommit(a, spaceId, "c0", "c1")).toBe(false);
+        expect(await store.setIndexedCommit(a, spaceId, undefined, "c1")).toBe(true);
+        expect((await store.getSpace(a, scope))?.indexedCommit).toBe("c1");
+        expect(await store.setIndexedCommit(a, spaceId, undefined, "c2")).toBe(false);
+        expect(await store.setIndexedCommit(a, spaceId, "c1", "c2")).toBe(true);
+        expect(await store.setIndexedCommit(a, spaceId, "c1", "c3")).toBe(false);
+        expect(await store.ensureSpace(a, { id: id(), scope, createdAt: at(1) })).toMatchObject({ id: spaceId, indexedCommit: "c2" });
+        expect(await store.setIndexedCommit(a, id(), undefined, "c1")).toBe(false);
+    });
+
+    it("두 조직: DriveStore.setIndexedCommit 은 다른 조직의 공간 번호로는 바꾸지 못하고, 그 공간의 커서는 그대로다", async () =>
+    {
+        const store = await ready();
+        const team = await projectIn(store, a, "색인");
+        const scope = { kind: "project", projectId: team.id } as const;
+        const spaceId = (await store.ensureSpace(a, { id: id(), scope, createdAt: at(0) }))?.id ?? "";
+
+        expect(await store.setIndexedCommit(b, spaceId, undefined, "남의 것")).toBe(false);
+        expect(await store.getSpace(a, scope)).not.toHaveProperty("indexedCommit");
+        expect(await store.setIndexedCommit(a, spaceId, undefined, "c1")).toBe(true);
+        expect(await store.setIndexedCommit(b, spaceId, "c1", "남의 것")).toBe(false);
+        expect((await store.getSpace(a, scope))?.indexedCommit).toBe("c1");
+        expect(await store.getSpace(b, scope)).toBeUndefined();
     });
 };

@@ -27,6 +27,7 @@ const repoRoot = join(here, "..", "..", "..");
 /** 카탈로그와 그 카탈로그만 선언할 수 있는 접두사 */
 const CATALOGS = [
     { file: join(repoRoot, "packages/shared/src/invariants/requirements.ts"), prefix: "REQ-" },
+    { file: join(repoRoot, "packages/agents/src/invariants.ts"), prefix: "INV-AGENT-" },
 ];
 
 /**

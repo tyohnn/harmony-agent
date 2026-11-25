@@ -1,5 +1,5 @@
 import { inTenant, ofTenant, type LedgerState, type StoredProject } from "./ledger";
-import type { Project, Store } from "./store";
+import type { NewProject, Project, Store } from "./store";
 import { sameActor, visibilityOf } from "./roster";
 
 export type ProjectLedger = Pick<Store, "createProject" | "ensureDefaultProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator" | "removeFromProject">;
@@ -26,6 +26,14 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
         return found === undefined ? undefined : withStaffing(found);
     };
 
+    /** 받은 프로젝트를 줄로. 드라이브를 어디에 두는지는 `higgs` 일 때만 칸을 둔다(칸이 없으면 native) */
+    const rowOf = (tenantId: string, project: NewProject): StoredProject =>
+    {
+        const { driveBackend, ...rest } = project;
+
+        return { ...rest, tenantId, messages: [], visibility: project.visibility ?? "public", ...(driveBackend === "higgs" ? { driveBackend } : {}) };
+    };
+
     const replace = (id: string, next: StoredProject): void =>
     {
         state.projects[id] = next;
@@ -43,7 +51,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
                 return undefined;
             }
 
-            state.projects[project.id] = { ...project, tenantId, messages: [], visibility: project.visibility ?? "public" };
+            state.projects[project.id] = rowOf(tenantId, project);
             state.invitees[project.id] = [];
             save();
 
@@ -63,7 +71,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
                 return undefined;
             }
 
-            state.projects[project.id] = { ...project, tenantId, messages: [], visibility: project.visibility ?? "public", isDefault: true };
+            state.projects[project.id] = { ...rowOf(tenantId, project), isDefault: true };
             state.invitees[project.id] = [];
             save();
 

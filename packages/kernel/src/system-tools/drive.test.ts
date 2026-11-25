@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { localConfig } from "../config";
+import { localConfig, type KernelConfig } from "../config";
+import { fakeHiggs } from "../testing/fake-higgs";
 import { hireInLedger, ledProjectInLedger, sessionInLedger } from "../testing/fixtures";
 import { DRIVE_TOOLS } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
@@ -148,5 +149,26 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.read", { space: "team:마케팅", path: "a.md" }, copy)).toEqual(rejected);
         expect(await call("drive.read", { space: spaces.project, path: "" }, copy)).toEqual(rejected);
         expect(await call("drive.write", { space: spaces.project, path: "a.md" }, copy)).toEqual(rejected);
+    });
+
+    it("파일이 있는 Higgs 에 닿지 않으면 쓰지 않고, 쓴 것이 없으니 잠시 뒤 다시 쓰라고 알린다", async () =>
+    {
+        const higgs = fakeHiggs();
+        const withHiggs: KernelConfig = { ...config, higgs: { spaces: higgs, prefix: "test-" } };
+        const project = `project:${await ledProjectInLedger(withHiggs, "Higgs 캠페인", { coordinator: cast.lead, invitees: [cast.copy] })}`;
+        const copy = await as(cast.copy);
+
+        higgs.down(true);
+
+        try
+        {
+            expect(await tool("drive.write").call({ space: project, path: "카피.md", content: "가을", baseVersion: 0 }, copy, withHiggs)).toEqual({ ok: false, message: expect.stringContaining("드라이브에 연결하지 못해") });
+        }
+        finally
+        {
+            higgs.down(false);
+        }
+
+        expect(await tool("drive.history").call({ space: project, path: "카피.md" }, copy, withHiggs)).toMatchObject({ ok: true, data: { versions: [] } });
     });
 });

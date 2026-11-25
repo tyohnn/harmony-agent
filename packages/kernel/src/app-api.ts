@@ -41,7 +41,7 @@ export interface AppCaller
     readonly token: string;
 }
 
-export type AppApiStatus = 400 | 401 | 403 | 404 | 409 | 413;
+export type AppApiStatus = 400 | 401 | 403 | 404 | 409 | 413 | 503;
 
 export type AppApiResult =
     | { readonly ok: true; readonly status: 200 | 201; readonly value: Readonly<Record<string, unknown>> }
@@ -58,6 +58,9 @@ const fail = (status: AppApiStatus, error: string, permission?: AppPermission): 
 const ok = (value: Readonly<Record<string, unknown>>, status: 200 | 201 = 200): AppApiResult => ({ ok: true, status, value });
 
 const NO_DEPLOYMENT = "고용한 에이전트가 연 세션에서만 쓸 수 있어요.";
+
+/** 드라이브에 닿지 못해 쓰지 못했다. 쓴 것이 없으니 잠시 뒤 같은 부름을 다시 보내면 된다 */
+const DRIVE_UNAVAILABLE = "드라이브에 연결하지 못해 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 
 /**
  * 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06, 사람의 결정). 앱 폴더(`memory/apps/<앱>/`)도 메모리 파일이라 그 고용한 에이전트의 모든
@@ -199,6 +202,8 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
                 return fail(403, AGENT_MEMORY_LOCKED);
             case undefined:
                 return read.value.content === null ? ok({ path, unchanged: true }) : fail(409, NO_DEPLOYMENT);
+            case "unavailable":
+                return fail(503, DRIVE_UNAVAILABLE);
             case "conflict":
             case "invalid":
                 return fail(400, "메모리 경로는 앱 폴더 안의 상대 경로로 적어 주세요. 예: preferences.md");
@@ -284,6 +289,8 @@ export const appDriveWrite = async (caller: AppCaller, body: unknown, config: Ke
                 return fail(400, written.reason ?? "경로는 공간 안의 상대 경로로, 내용은 4MB 안으로 보내 주세요.");
             case "conflict":
                 return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 버전을 다시 읽고 써 주세요.");
+            case "unavailable":
+                return fail(503, DRIVE_UNAVAILABLE);
             case "unchanged":
                 return ok({ space, path, unchanged: true });
             case "written":

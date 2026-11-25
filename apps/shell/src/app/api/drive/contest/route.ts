@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { CONTEST_CHOICES } from "@os-playground/agents";
 import { resolveContest } from "@os-playground/kernel";
 
-import { callerOf, NO_SPACE, spaceOf } from "../../_lib/drive";
+import { callerOf, NO_SPACE, spaceOf, UNAVAILABLE } from "../../_lib/drive";
 import { asPerson } from "../../_lib/kernel";
 
 /**
@@ -43,5 +43,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             return Response.json({ error: "고친 내용 맨 앞에 이름과 설명을 달아 주세요." }, { status: 400 });
         case "conflict":
             return Response.json({ error: "그사이 다른 곳에서 고쳤어요. 새로 불러와 다시 선택해 주세요." }, { status: 409 });
+        case "unavailable":
+            return UNAVAILABLE();
     }
 });

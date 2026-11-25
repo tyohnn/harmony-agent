@@ -19,6 +19,7 @@ import {
 } from "@os-playground/agents";
 import { type KernelConfig } from "./config";
 import { errorText } from "./failure";
+import { higgsBytes, higgsPlaceOfSpace, reachable, writeHiggsFile } from "./higgs-drive";
 
 /**
  * 드라이브 파일의 바이트. DB 는 버전마다 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
@@ -84,6 +85,18 @@ const bytesOf = async (version: { readonly id: string; readonly spaceId: string;
         await moveInline({ ...version, text: body.text }, bodyMediaType(body, version.path), config);
 
         return encoder.encode(body.text);
+    }
+
+    // ⚠ Higgs 에 둔 버전의 바이트는 바이트 저장소에 없다. 그 버전의 commit 에 연 Higgs 세션으로 읽는다(`higgs-drive.ts`).
+    //    Higgs 에 닿지 않으면 바이트를 잃은 버전처럼 없는 것으로 답하고 서버 기록에 남긴다
+    if (body.kind === "higgs")
+    {
+        return higgsBytes(version.spaceId, version.path, body, config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] Higgs 에서 버전의 바이트를 읽지 못했어요(${version.spaceId} · ${version.path}): ${errorText(error)}`);
+
+            return undefined;
+        });
     }
 
     const bytes = await config.bytes.get(body.blob.key);
@@ -165,9 +178,19 @@ export interface SpaceFileChange
  * 공간에 파일 하나를 새 버전으로 쓴다. DB 의 답을 그대로 돌려준다(새 버전 · `unchanged` · `conflict` · 없는 공간은 `undefined`).
  *
  * ⚠ 판정하지 않는다. 경로와 크기도 호출하는 쪽이 이미 쟀다.
+ * ⚠ Higgs 에 둔 공간이면 Higgs 에 commit 한다(`higgs-drive.ts`). 판정은 드라이브 API 가 먼저 했거나, 커널이 스스로 쓰는 길(채널의 문맥 · 옛 메모리
+ *    옮기기)이다.
  */
 export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, author: FileAuthor, config: KernelConfig, now: Date): Promise<FileVersion | "unchanged" | "conflict" | undefined> =>
 {
+    // ⚠ Higgs 에 둔 공간은 Higgs 에 commit 하고 색인을 맞춘다. Higgs 를 걷은 배포면 멈춘다(native 로 쓰지 않는다)
+    const higgs = reachable(await higgsPlaceOfSpace(spaceId, config));
+
+    if (higgs !== undefined)
+    {
+        return writeHiggsFile(higgs, spaceId, change, author, config, now);
+    }
+
     const current = await config.store.readDriveFile(config.tenantId, spaceId, change.path);
 
     if (current?.body.kind === "inline")

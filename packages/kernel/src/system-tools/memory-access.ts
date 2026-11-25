@@ -46,6 +46,7 @@ const WIDER_MEMORY = "이 메모리는 지금 세션보다 보는 사람이 많�
  */
 export const AGENT_MEMORY_READONLY = "에이전트 메모리는 세션에서 고칠 수 없어요. 프로젝트의 메모리에 적어 주세요. (/memories/agent 는 읽기 전용, /memories/project)";
 const DENIED = "이 메모리 자리에는 쓸 수 없어요. 읽기만 할 수 있는 자리예요.";
+const UNAVAILABLE = "드라이브에 연결하지 못해 메모리를 쓰지 못했어요. 쓴 것은 없으니 잠시 뒤 다시 써 주세요.";
 const CONFLICT = "그사이 누군가 이 메모리를 고쳤어요. 지금 내용을 읽고 다시 고쳐 주세요. (memory_view)";
 export const EXISTS = "옮길 자리에 이미 파일이 있어요. 다른 경로를 선택하거나 그 파일을 먼저 삭제해 주세요.";
 export const FOLDER = "폴더는 삭제하지 않아요. 파일을 하나씩 삭제해 주세요.";
@@ -142,6 +143,8 @@ export const writtenOutcome = (written: DriveWrite | undefined, place: MemoryPla
             return fail(written.index === true ? NOT_COORDINATOR : written.wider === true ? WIDER_MEMORY : DENIED);
         case "conflict":
             return fail(CONFLICT);
+        case "unavailable":
+            return fail(UNAVAILABLE);
         case "invalid":
             return fail(TOO_LARGE);
     }

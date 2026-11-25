@@ -11,6 +11,8 @@ import { localConfig, personOf, type KernelConfig } from "./config";
 import { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
 import { ensureHarmony, harmonyOf } from "./harmony";
 import { forgetSessions } from "./registry";
+import { ensureDefaultProject } from "./default-projects";
+import { fakeHiggs } from "./testing/fake-higgs";
 import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 let root = "";
@@ -201,5 +203,26 @@ describe("코디네이터의 대화", () =>
             "정리 스레드가 끝났어요. README 를 고쳤어요.",
             "오타 스레드가 승인을 기다려요. 스레드에서 「허용」이 보이면 눌러 주세요.",
         ]);
+    });
+});
+
+describe("프로젝트의 드라이브 자리", () =>
+{
+    it("Higgs 를 켠 배포에서 새로 만든 프로젝트는 higgs 이고, 옛 프로젝트는 native 그대로다", async () =>
+    {
+        const before = await projectInLedger("Higgs 전", config);
+        const withHiggs: KernelConfig = { ...config, higgs: { spaces: fakeHiggs(), prefix: "test-" } };
+        const after = await projectInLedger("Higgs 뒤", withHiggs);
+        const newcomer = "00000000-0000-4000-8000-0000000003f1";
+
+        await config.store.ensureMember(config.tenantId, { userId: newcomer, role: "member", name: "새로 온 사람" });
+
+        const own = await ensureDefaultProject(withHiggs, newcomer, new Date());
+
+        expect(before.driveBackend).toBeUndefined();
+        expect(after.driveBackend).toBe("higgs");
+        expect(own?.driveBackend).toBe("higgs");
+        expect((await getProject(before.id, withHiggs))?.driveBackend).toBeUndefined();
+        expect((await getProject(after.id, config))?.driveBackend).toBe("higgs");
     });
 });

@@ -1,4 +1,4 @@
-import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveFileMeta, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
+import { mediaTypeOf, sameBody, writtenBody, type DriveBlob, type DriveBody, type HiggsBody, type DriveEntry, type DriveFile, type DriveFileMeta, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -9,6 +9,8 @@ import { iso, type Database } from "./postgres-db";
  * ⚠ 버전 번호는 그 경로에 쌓인 버전의 가장 큰 번호 다음이다. 삭제한 것도 버전 하나라서 다시 쓰면 번호가 이어진다.
  * ⚠ 줄은 바이트 대신 그 자리(`blob_key` · `size` · `sha256` · `media_type`)를 든다. 옮기기 전의 줄은 글(`content`)을 들고 있고, 그 글로 읽힌다
  *    (`20261105970000_drive_bytes.sql`). 같은 내용인지는 해시와 형식으로 잰다.
+ * ⚠ Higgs 에 둔 공간의 줄은 Higgs 의 자리(`higgs_commit` · `higgs_hash` · `size` · `media_type`)를 든다(`20261125000000_higgs_drive.sql`). 같은 내용인지는 Higgs 의 해시와 형식으로 잰다.
+ * ⚠ 공간의 색인 커서(`indexed_commit`)는 비교 후 교체 한 문장으로만 바꾼다.
  */
 interface SpaceRow
 {
@@ -19,9 +21,10 @@ interface SpaceRow
     agent_instance_id: string | null;
     user_id: string | null;
     created_at: Date;
+    indexed_commit: string | null;
 }
 
-/** 몸의 칸. 옮긴 줄은 자리의 넷을, 옮기기 전의 줄은 글을, 삭제한 버전은 아무것도 들지 않는다 */
+/** 몸의 칸. 옮긴 줄은 자리의 넷을, 옮기기 전의 줄은 글을, Higgs 의 줄은 commit · 해시 · 크기 · 형식을, 삭제한 버전은 아무것도 들지 않는다 */
 interface BodyRow
 {
     content: string | null;
@@ -29,6 +32,8 @@ interface BodyRow
     size: number | null;
     sha256: string | null;
     media_type: string | null;
+    higgs_commit: string | null;
+    higgs_hash: string | null;
 }
 
 export interface EntryRow
@@ -66,12 +71,28 @@ const toBody = (row: BodyRow): DriveBody | null =>
         return { kind: "stored", blob: { key: row.blob_key, size: row.size ?? 0, sha256: row.sha256 ?? "", mediaType: row.media_type ?? "application/octet-stream" } };
     }
 
+    if (row.higgs_commit !== null)
+    {
+        return { kind: "higgs", commit: row.higgs_commit, hash: row.higgs_hash ?? "", size: row.size ?? 0, mediaType: row.media_type ?? "application/octet-stream" };
+    }
+
     return row.content === null ? null : { kind: "inline", text: row.content };
 };
 
 /** 자리를 질의의 칸 넷으로. 삭제할 때는 모두 비운다 */
 const blobValues = (blob: DriveBlob | null): readonly [string | null, number | null, string | null, string | null] =>
     blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
+
+/** 쓰기가 받은 자리를 질의의 칸 여섯(`blob_key` · `size` · `sha256` · `media_type` · `higgs_commit` · `higgs_hash`)으로. 삭제할 때는 모두 비운다 */
+const writeValues = (blob: DriveBlob | HiggsBody | null): readonly [string | null, number | null, string | null, string | null, string | null, string | null] =>
+{
+    if (blob === null)
+    {
+        return [null, null, null, null, null, null];
+    }
+
+    return "kind" in blob ? [null, blob.size, null, blob.mediaType, blob.commit, blob.hash] : [...blobValues(blob), null, null];
+};
 
 /** 공간의 칸을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
 export const toScope = (row: Pick<SpaceRow, "kind" | "project_id" | "agent_instance_id" | "user_id">): SpaceScope =>
@@ -89,7 +110,8 @@ export const toScope = (row: Pick<SpaceRow, "kind" | "project_id" | "agent_insta
     }
 };
 
-const toSpace = (row: SpaceRow): DriveSpace => ({ id: row.id, tenantId: row.tenant_id, scope: toScope(row), createdAt: iso(row.created_at) });
+const toSpace = (row: SpaceRow): DriveSpace =>
+    ({ id: row.id, tenantId: row.tenant_id, scope: toScope(row), createdAt: iso(row.created_at), ...(row.indexed_commit === null ? {} : { indexedCommit: row.indexed_commit }) });
 
 export const toEntry = (row: EntryRow): DriveEntry =>
     ({
@@ -128,14 +150,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const askable = (values: ReadonlyArray<string | null>): boolean => values.slice(1).every((value) => value === null || UUID.test(value));
 
-const SPACE_BY_SCOPE = `select id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at from os.drive_space
+const SPACE_COLUMNS = "id, tenant_id, kind, project_id, agent_instance_id, user_id, created_at, indexed_commit";
+
+const SPACE_BY_SCOPE = `select ${SPACE_COLUMNS} from os.drive_space
     where tenant_id = $1 and kind = $2 and project_id is not distinct from $3::uuid and agent_instance_id is not distinct from $4::uuid and user_id is not distinct from $5::uuid`;
 
 const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at, meta";
 
-const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, author, updated_at, meta";
+const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, higgs_commit, higgs_hash, author, updated_at, meta";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "getSpaceById" | "setIndexedCommit" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 {
@@ -178,6 +202,18 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             return spaceOf(tenantId, space.scope);
         },
         getSpace: spaceOf,
+        getSpaceById: async (tenantId, spaceId) =>
+        {
+            const [row] = UUID.test(spaceId) ? await rows<SpaceRow>(`select ${SPACE_COLUMNS} from os.drive_space where tenant_id = $1 and id = $2`, [tenantId, spaceId]) : [];
+
+            return row === undefined ? undefined : toSpace(row);
+        },
+        setIndexedCommit: async (tenantId, spaceId, expected, next) =>
+            UUID.test(spaceId)
+            && (await rows<{ id: string }>(
+                "update os.drive_space set indexed_commit = $4 where tenant_id = $1 and id = $2 and indexed_commit is not distinct from $3 returning id",
+                [tenantId, spaceId, expected ?? null, next],
+            )).length > 0,
         listDriveFiles: async (tenantId, spaceId) =>
             (await rows<EntryRow>(`select ${ENTRY_COLUMNS} from os.drive_file where tenant_id = $1 and space_id = $2 order by path collate "C"`, [tenantId, spaceId])).map(toEntry),
         readDriveFile: async (tenantId, spaceId, path) =>
@@ -198,7 +234,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
                 return undefined;
             }
 
-            const before = (await client.query<BodyRow>("select content, blob_key, size, sha256, media_type from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
+            const before = (await client.query<BodyRow>("select content, blob_key, size, sha256, media_type, higgs_commit, higgs_hash from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
             const last = (await client.query<{ version: number; file_id: string | null }>(
                 "select coalesce(max(version), 0)::integer as version, (array_agg(file_id order by version desc))[1] as file_id from os.drive_file_version where space_id = $1 and path = $2",
                 [spaceId, change.path],
@@ -211,7 +247,8 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
                 return "conflict" as const;
             }
 
-            const same = before !== undefined && change.blob !== null && before.blob_key !== null && before.sha256 === change.blob.sha256 && before.media_type === change.blob.mediaType;
+            const beforeBody = before === undefined ? null : toBody(before);
+            const same = beforeBody !== null && change.blob !== null && sameBody(beforeBody, writtenBody(change.blob));
 
             if ((before === undefined && change.blob === null) || same)
             {
@@ -220,7 +257,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             const version = current + 1;
             const author = JSON.stringify(change.author);
-            const blob = blobValues(change.blob);
+            const blob = writeValues(change.blob);
 
             if (change.blob === null)
             {
@@ -229,17 +266,18 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             else
             {
                 await client.query(
-                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at, meta) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11, $12)
+                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, higgs_commit, higgs_hash, version, author, updated_at, meta)
+                     values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                      on conflict (space_id, path) do update set content = null, blob_key = excluded.blob_key, size = excluded.size, sha256 = excluded.sha256, media_type = excluded.media_type,
-                         version = excluded.version, author = excluded.author, updated_at = excluded.updated_at, meta = excluded.meta`,
+                         higgs_commit = excluded.higgs_commit, higgs_hash = excluded.higgs_hash, version = excluded.version, author = excluded.author, updated_at = excluded.updated_at, meta = excluded.meta`,
                     [spaceId, tenantId, fileId, change.path, ...blob, version, author, change.now, change.meta === undefined ? null : JSON.stringify(change.meta)],
                 );
             }
 
             const operation: FileVersion["operation"] = change.blob === null ? "deleted" : before === undefined ? "created" : "modified";
             const row = (await client.query<VersionRow>(
-                `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, blob_key, size, sha256, media_type, author, created_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, null, $8, $9, $10, $11, $12, $13) returning *`,
+                `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, blob_key, size, sha256, media_type, higgs_commit, higgs_hash, author, created_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, null, $8, $9, $10, $11, $12, $13, $14, $15) returning *`,
                 [change.id, spaceId, tenantId, fileId, change.path, version, operation, ...blob, author, change.now],
             )).rows[0];
 

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import pg from "pg";
@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { coordinatorIn, projectIn } from "@os-playground/agents/contract";
 
+import { migrationsBefore } from "./migrations-before";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
@@ -58,7 +59,7 @@ beforeAll(async () =>
     {
         await scratch.query(readFileSync(STUB, "utf8"));
 
-        for (const file of readdirSync(MIGRATIONS).filter((each) => each.endsWith(".sql") && each < DROP).sort())
+        for (const file of migrationsBefore(MIGRATIONS, DROP))
         {
             await scratch.query(readFileSync(join(MIGRATIONS, file), "utf8"));
         }

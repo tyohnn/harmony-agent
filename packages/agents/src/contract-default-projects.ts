@@ -64,6 +64,19 @@ export const defaultProjectContract = (ready: () => Promise<Store>, a: string, b
         expect(await store.ensureDefaultProject(a, draft(me, harmony))).toMatchObject({ isDefault: true, createdBy: me });
     });
 
+    it("기본 프로젝트도 드라이브를 어디에 두는지 세울 때 적고, 적지 않으면 native 다. 있던 기본 프로젝트를 돌려줄 때는 받은 값을 버린다", async () =>
+    {
+        const store = await ready();
+        const harmony = await coordinatorIn(store, a, "하모니");
+        const me = await makerIn(store, a, "나");
+        const peer = await makerIn(store, a, "동료");
+        const mine = await store.ensureDefaultProject(a, { ...draft(me, harmony), driveBackend: "higgs" });
+
+        expect(mine).toMatchObject({ isDefault: true, driveBackend: "higgs" });
+        expect(await store.ensureDefaultProject(a, { ...draft(me, harmony), driveBackend: "native" })).toMatchObject({ id: mine?.id, driveBackend: "higgs" });
+        expect(await store.ensureDefaultProject(a, draft(peer, harmony))).not.toHaveProperty("driveBackend");
+    });
+
     it("두 조직: ProjectStore.ensureDefaultProject 는 다른 조직의 사람이나 고용한 에이전트로 기본 프로젝트를 세우지 못하고, 세운 기본 프로젝트는 다른 조직의 목록에 없다", async () =>
     {
         const store = await ready();
