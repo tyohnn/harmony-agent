@@ -7,7 +7,7 @@ import { sha256, type HiggsChange, type HiggsSession } from "./higgs";
 import { higgsAuthorOf, JUDGED_WRITE, readSession, reconcileIndex, type HiggsReady } from "./higgs-drive";
 
 /**
- * 자리의 드라이브가 턴 끝에 Higgs 에 둔 공간으로 올리는 일(2026-11-25, `docs/research/higgs-연동-계획.md`). 턴 하나의 바뀐 파일은 공간마다 commit 하나다.
+ * 자리의 드라이브가 턴 끝에 Higgs 에 둔 공간으로 올리는 일(2026-11-25, `docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 턴 하나의 바뀐 파일은 공간마다 commit 하나다.
  *
  * ⚠ **판정은 파일마다 드라이브 API 그대로다**(`judgeDriveWrite`). 여기에 오는 것은 판정을 지난 파일뿐이고, 여기서는 commit 과 충돌만 다룬다.
  * ⚠ **세션은 디스크가 받은 commit 에 연다.** 파일마다 기준 버전의 commit 가운데 가장 늦은 것이고, 그 commit 의 tree 에서 기준 버전과 다른 파일은 그사이

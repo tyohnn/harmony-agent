@@ -13,7 +13,7 @@ import { hireInLedger, projectInLedger } from "./testing/fixtures";
 import { higgsBin, HIGGS_SERVICE_KEY, startHiggsServer, type HiggsServer } from "./testing/higgs-server";
 
 /**
- * Higgs 의 형식 엔진으로 합치는 턴 끝(`docs/research/higgs-연동-계획.md`). 시험용 Higgs 는 파일 단위 3-way 만 해서 CSV 의 칸을 합치지 못하므로,
+ * Higgs 의 형식 엔진으로 합치는 턴 끝(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 시험용 Higgs 는 파일 단위 3-way 만 해서 CSV 의 칸을 합치지 못하므로,
  * 이 시험은 진짜 서버(`HIGGS_BIN`)로만 돈다. 실물 모델은 호출하지 않는다.
  *
  * 공개 프로젝트 「CSV 캠페인」은 로컬 소유자가 만들었고, 기획봇과 카피봇을 더했다. 둘은 그 채널의 스레드에서 일한다.

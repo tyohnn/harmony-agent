@@ -36,7 +36,7 @@ export interface KernelEnv
     /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
     readonly bytes: ByteStore;
     /**
-     * 프로젝트 공간을 두는 Higgs(2026-11-25, `docs/research/higgs-연동-계획.md`). 창이 띄울 때 `installHiggs` 로 넣고, 안 넣으면 없다.
+     * 프로젝트 공간을 두는 Higgs(2026-11-25, `docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 창이 띄울 때 `installHiggs` 로 넣고, 안 넣으면 없다.
      * 있으면 새로 만든 프로젝트의 공간이 Higgs 에 선다(`higgs-drive.ts`)
      */
     readonly higgs?: HiggsInstall;
@@ -190,7 +190,7 @@ export const installHiggs = (higgs: HiggsInstall | undefined): void =>
 };
 
 /**
- * 새 프로젝트의 공간을 어디에 둘지(2026-11-25, `docs/research/higgs-연동-계획.md`). Higgs 를 넣은 배포면 `higgs` 이고 아니면 칸을 두지 않는다(native).
+ * 새 프로젝트의 공간을 어디에 둘지(2026-11-25, `docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). Higgs 를 넣은 배포면 `higgs` 이고 아니면 칸을 두지 않는다(native).
  * `openProject` 와 기본 프로젝트가 만들 때 한 번 적고 바꾸지 않는다. 나중에 Higgs 를 켜거나 걷어도 옛 프로젝트는 그대로다
  */
 export const driveBackendOf = (config: Pick<KernelEnv, "higgs">): { readonly driveBackend?: "higgs" } =>

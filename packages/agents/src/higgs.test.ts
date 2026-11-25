@@ -6,7 +6,7 @@ import type { Actor, AgentActor } from "./roster";
 import type { Audience } from "./visibility";
 
 /**
- * Higgs 에 둔 프로젝트 공간의 판정(`docs/research/higgs-연동-계획.md`). Higgs 는 Harmony 를 모르므로, 누가 그 공간에 닿는지는 여기서 정해
+ * Higgs 에 둔 프로젝트 공간의 판정(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). Higgs 는 Harmony 를 모르므로, 누가 그 공간에 닿는지는 여기서 정해
  * 토큰의 접근으로 넘긴다.
  */
 const at = "2026-11-25T00:00:00.000Z";

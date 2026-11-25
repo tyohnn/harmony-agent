@@ -12,7 +12,7 @@ import { fakeHiggs } from "./testing/fake-higgs";
 import { projectInLedger } from "./testing/fixtures";
 
 /**
- * Higgs 에 둔 프로젝트 공간의 색인과 읽기(`docs/research/higgs-연동-계획.md`). 시험용 Higgs 에 바로 commit 해 「commit 뒤 색인 전에 멈춘」 장면을 세우고,
+ * Higgs 에 둔 프로젝트 공간의 색인과 읽기(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 시험용 Higgs 에 바로 commit 해 「commit 뒤 색인 전에 멈춘」 장면을 세우고,
  * 맞추기가 색인을 main 에 따라잡는지 잰다. 실물 모델은 호출하지 않는다.
  */
 const higgs = fakeHiggs();

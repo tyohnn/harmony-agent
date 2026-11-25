@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { Schema } from "effect";
 
 /**
- * Higgs(에이전트용 공유 드라이브)의 포트와 HTTP 어댑터(`docs/research/higgs-연동-계획.md`).
+ * Higgs(에이전트용 공유 드라이브)의 포트와 HTTP 어댑터(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`).
  *
  * 프로젝트 공간을 Higgs 에 두면 바이트와 이력은 Higgs 가 갖고, 드라이브의 줄은 Harmony 의 색인이다. 이 포트는 서비스 키로 세션을 열고 그 토큰으로
  * tree · 파일 · 조각 · commit 을 부른다.

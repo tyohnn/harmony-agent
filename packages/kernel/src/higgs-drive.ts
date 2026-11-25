@@ -24,7 +24,7 @@ import type { SpaceFileChange } from "./drive-bytes";
 import { HiggsUnavailable, sha256, type HiggsAccessLevel, type HiggsAuthor, type HiggsFile, type HiggsSession, type HiggsSpaces } from "./higgs";
 
 /**
- * Higgs 에 둔 프로젝트 공간(2026-11-25, `docs/research/higgs-연동-계획.md`). 바이트와 이력은 Higgs 가 갖고, 드라이브의 줄(`drive_file` ·
+ * Higgs 에 둔 프로젝트 공간(2026-11-25, `docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 바이트와 이력은 Higgs 가 갖고, 드라이브의 줄(`drive_file` ·
  * `drive_file_version`)은 Higgs main 에서 만든 색인이다. 이 파일은 공간을 그 Higgs 드라이브로 찾고(`higgsPlaceOf`), 색인을 main 에 맞추고
  * (`reconcileIndex`), 버전의 바이트를 그 commit 에서 읽는다(`higgsBytes`).
  *
