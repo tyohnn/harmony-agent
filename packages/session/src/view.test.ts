@@ -335,11 +335,11 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "drive:1:uploaded", text: "드라이브에 업로드했어요 · project/a.md, project/b.md, project/c.md 외 2개" });
     });
 
-    it("드라이브에 닿지 못해 올리지 않은 파일은 다음 턴에 다시 올린다는 알림으로 선다", () =>
+    it("드라이브에 연결하지 못해 올리지 않은 파일은 다음 턴에 다시 올린다는 알림으로 선다", () =>
     {
         const view = fold([started, said, { kind: "drive.synced", uploaded: [], copied: [], held: [{ file: "project/표.csv", reason: "unreachable" }], spaces: [{ folder: "project", name: "캠페인 공간" }] }]);
 
-        expect(view.turns.slice(1)).toEqual([{ kind: "notice", id: "drive:1:unreachable", text: "드라이브에 닿지 못해 다음 턴에 다시 업로드해요 · 캠페인 공간/표.csv" }]);
+        expect(view.turns.slice(1)).toEqual([{ kind: "notice", id: "drive:1:unreachable", text: "드라이브에 연결하지 못해 다음 턴에 다시 업로드해요 · 캠페인 공간/표.csv" }]);
     });
 
     it("드라이브에 업로드한 것이 없으면 알림이 서지 않는다", () =>
