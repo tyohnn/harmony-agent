@@ -1,0 +1,163 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { higgsDriveName, type SpaceScope } from "@os-playground/agents";
+
+import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
+import { readDriveFile } from "./drive";
+import { shareDriveFile } from "./drive-shares";
+import { higgsPlaceOf, reconcileIndex, type HiggsReady } from "./higgs-drive";
+import { fakeHiggs } from "./testing/fake-higgs";
+import { projectInLedger } from "./testing/fixtures";
+
+/**
+ * Higgs 에 둔 프로젝트 공간의 색인과 읽기(`docs/research/higgs-연동-계획.md`). 시험용 Higgs 에 바로 commit 해 「commit 뒤 색인 전에 멈춘」 장면을 세우고,
+ * 맞추기가 색인을 main 에 따라잡는지 잰다. 실물 모델은 호출하지 않는다.
+ */
+const higgs = fakeHiggs();
+const PREFIX = "test-";
+const config: KernelConfig = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }), higgs: { spaces: higgs, prefix: PREFIX } };
+const maker = { type: "user_actor", userId: LOCAL_USER.id } as const;
+const author = { type: "user_actor", userId: LOCAL_USER.id } as const;
+const text = (value: string): Uint8Array => new TextEncoder().encode(value);
+
+let scope: SpaceScope = { kind: "org" };
+let place: HiggsReady;
+
+/** 서버의 색인을 거치지 않고 Higgs main 에 바로 commit 한다. 내용이 `null` 이면 지운다 */
+const commitDirect = async (files: Readonly<Record<string, string | null>>): Promise<void> =>
+{
+    const session = await higgs.open({ drive: place.drive, access: "read_write", author: { actor: "system" } });
+
+    if (session === undefined)
+    {
+        throw new Error("세션이 열리지 않았다");
+    }
+
+    const changes = await Promise.all(Object.entries(files).map(async ([path, content]) =>
+        content === null ? { op: "delete" as const, path: `/${path}` } : higgs.put(session, `/${path}`, text(content))));
+
+    await higgs.commit(session, changes, "직접");
+};
+
+const spaceId = async (): Promise<string> => (await config.store.getSpace(config.tenantId, scope))?.id ?? "";
+
+beforeAll(async () =>
+{
+    await ensureTenant(config);
+
+    const project = await projectInLedger("Higgs 기획", config);
+    const found = await higgsPlaceOf({ kind: "project", projectId: project.id }, config);
+
+    if (found.kind !== "higgs")
+    {
+        throw new Error("Higgs 프로젝트가 아니다");
+    }
+
+    scope = { kind: "project", projectId: project.id };
+    place = found;
+});
+
+describe("색인 맞추기", () =>
+{
+    it("색인 맞추기는 두 번 불러도 같고, 공유한 파일의 file_id 를 바꾸지 않는다", async () =>
+    {
+        await commitDirect({ "기획.md": "첫 기획", "표.csv": "a,b\n" });
+        await reconcileIndex(place, { author }, config);
+
+        const other = await projectInLedger("공유받는 곳", config);
+        const target: SpaceScope = { kind: "project", projectId: other.id };
+        const before = await config.store.readDriveFile(config.tenantId, await spaceId(), "기획.md");
+
+        expect(await shareDriveFile(scope, "기획.md", target, "view", maker, config)).toMatchObject({ kind: "shared" });
+
+        await commitDirect({ "기획.md": "고친 기획" });
+        const first = await reconcileIndex(place, { author }, config);
+        const versions = await config.store.driveFileVersions(config.tenantId, await spaceId(), "기획.md");
+        const second = await reconcileIndex(place, { author }, config);
+        const after = await config.store.readDriveFile(config.tenantId, await spaceId(), "기획.md");
+
+        expect(second).toBe(first);
+        expect(await config.store.driveFileVersions(config.tenantId, await spaceId(), "기획.md")).toHaveLength(versions.length);
+        expect(versions.map((version) => version.version)).toEqual([1, 2]);
+        expect(after?.fileId).toBe(before?.fileId);
+        expect(await config.store.listFileShares(config.tenantId, after?.fileId ?? "")).toHaveLength(1);
+        expect((await readDriveFile(scope, "기획.md", maker, config))?.content).toBe("고친 기획");
+    });
+
+    it("commit 뒤 색인 전에 멈췄으면 다음 맞추기가 따라잡는다", async () =>
+    {
+        await commitDirect({ "따라잡기.md": "새 글", "표.csv": null });
+
+        expect(await readDriveFile(scope, "따라잡기.md", maker, config)).toBeUndefined();
+
+        const commit = await reconcileIndex(place, { author }, config);
+
+        expect((await readDriveFile(scope, "따라잡기.md", maker, config))?.content).toBe("새 글");
+        expect(await readDriveFile(scope, "표.csv", maker, config)).toBeUndefined();
+        expect((await config.store.getSpace(config.tenantId, scope))?.indexedCommit).toBe(commit);
+    });
+
+    it("형식은 쓴 쪽이 정한 것, 없으면 지금 줄의 형식, 그것도 없으면 경로의 확장자다", async () =>
+    {
+        await commitDirect({ "형식/메모": "글", "형식/그림.png": "png" });
+        await reconcileIndex(place, { author, mediaTypes: new Map([["형식/메모", "text/plain"]]) }, config);
+
+        expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "형식/메모"))?.mediaType).toBe("text/plain");
+        expect((await config.store.readDriveFile(config.tenantId, await spaceId(), "형식/그림.png"))?.mediaType).toBe("image/png");
+    });
+});
+
+describe("Higgs 의 바이트 읽기", () =>
+{
+    it("옛 버전은 그 commit 에서 읽는다", async () =>
+    {
+        await commitDirect({ "내력.md": "하나" });
+        await reconcileIndex(place, { author }, config);
+        await commitDirect({ "내력.md": "둘", "다른.md": "곁" });
+        await reconcileIndex(place, { author }, config);
+
+        expect((await readDriveFile(scope, "내력.md", maker, config, 1))?.content).toBe("하나");
+        expect((await readDriveFile(scope, "내력.md", maker, config, 2))?.content).toBe("둘");
+        expect((await readDriveFile(scope, "내력.md", maker, config))?.content).toBe("둘");
+    });
+
+    it("Higgs 에 닿지 않으면 읽기는 없는 것으로 답하고 서버 기록에 남긴다 - 다른 자리로 내려가 읽지 않는다", async () =>
+    {
+        higgs.down(true);
+
+        try
+        {
+            expect(await readDriveFile(scope, "내력.md", maker, config)).toBeUndefined();
+        }
+        finally
+        {
+            higgs.down(false);
+        }
+    });
+});
+
+describe("드라이브 이름", () =>
+{
+    it("다른 조직의 프로젝트 번호로는 Higgs 세션이 열리지 않는다", async () =>
+    {
+        const neighbor = "00000000-0000-4000-8000-0000000004b1";
+        const outsider = { userId: "00000000-0000-4000-8000-0000000004b2", name: "이웃" };
+
+        await config.store.ensureTenant({ id: neighbor, name: "이웃 조직" }, new Date().toISOString());
+        await config.store.ensureMember(neighbor, { ...outsider, role: "owner" });
+
+        const opened: Array<string> = [];
+        const watched = { ...higgs, open: async (input: Parameters<typeof higgs.open>[0]) =>
+        {
+            opened.push(input.drive);
+
+            return higgs.open(input);
+        } };
+        const theirs: KernelConfig = { ...kernelFor(neighbor, { kind: "person", userId: outsider.userId, role: "owner", name: outsider.name }, config), higgs: { spaces: watched, prefix: PREFIX } };
+
+        expect(await higgsPlaceOf(scope, theirs)).toEqual({ kind: "native" });
+        expect(await readDriveFile(scope, "내력.md", { type: "user_actor", userId: outsider.userId }, theirs)).toBeUndefined();
+        expect(opened).toEqual([]);
+        expect(place.drive).toBe(higgsDriveName({ prefix: PREFIX, tenantId: config.tenantId, projectId: scope.kind === "project" ? scope.projectId : "" }));
+    });
+});

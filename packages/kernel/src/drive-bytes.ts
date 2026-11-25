@@ -19,6 +19,7 @@ import {
 } from "@os-playground/agents";
 import { type KernelConfig } from "./config";
 import { errorText } from "./failure";
+import { higgsBytes } from "./higgs-drive";
 
 /**
  * 드라이브 파일의 바이트. DB 는 버전마다 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
@@ -86,10 +87,16 @@ const bytesOf = async (version: { readonly id: string; readonly spaceId: string;
         return encoder.encode(body.text);
     }
 
-    // ⚠ Higgs 에 둔 버전의 바이트는 바이트 저장소에 없다. Higgs 포트로 읽는 길은 `higgs-drive.ts` 가 잇는다
+    // ⚠ Higgs 에 둔 버전의 바이트는 바이트 저장소에 없다. 그 버전의 commit 에 연 Higgs 세션으로 읽는다(`higgs-drive.ts`).
+    //    Higgs 에 닿지 않으면 바이트를 잃은 버전처럼 없는 것으로 답하고 서버 기록에 남긴다
     if (body.kind === "higgs")
     {
-        return undefined;
+        return higgsBytes(version.spaceId, version.path, body, config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] Higgs 에서 버전의 바이트를 읽지 못했어요(${version.spaceId} · ${version.path}): ${errorText(error)}`);
+
+            return undefined;
+        });
     }
 
     const bytes = await config.bytes.get(body.blob.key);
