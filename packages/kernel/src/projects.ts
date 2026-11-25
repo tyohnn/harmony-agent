@@ -6,7 +6,7 @@ import { rosterOf } from "./access";
 import { listApps } from "./apps";
 import { listSessions, type SessionSummary } from "./catalog";
 import { postToCoordinator } from "./channels";
-import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { driveBackendOf, ensureTenant, personOf, type KernelConfig } from "./config";
 import { ensureHarmony } from "./harmony";
 import { isManagedDeployment } from "./managed";
 import { copyAgentTriggers } from "./project-triggers";
@@ -115,6 +115,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         visibility: spec.visibility ?? "public",
         purpose: purpose.purpose,
         coordinator: plan.coordinator,
+        ...driveBackendOf(config),
     });
 
     if (project === undefined)

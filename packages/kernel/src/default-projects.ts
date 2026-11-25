@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { DEFAULT_PROJECT_NAME, DEFAULT_PROJECT_VISIBILITY, type Project } from "@os-playground/agents";
 
-import { eachTenant, type KernelConfig, type KernelEnv } from "./config";
+import { driveBackendOf, eachTenant, type KernelConfig, type KernelEnv } from "./config";
 import { ensureHarmony } from "./harmony";
 
 /**
@@ -31,6 +31,7 @@ export const ensureDefaultProject = async (config: KernelConfig, userId: string,
         pinned: true,
         coordinator: { type: "instance", instanceId: harmony.id },
         visibility: DEFAULT_PROJECT_VISIBILITY,
+        ...driveBackendOf(config),
     });
 
     if (project === undefined)

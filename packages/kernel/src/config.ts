@@ -189,6 +189,13 @@ export const installHiggs = (higgs: HiggsInstall | undefined): void =>
     holder.osPlaygroundHiggs = higgs;
 };
 
+/**
+ * 새 프로젝트의 공간을 어디에 둘지(2026-11-25, `docs/research/higgs-연동-계획.md` G). Higgs 를 넣은 배포면 `higgs` 이고 아니면 칸을 두지 않는다(native).
+ * `openProject` 와 기본 프로젝트가 만들 때 한 번 적고 바꾸지 않는다. 나중에 Higgs 를 켜거나 걷어도 옛 프로젝트는 그대로다
+ */
+export const driveBackendOf = (config: Pick<KernelEnv, "higgs">): { readonly driveBackend?: "higgs" } =>
+    config.higgs === undefined ? {} : { driveBackend: "higgs" };
+
 const byteStore = (): ByteStore =>
 {
     holder.osPlaygroundBytes ??= memoryBytes();
