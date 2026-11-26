@@ -3,9 +3,9 @@
 --
 -- workflow            프로젝트의 워크플로 하나. 같은 프로젝트에서 이름(defineWorkflow 의 name)이 같으면 같은 워크플로다
 --   version           지금 버전. 새 실행은 이 버전으로 돈다. 다시 올리면 하나 늘고 켜진다
---   enabled           꺼 둔 워크플로는 새 실행을 열지 않는다. 이미 도는 실행은 그대로 둔다(커널이 지킨다)
+--   enabled           꺼 둔 워크플로는 새 실행을 열지 않는다(실행을 여는 insert 가 같은 문장에서 본다). 이미 도는 실행은 그대로 둔다
 -- workflow_version    올린 코드 한 벌. 고치지 않고 쌓기만 한다
---   triggers · apps   올릴 때 코드에서 읽은 트리거와 코드가 부르는 앱. 코드를 다시 돌리지 않고 일정을 걸고 권한을 본다
+--   triggers · apps   올릴 때 코드에서 읽은 트리거와 코드가 부르는 앱. 코드를 다시 돌리지 않고 일정을 걸고 화면에 보인다. apps 는 권한이 아니다(실행기가 단계마다 다시 판정한다)
 --   deployed_by       올린 턴을 시작한 사람. 사람이 없는 턴이면 비운다
 -- workflow_run        실행 한 줄. 버전은 시작할 때 고정한다
 --   started_by        manual · schedule · webhook · app_event. 코드의 짝은 packages/agents 의 workflow-record.ts 의 WORKFLOW_RUN_STARTERS 다

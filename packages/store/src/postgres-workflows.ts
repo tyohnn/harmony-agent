@@ -8,7 +8,8 @@ type Json = WorkflowRun["input"];
  * Postgres DB 의 워크플로(`os.workflow` · `workflow_version` · `workflow_run` · `workflow_step`, `20261126000000`).
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 외래 키가 (id, tenant_id) 쌍을 가리켜 다른 조직의 줄을 가리키지 못한다.
- * ⚠ 올리기는 워크플로 줄을 `for update` 로 잡고 버전을 늘려, 같은 이름을 동시에 두 번 올려도 버전이 겹치지 않는다.
+ * ⚠ 올리기는 (조직, 프로젝트, 이름)의 upsert 한 문장으로 버전을 늘린다. 한 문장이라 같은 이름을 동시에 두 번 올려도 버전이 겹치지 않는다.
+ * ⚠ 실행을 여는 insert 는 같은 문장에서 켜짐을 본다. 켜짐을 읽고 여는 사이에 꺼도 꺼진 워크플로의 실행이 열리지 않는다.
  * ⚠ 이름 차례는 `collate "C"` 다. 메모리 구현의 글자 비교와 같은 차례다.
  */
 interface WorkflowRow
@@ -172,7 +173,7 @@ export const postgresWorkflows = ({ rows, transaction }: Database): WorkflowStor
     {
         const [row] = await rows<RunRow>(
             `insert into os.workflow_run (id, tenant_id, workflow_id, version, started_by, input, status, started_at)
-             select $3, w.tenant_id, w.id, w.version, $4, $5::jsonb, 'running', $6 from os.workflow w where w.tenant_id = $1 and w.id = $2
+             select $3, w.tenant_id, w.id, w.version, $4, $5::jsonb, 'running', $6 from os.workflow w where w.tenant_id = $1 and w.id = $2 and w.enabled
              on conflict (id) do nothing
              returning ${RUN_COLUMNS}`,
             [tenantId, run.workflowId, run.id, run.startedBy, JSON.stringify(run.input), run.now],
