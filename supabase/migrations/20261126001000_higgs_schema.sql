@@ -12,7 +12,7 @@
 
 create schema if not exists higgs;
 alter schema higgs owner to postgres;
-revoke all on schema higgs from public;
+revoke all on schema higgs from public, anon, authenticated;
 
 create table higgs.chunk
 (
