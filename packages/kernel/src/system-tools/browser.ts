@@ -1,14 +1,13 @@
 import { browserHostAllowed, browserTarget, type BrowserTarget } from "@os-playground/agents";
 import { checkLink } from "@os-playground/apps";
-import { speakerOf } from "@os-playground/session";
 import { Schema } from "effect";
 
 import { audienceOfSession } from "../access";
 import { freshestLink, issueBrowserCommand, linkView, realClock, TIMEOUT_REASON, type Clock } from "../browser-links";
 import type { KernelConfig } from "../config";
-import { liveIn } from "../registry";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
+import { turnStarterOf } from "./starter";
 
 /**
  * 사람의 브라우저(확장)를 쓰는 시스템 도구(2026-11-09, `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
@@ -35,16 +34,6 @@ const SEAT_REASON = "지금은 이 사람의 브라우저를 쓸 수 없어요. 
 const REFUSED_SITE = "사람이 이 사이트를 내 브라우저로 열지 않기로 했어요. 다른 길을 찾거나 사람에게 물어 주세요.";
 
 const ASK_FIRST = "처음 가는 사이트는 사람의 허락이 있어야 열 수 있어요.";
-
-/** 이 턴을 시작한 사람. 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다 */
-const turnStarterOf = async (caller: ToolCaller, config: KernelConfig): Promise<string | undefined> =>
-{
-    const live = await liveIn(config, caller.sessionId);
-    const events = live === undefined ? (await config.store.readEvents(caller.sessionId)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
-    const said = [...events].reverse().find((event) => event.kind === "user.said");
-
-    return said?.kind === "user.said" ? speakerOf(said)?.userId : undefined;
-};
 
 /** 이 호출이 쓸 브라우저와 그 키 */
 const targetOf = async (caller: ToolCaller, config: KernelConfig, clock: Clock): Promise<{ readonly target: BrowserTarget; readonly link: Awaited<ReturnType<typeof freshestLink>> }> =>
