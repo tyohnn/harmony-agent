@@ -68,6 +68,8 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__workflow_runs",
             "mcp__os__workflow_pause",
             "mcp__os__workflow_resume",
+            "mcp__os__workflow_approve",
+            "mcp__os__workflow_signal",
         ]);
         expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__task_list", "mcp__os__wake_list", "mcp__os__workflow_check", "mcp__os__workflow_list", "mcp__os__workflow_get", "mcp__os__workflow_runs"]);
     });

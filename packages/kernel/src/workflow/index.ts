@@ -12,3 +12,5 @@ export { runnerConfig, workflowHost } from "./host";
 export type { HostOptions } from "./host";
 export { describeWorkflow, tick } from "./interpreter";
 export type { Limits, RunError, TickResult } from "./interpreter";
+export { answerWorkflowApproval, awaitWorkflowWait, expireWorkflowWait, installWorkflowResumer, openWorkflowWait, signalWorkflowRun, waitToken } from "./waits";
+export type { WaitAnswer, WaitTimer, WorkflowResumer } from "./waits";

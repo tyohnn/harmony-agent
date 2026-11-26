@@ -8,6 +8,7 @@ import { deploymentSpec, NO_CREDENTIALS } from "../session-spec";
 
 import type { WorkflowRun } from "./durable";
 import type { WorkflowHost } from "./engine";
+import { awaitWorkflowWait, type WaitTimer } from "./waits";
 
 type NodeOf<K extends WorkflowNode["kind"]> = Extract<WorkflowNode, { kind: K }>;
 
@@ -23,8 +24,8 @@ type NodeOf<K extends WorkflowNode["kind"]> = Extract<WorkflowNode, { kind: K }>
  *    `app_removed` 로 거절하고, 조직이 막은 도구는 부르지 않는다. 「늘 묻기」는 묻지 않는다(`workflowToolGate`).
  * ⚠ **HTTP 노드는 관문(`createGuardedFetch`)을 지나고, 로컬에서도 사설 · 루프백 주소로 나가지 않는다.** 코드는 에이전트가 쓴 것이라 고용한 에이전트와
  *    같은 선을 긋는다. `KERNEL_OUTBOUND=any` 면 연다.
- * ⚠ 에이전트 노드는 아직 `unavailable` 이다. 이 프로세스의 승인은 답 없이 돌아와 엔진이 `unavailable` 실패로 닫고, 신호는 받지 못한 것으로 넘긴다.
- *    답을 기다리는 창구는 승인 카드와 함께 짓는다. 잠들기는 이 프로세스에서 잔다.
+ * ⚠ 에이전트 노드는 아직 `unavailable` 이다. 승인과 신호는 DB 에 기다림을 열고 이 프로세스에서 답이나 기한을 기다린다(`waits.ts`).
+ *    잠들기도 이 프로세스에서 잔다.
  * ⚠ 노드의 결과는 코드가 받는 값이고 실행 기록에 남는다. 앱의 문구는 그대로 싣되 1MB(`LIMITS.callBytes`)를 넘으면 자른다고 알린다.
  *    HTTP 답은 1MB 를 넘는 순간 그만 읽는다.
  */
@@ -32,6 +33,8 @@ export interface HostOptions
 {
     /** HTTP 노드가 보내는 길. 시험이 바꾼다 */
     readonly fetch?: FetchLike;
+    /** 승인 · 신호의 기한을 재는 길. 시험이 바꾼다 */
+    readonly timer?: WaitTimer;
 }
 
 const failure = (code: string, message: string): Outcome => ({ ok: false, error: { code, message } });
@@ -230,13 +233,19 @@ export const workflowHost = async (run: WorkflowRun, env: KernelEnv = kernelEnv(
                     : failure("unreachable", `${node.url} 에 닿지 못했어요. 주소를 확인하거나 잠시 뒤 다시 실행해 주세요`);
             }
         },
-        approve: async () => ({ answer: undefined, waitedMs: 0 }),
+        approve: async (node, index) =>
+        {
+            const answer = await awaitWorkflowWait(run, index, node, env, options.timer);
+
+            // ⚠ 답이 없으면 7일을 기다린 것이다. 엔진의 `approvalOutcome` 이 timeout 으로 읽는다
+            return answer === undefined ? { answer: undefined, waitedMs: LIMITS.waitMs } : { answer: isRecord(answer) && answer.approved === true, waitedMs: 0 };
+        },
         sleep: async (node) =>
         {
             const ms = node.kind === "sleep" ? node.ms : Math.max(0, Date.parse(node.at) - Date.now());
 
             await new Promise((resolve) => setTimeout(resolve, Math.min(ms, LIMITS.waitMs)));
         },
-        wait: async () => ({ payload: undefined }),
+        wait: async (node, index) => ({ payload: await awaitWorkflowWait(run, index, node, env, options.timer) }),
     };
 };

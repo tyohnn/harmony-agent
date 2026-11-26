@@ -1,14 +1,15 @@
-import { isProjectMaker, type Project, type Workflow, type WorkflowRun, type WorkflowStep } from "@os-playground/agents";
+import type { Workflow, WorkflowRun, WorkflowStep, WorkflowWait } from "@os-playground/agents";
 import { isJson, LIMITS, type Json } from "@os-playground/workflows";
 import { Schema } from "effect";
 
 import type { KernelConfig } from "../config";
-import { projectOfSession, withSessionRunner } from "../runner";
-import { deployProjectWorkflow, projectWorkflow, readWorkflowSource, startProjectWorkflow, switchProjectWorkflow, type SourceIssue } from "../workflow/projects";
+import { withSessionRunner } from "../runner";
+import { deployProjectWorkflow, readWorkflowSource, startProjectWorkflow, switchProjectWorkflow, type SourceIssue } from "../workflow/projects";
 
 import { fail, ok } from "./channel";
-import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
-import { turnStarterOf } from "./starter";
+import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
+import { NO_PROJECT, NO_WORKFLOW, sessionProject, workflowIn, workflowRef, writable } from "./workflow-gate";
+import { WORKFLOW_WAIT_TOOLS } from "./workflow-waits";
 
 /**
  * 워크플로의 시스템 도구(2026-11-26). 에이전트는 기본 스킬 `harmony:workflow` 를 따라 코드를 쓰고 이 도구들로 검사하고 올리고 돌린다.
@@ -17,6 +18,7 @@ import { turnStarterOf } from "./starter";
  * - `workflow.deploy`: 검사를 지난 코드를 세션이 선 프로젝트에 올린다. 같은 이름이면 다음 버전이 되고 켜진다.
  * - `workflow.list` · `workflow.get` · `workflow.runs`(읽기): 프로젝트의 워크플로 · 지금 버전의 코드 · 실행과 단계.
  * - `workflow.run` · `workflow.pause` · `workflow.resume`: 실행을 열고, 끄고 켠다.
+ * - `workflow.approve` · `workflow.signal`: 기다리는 실행에 승인의 답과 신호를 넣는다(`workflow-waits.ts`).
  *
  * ⚠ 워크플로는 프로젝트에 둔다(2026-11-26, 사람의 결정). 모든 도구는 세션이 선 프로젝트의 것만 다루고, 프로젝트 밖의 세션이면 거절한다.
  * ⚠ 쓰는 도구는 프로젝트를 다루는 사람(만든 사람, `isProjectMaker`)이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 다른 조직원이 시작한 턴은 보기만 한다.
@@ -24,11 +26,6 @@ import { turnStarterOf } from "./starter";
  * ⚠ 검사의 시간 한도는 실행의 한 번 돌리기보다 짧다(`DEFINE_LIMITS`). 해석기는 커널 프로세스에서 동기로 돌기 때문이다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다.
  */
-const NO_PROJECT = "프로젝트 안의 세션에서만 쓸 수 있어요. 워크플로는 프로젝트에 둬요.";
-
-const VIEW_ONLY = "이 프로젝트를 만든 사람이 시작한 턴에서만 할 수 있어요. 다른 조직원은 보기만 할 수 있어요.";
-
-const NO_WORKFLOW = "그 워크플로를 찾지 못했어요. workflow_list 로 이름을 확인해 주세요.";
 
 /** 실행 기록에 싣는 값 하나의 글자 수 상한. 넘으면 앞부분과 전체 길이만 싣는다 */
 export const VALUE_PREVIEW = 1000;
@@ -48,35 +45,6 @@ export const previewOf = (value: Json): Json =>
     return text.length <= VALUE_PREVIEW ? value : `${text.slice(0, VALUE_PREVIEW)}… (전체 ${text.length}자)`;
 };
 
-/** 세션이 선 프로젝트 */
-const sessionProject = async (caller: ToolCaller, config: KernelConfig): Promise<Project | undefined> =>
-{
-    const record = await config.store.getSession(config.tenantId, caller.sessionId);
-
-    return record === undefined ? undefined : projectOfSession(record, config);
-};
-
-/** 쓰는 도구의 문. 세션이 선 프로젝트를 찾고, 이 턴을 시작한 사람이 있으면 그 프로젝트를 다루는 사람인지 잰다 */
-const writable = async (caller: ToolCaller, config: KernelConfig): Promise<{ readonly project: Project; readonly starter: string | undefined } | { readonly refusal: string }> =>
-{
-    const project = await sessionProject(caller, config);
-    if (project === undefined)
-    {
-        return { refusal: NO_PROJECT };
-    }
-
-    const starter = await turnStarterOf(caller, config);
-    if (starter !== undefined && !isProjectMaker(project, starter))
-    {
-        return { refusal: VIEW_ONLY };
-    }
-
-    return { project, starter };
-};
-
-/** 모델이 넘긴 워크플로(번호나 이름)를 그 프로젝트에서 찾는다 */
-const workflowIn = async (project: Project, ref: string, config: KernelConfig): Promise<Workflow | undefined> =>
-    (await projectWorkflow(project.id, ref, config)) ?? (await config.store.listWorkflows(config.tenantId, project.id)).find((row) => row.name === ref.trim());
 
 const workflowLine = (workflow: Workflow): Readonly<Record<string, unknown>> =>
     ({ id: workflow.id, name: workflow.name, version: workflow.version, enabled: workflow.enabled, updatedAt: workflow.updatedAt });
@@ -88,7 +56,11 @@ const stepLine = (step: WorkflowStep): Readonly<Record<string, unknown>> => ({
     at: step.at,
 });
 
-const runLine = (run: WorkflowRun, steps: ReadonlyArray<WorkflowStep>): Readonly<Record<string, unknown>> => ({
+/** 실행이 지금 기다리는 자리. 승인은 제목, 신호는 이름과 그때까지 기다리는지를 싣는다 */
+const waitLine = (wait: WorkflowWait): Readonly<Record<string, unknown>> =>
+    (wait.kind === "approve" ? { index: wait.index, kind: "approve", title: wait.name, until: wait.deadline } : { index: wait.index, kind: "signal", signal: wait.name, until: wait.deadline });
+
+const runLine = (run: WorkflowRun, steps: ReadonlyArray<WorkflowStep>, waits: ReadonlyArray<WorkflowWait>): Readonly<Record<string, unknown>> => ({
     id: run.id,
     version: run.version,
     status: run.status,
@@ -99,9 +71,8 @@ const runLine = (run: WorkflowRun, steps: ReadonlyArray<WorkflowStep>): Readonly
     ...(run.status === "done" && run.result !== undefined ? { result: previewOf(run.result) } : {}),
     ...(run.error === undefined ? {} : { error: run.error }),
     steps: steps.map(stepLine),
+    ...(run.status === "running" ? { waiting: waits.filter((wait) => wait.closedAt === undefined).map(waitLine) } : {}),
 });
-
-const workflowRef = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "워크플로의 이름이나 번호(workflow_list 의 답)" });
 
 export const workflowCheck = defineTool({
     name: "workflow.check",
@@ -243,7 +214,7 @@ export const workflowRun = defineTool({
 export const workflowRuns = defineTool({
     name: "workflow.runs",
     // ux-writing: 모델이 읽는 도구 설명
-    description: `이 세션의 프로젝트의 워크플로 하나의 실행을 최근 것부터 읽는다. 실행마다 상태(running · done · failed) · 버전 · 연 것 · 시작과 끝의 때 · 입력 · 결과나 오류 · 단계(자리 · 노드 · 결과 · 시각)가 있다. run 을 주면 그 실행 하나만 읽는다. ${VALUE_PREVIEW}자를 넘는 값은 앞부분과 전체 길이만 싣는다. 많아야 ${RUNS_LIMIT}개다.`,
+    description: `이 세션의 프로젝트의 워크플로 하나의 실행을 최근 것부터 읽는다. 실행마다 상태(running · done · failed) · 버전 · 연 것 · 시작과 끝의 때 · 입력 · 결과나 오류 · 단계(자리 · 노드 · 결과 · 시각)가 있고, 도는 실행이면 지금 기다리는 자리(waiting: 승인의 제목이나 신호의 이름 · 언제까지)도 있다. run 을 주면 그 실행 하나만 읽는다. ${VALUE_PREVIEW}자를 넘는 값은 앞부분과 전체 길이만 싣는다. 많아야 ${RUNS_LIMIT}개다.`,
     input: Schema.Struct({
         workflow: workflowRef,
         run: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "실행 번호(workflow_run 의 답). 비우면 최근 실행들" })),
@@ -272,7 +243,8 @@ export const workflowRuns = defineTool({
         }
 
         const runs = one === undefined ? await config.store.listWorkflowRuns(config.tenantId, workflow.id, input.limit ?? 5) : [one];
-        const lines = await Promise.all(runs.map(async (run) => runLine(run, await config.store.listWorkflowSteps(config.tenantId, run.id))));
+        const lines = await Promise.all(runs.map(async (run) =>
+            runLine(run, await config.store.listWorkflowSteps(config.tenantId, run.id), run.status === "running" ? await config.store.listWorkflowWaits(config.tenantId, run.id) : [])));
 
         return ok({ workflow: workflowLine(workflow), runs: lines });
     },
@@ -306,4 +278,4 @@ export const workflowPause = switchTool(false);
 
 export const workflowResume = switchTool(true);
 
-export const WORKFLOW_TOOLS: ReadonlyArray<SystemTool> = [workflowCheck, workflowDeploy, workflowList, workflowGet, workflowRun, workflowRuns, workflowPause, workflowResume];
+export const WORKFLOW_TOOLS: ReadonlyArray<SystemTool> = [workflowCheck, workflowDeploy, workflowList, workflowGet, workflowRun, workflowRuns, workflowPause, workflowResume, ...WORKFLOW_WAIT_TOOLS];
