@@ -131,6 +131,38 @@ export const workflowContract = (ready: () => Promise<Store>, a: string, b: stri
         expect((await store.listWorkflowRuns(a, monthly.id, 1)).map((run) => run.id)).toEqual([newer?.id]);
     });
 
+    it("같은 시각에 연 실행은 번호를 글자 단위로 견줘 큰 쪽이 먼저이고, 이름은 글자 단위로 차례를 짓는다", async () =>
+    {
+        const store = await ready();
+        const projectId = await projectIn(store, a);
+        const flow = draft(projectId, { name: "b" });
+
+        await store.deployWorkflow(a, flow);
+        await store.deployWorkflow(a, draft(projectId, { name: "B" }));
+        await store.deployWorkflow(a, draft(projectId, { name: "가" }));
+
+        const [low, high] = [`0${id().slice(1)}`, `f${id().slice(1)}`];
+
+        await store.startWorkflowRun(a, { id: high, workflowId: flow.id, startedBy: "manual", input: {}, now: at(5) });
+        await store.startWorkflowRun(a, { id: low, workflowId: flow.id, startedBy: "manual", input: {}, now: at(5) });
+
+        expect((await store.listWorkflows(a, projectId)).map((row) => row.name)).toEqual(["B", "b", "가"]);
+        expect((await store.listWorkflowRuns(a, flow.id, 10)).map((run) => run.id)).toEqual([high, low]);
+        expect((await store.listWorkflows(a, projectId)).find((row) => row.id === flow.id)?.lastRun?.id).toBe(high);
+    });
+
+    it("꺼진 워크플로에는 실행을 열지 않는다(켜짐을 읽고 여는 사이에 꺼도 열리지 않는다)", async () =>
+    {
+        const store = await ready();
+        const flow = draft(await projectIn(store, a));
+
+        await store.deployWorkflow(a, flow);
+        await store.setWorkflowEnabled(a, flow.id, false, at(2));
+
+        expect(await store.startWorkflowRun(a, { id: id(), workflowId: flow.id, startedBy: "manual", input: {}, now: at(5) })).toBeUndefined();
+        expect(await store.listWorkflowRuns(a, flow.id, 10)).toEqual([]);
+    });
+
     it("두 조직: WorkflowStore.listWorkflows · WorkflowStore.getWorkflow · WorkflowStore.deployWorkflow · WorkflowStore.getWorkflowVersion · WorkflowStore.setWorkflowEnabled · WorkflowStore.startWorkflowRun · WorkflowStore.getWorkflowRun · WorkflowStore.listWorkflowRuns · WorkflowStore.appendWorkflowStep · WorkflowStore.listWorkflowSteps · WorkflowStore.finishWorkflowRun 는 다른 조직의 줄을 읽거나 바꾸지 못한다", async () =>
     {
         const store = await ready();

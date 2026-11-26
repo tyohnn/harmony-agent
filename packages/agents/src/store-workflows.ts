@@ -19,7 +19,7 @@ export interface WorkflowStore
     getWorkflowVersion(tenantId: string, workflowId: string, version: number): Promise<WorkflowVersion | undefined>;
     /** 켜고 끈다. 고친 때를 적는다 */
     setWorkflowEnabled(tenantId: string, id: string, enabled: boolean, now: string): Promise<Workflow | undefined>;
-    /** 실행 한 줄을 연다. 버전은 지금 버전으로 고정한다. 그 조직의 워크플로가 아니면 `undefined` 다 */
+    /** 실행 한 줄을 연다. 버전은 지금 버전으로 고정한다. 그 조직의 워크플로가 아니거나 꺼졌으면 `undefined` 다(켜짐을 같은 쓰기 안에서 본다) */
     startWorkflowRun(tenantId: string, run: NewWorkflowRun): Promise<WorkflowRun | undefined>;
     getWorkflowRun(tenantId: string, id: string): Promise<WorkflowRun | undefined>;
     /** 그 워크플로의 실행. 최근 것부터 `limit` 개다 */

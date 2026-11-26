@@ -8,13 +8,33 @@ import type { Workflow, WorkflowRun, WorkflowSummary, WorkflowVersion } from "./
  * ⚠ 같은 프로젝트에서 이름이 같으면 같은 워크플로다. Postgres 의 유일 제약(`workflow (tenant_id, project_id, name)`)과 같은 규칙이다.
  * ⚠ 단계는 자리마다 한 번만, 끝난 실행에는 붙지 않는다. Postgres 의 기본 키와 `workflow_step_open` 트리거와 같은 규칙이다.
  */
+/** 글자 단위(코드 포인트) 차례. Postgres 의 `collate "C"`(UTF-8 바이트 차례)와 같은 차례다 */
+const byCodePoint = (a: string, b: string): number =>
+{
+    const [left, right] = [[...a], [...b]];
+
+    for (let i = 0; i < Math.min(left.length, right.length); i += 1)
+    {
+        const gap = (left[i]?.codePointAt(0) ?? 0) - (right[i]?.codePointAt(0) ?? 0);
+        if (gap !== 0)
+        {
+            return gap;
+        }
+    }
+
+    return left.length - right.length;
+};
+
+/** 실행의 차례. 연 시각, 같으면 번호다. 시각은 ISO 글이라 글자 차례가 시각 차례다 */
+const byStart = (a: WorkflowRun, b: WorkflowRun): number => byCodePoint(a.startedAt, b.startedAt) || byCodePoint(a.id, b.id);
+
 export const memoryWorkflows = (state: LedgerState, save: () => void): WorkflowStore =>
 {
     const lastRunOf = (workflowId: string): WorkflowSummary["lastRun"] =>
     {
         const last = Object.values(state.workflowRuns)
             .filter((run) => run.workflowId === workflowId)
-            .sort((a, b) => (a.startedAt === b.startedAt ? a.id.localeCompare(b.id) : a.startedAt.localeCompare(b.startedAt)))
+            .sort(byStart)
             .at(-1);
 
         return last === undefined ? undefined : { id: last.id, status: last.status, startedAt: last.startedAt };
@@ -24,7 +44,7 @@ export const memoryWorkflows = (state: LedgerState, save: () => void): WorkflowS
         listWorkflows: async (tenantId, projectId) =>
             Object.values(state.workflows)
                 .filter((row) => row.tenantId === tenantId && row.projectId === projectId)
-                .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+                .sort((a, b) => byCodePoint(a.name, b.name))
                 .map((row): WorkflowSummary =>
                 {
                     const lastRun = lastRunOf(row.id);
@@ -96,7 +116,7 @@ export const memoryWorkflows = (state: LedgerState, save: () => void): WorkflowS
         {
             const workflow = ofTenant(state.workflows, tenantId, run.workflowId);
 
-            if (workflow === undefined || state.workflowRuns[run.id] !== undefined)
+            if (workflow === undefined || !workflow.enabled || state.workflowRuns[run.id] !== undefined)
             {
                 return undefined;
             }
@@ -118,7 +138,7 @@ export const memoryWorkflows = (state: LedgerState, save: () => void): WorkflowS
         listWorkflowRuns: async (tenantId, workflowId, limit) =>
             Object.values(state.workflowRuns)
                 .filter((run) => run.tenantId === tenantId && run.workflowId === workflowId)
-                .sort((a, b) => (a.startedAt === b.startedAt ? b.id.localeCompare(a.id) : b.startedAt.localeCompare(a.startedAt)))
+                .sort((a, b) => byStart(b, a))
                 .slice(0, limit)
                 .map((run) => structuredClone(run)),
         appendWorkflowStep: async (tenantId, runId, step) =>
