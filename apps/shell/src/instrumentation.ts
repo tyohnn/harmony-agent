@@ -31,7 +31,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, installWorkflowHost, installWorkflowLauncher, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes, workflowHost } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes, workflowHost } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
@@ -105,29 +105,35 @@ export async function register(): Promise<void>
         });
         installWorkflowHost(async (run) => workflowHost(run));
 
+        /** 훅에 답을 넘긴다. 훅이 아직 서지 않았으면 `false` 이고 부른 쪽이 다시 해 본다 */
+        const resumed = async (token: string, payload: Parameters<typeof resumeHook>[1]): Promise<boolean> =>
+        {
+            try
+            {
+                await resumeHook(token, payload);
+
+                return true;
+            }
+            catch (error)
+            {
+                if (HookNotFoundError.is(error))
+                {
+                    return false;
+                }
+
+                throw error;
+            }
+        };
+
+        // 승인의 답과 신호도 그 실행의 훅으로 넘긴다
+        installWorkflowResumer(resumed);
+
         installDurable({
             start: async (turn) =>
             {
                 await start(sessionTurn, [turn]);
             },
-            resume: async (token, decision) =>
-            {
-                try
-                {
-                    await resumeHook(token, decision);
-
-                    return true;
-                }
-                catch (error)
-                {
-                    if (HookNotFoundError.is(error))
-                    {
-                        return false;
-                    }
-
-                    throw error;
-                }
-            },
+            resume: resumed,
         });
     }
 

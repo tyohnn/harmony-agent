@@ -6,7 +6,7 @@ import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
 import type { Step } from "@os-playground/workflows";
 
 import { RUN_CPU_MS, workflowRun } from "./workflow-run";
-import { actStep, finishStep, recordStep, tickStep } from "./workflow-steps";
+import { actStep, expireWaitStep, finishStep, openWaitStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
  * 워크플로 실행의 순서(`workflow-run.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
@@ -20,7 +20,7 @@ vi.mock("workflow", () => ({
     sleep: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("./workflow-steps", () => ({ tickStep: vi.fn(), actStep: vi.fn(), recordStep: vi.fn(), finishStep: vi.fn() }));
+vi.mock("./workflow-steps", () => ({ tickStep: vi.fn(), actStep: vi.fn(), recordStep: vi.fn(), finishStep: vi.fn(), openWaitStep: vi.fn(), expireWaitStep: vi.fn() }));
 
 const run: WorkflowRun = { tenantId: "t1", runId: "run-1", runnerId: "user-1", source: "", input: {}, apps: ["erp"] };
 
@@ -37,6 +37,8 @@ beforeEach(() =>
     vi.mocked(actStep).mockReset().mockResolvedValue({ ok: true, value: null });
     vi.mocked(recordStep).mockReset().mockResolvedValue(undefined);
     vi.mocked(finishStep).mockReset().mockResolvedValue(undefined);
+    vi.mocked(openWaitStep).mockReset().mockResolvedValue({ open: true });
+    vi.mocked(expireWaitStep).mockReset().mockResolvedValue({});
     vi.mocked(sleep).mockClear().mockImplementation(() => Promise.resolve());
     vi.mocked(createHook).mockClear();
 });
@@ -90,6 +92,34 @@ describe("워크플로 실행", () =>
         await workflowRun(run);
         expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "timeout" } });
         expect(sleep).toHaveBeenCalledWith(7 * 24 * 60 * 60 * 1000);
+        expect(expireWaitStep).toHaveBeenCalledWith(run, 0);
+    });
+
+    it("기다림은 훅을 만든 뒤 DB 에 열고, 이미 닫힌 자리면 기다리지 않고 그 답을 받는다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
+        vi.mocked(openWaitStep).mockImplementation(async () =>
+        {
+            expect(createHook).toHaveBeenCalledWith({ token: workflowToken("run-1", 0, "approve") });
+
+            return { open: false, answer: { approved: true } };
+        });
+
+        await workflowRun(run);
+
+        expect(openWaitStep).toHaveBeenCalledWith(run, 0, { kind: "approve", title: "보낼까요", detail: null });
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: true } });
+        expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it("기한에 닫으려 할 때 DB 에 답이 먼저 닫혀 있으면(훅으로 넘기지 못한 답) 그 답을 받는다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "wait", signal: "paid", timeoutMs: 1000 })).mockResolvedValueOnce(done);
+        vi.mocked(expireWaitStep).mockResolvedValue({ answer: { amount: 3 } });
+
+        await workflowRun(run);
+
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { received: true, payload: { amount: 3 } } });
     });
 
     it("승인은 approved 가 true 인 답만 승인으로 보고, 신호의 토큰으로는 승인 자리를 깨우지 못한다", async () =>

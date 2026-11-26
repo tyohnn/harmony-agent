@@ -3,13 +3,15 @@ import { createHook, sleep } from "workflow";
 import type { WorkflowRun, WorkflowRunError } from "@os-playground/kernel";
 import type { Json, Outcome, Step, WorkflowNode } from "@os-playground/workflows";
 
-import { actStep, finishStep, recordStep, tickStep } from "./workflow-steps";
+import { actStep, expireWaitStep, finishStep, openWaitStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
  * 코드로 짠 워크플로의 실행 하나(2026-11-26). 에이전트의 턴과 별개로, 올린 코드를 격리된 해석기로 다시 돌리며 노드마다 Workflow SDK 의 단계로 잇는다.
  *
  * - 바로 끝나는 노드(앱 · 에이전트 · HTTP)는 단계 하나(`actStep`)다. 한 번에 낸 노드들은 함께 실행하고 낸 차례대로 기록한다.
  * - 잠들기는 Workflow 의 `sleep`, 승인과 신호는 훅(`createHook`)과 기한 `sleep` 의 경주다. 서버가 내려가도 기다림은 이어진다.
+ *   훅을 만든 뒤 DB 에 기다림을 열고(`openWaitStep`, 승인이면 받은편지함에 알린다), 기한이 먼저 오면 DB 에서 닫는다(`expireWaitStep`).
+ *   답은 커널이 DB 의 기다림을 닫은 뒤 훅으로 넘긴다. 훅으로 넘기지 못한 답은 기한에 DB 에서 받는다.
  *
  * ⚠ **기록은 이 몸이 들고 있다.** 단계의 결과는 Workflow 가 남기므로 다시 시작하면 같은 기록이 다시 선다. 다시 돌리기(`tickStep`)는 그 기록을 받는다.
  *    DB 의 단계 줄(`recordStep`)과 끝(`finishStep`)은 사람과 도구가 읽는 거울이다. 기록에 더한 차례대로 남기고, 끝은 돌려주기 전에 남긴다.
@@ -23,22 +25,34 @@ export const RUN_CPU_MS = 60_000;
 /** 승인 · 신호를 기다리는 가장 긴 시간. 승인은 늘 7일이고 신호는 노드가 정한 시간이다 */
 const APPROVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 
-type Answer = { readonly approved?: unknown };
-
 const ok = (value: Json): Outcome => ({ ok: true, value });
 
 /** 훅의 토큰. 커널의 `workflowToken` 과 같은 모양이고 시험이 둘을 견준다. 종류를 실어 승인 자리에 신호를 넣지 못하게 한다 */
 const token = (run: WorkflowRun, index: number, kind: string): string => `workflow:${run.runId}:${index}:${kind}`;
 
-const waitFor = async <T>(run: WorkflowRun, index: number, kind: string, ms: number): Promise<T | undefined> =>
+const waitFor = async (run: WorkflowRun, index: number, node: Extract<WorkflowNode, { kind: "approve" | "wait" }>, ms: number): Promise<Json | undefined> =>
 {
-    const hook = createHook<T>({ token: token(run, index, kind) });
-    const expired = sleep(ms).then(() => undefined);
-    const answer = await Promise.race([hook, expired]);
-    hook.dispose();
+    const hook = createHook<Json>({ token: token(run, index, node.kind === "approve" ? "approve" : `signal:${node.signal}`) });
 
-    return answer;
+    try
+    {
+        const state = await openWaitStep(run, index, node);
+        if (!state.open)
+        {
+            return state.answer;
+        }
+
+        const answer = await Promise.race([hook, sleep(ms).then(() => undefined)]);
+
+        return answer ?? (await expireWaitStep(run, index)).answer;
+    }
+    finally
+    {
+        hook.dispose();
+    }
 };
+
+const isAnswer = (value: Json | undefined): value is { readonly [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** 노드 하나를 실행하거나 기다린다. `index` 는 기록에서 이 노드의 자리이고 훅의 토큰에 실린다 */
 const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Promise<Outcome> =>
@@ -51,9 +65,9 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
             return actStep(run, node);
         case "approve":
         {
-            const answer = await waitFor<Answer>(run, index, "approve", APPROVAL_WAIT_MS);
+            const answer = await waitFor(run, index, node, APPROVAL_WAIT_MS);
 
-            return ok(answer === undefined ? { approved: false, reason: "timeout" } : answer.approved === true ? { approved: true } : { approved: false, reason: "rejected" });
+            return ok(answer === undefined ? { approved: false, reason: "timeout" } : isAnswer(answer) && answer.approved === true ? { approved: true } : { approved: false, reason: "rejected" });
         }
         case "sleep":
             await sleep(node.ms);
@@ -65,7 +79,7 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
             return ok(null);
         case "wait":
         {
-            const payload = await waitFor<Json>(run, index, `signal:${node.signal}`, node.timeoutMs);
+            const payload = await waitFor(run, index, node, node.timeoutMs);
 
             return ok(payload === undefined ? { received: false } : { received: true, payload });
         }
