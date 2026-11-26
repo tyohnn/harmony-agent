@@ -22,13 +22,16 @@ export const RUN_CPU_MS = 60_000;
 /** 승인 · 신호를 기다리는 가장 긴 시간. 승인은 늘 7일이고 신호는 노드가 정한 시간이다 */
 const APPROVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 
-type Answer = { readonly approved: boolean };
+type Answer = { readonly approved?: unknown };
 
 const ok = (value: Json): Outcome => ({ ok: true, value });
 
-const waitFor = async <T>(run: WorkflowRun, index: number, ms: number): Promise<T | undefined> =>
+/** 훅의 토큰. 커널의 `workflowToken` 과 같은 모양이고 시험이 둘을 견준다. 종류를 실어 승인 자리에 신호를 넣지 못하게 한다 */
+const token = (run: WorkflowRun, index: number, kind: string): string => `workflow:${run.runId}:${index}:${kind}`;
+
+const waitFor = async <T>(run: WorkflowRun, index: number, kind: string, ms: number): Promise<T | undefined> =>
 {
-    const hook = createHook<T>({ token: `workflow:${run.runId}:${index}` });
+    const hook = createHook<T>({ token: token(run, index, kind) });
     const expired = sleep(ms).then(() => undefined);
     const answer = await Promise.race([hook, expired]);
     hook.dispose();
@@ -36,7 +39,7 @@ const waitFor = async <T>(run: WorkflowRun, index: number, ms: number): Promise<
     return answer;
 };
 
-/** 노드 하나를 실행하거나 기다린다. `index` 는 기록에서 이 노드의 자리이고 훅의 토큰에 실린다(커널의 `workflowToken` 과 같은 모양) */
+/** 노드 하나를 실행하거나 기다린다. `index` 는 기록에서 이 노드의 자리이고 훅의 토큰에 실린다 */
 const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Promise<Outcome> =>
 {
     switch (node.kind)
@@ -47,9 +50,9 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
             return actStep(run, node);
         case "approve":
         {
-            const answer = await waitFor<Answer>(run, index, APPROVAL_WAIT_MS);
+            const answer = await waitFor<Answer>(run, index, "approve", APPROVAL_WAIT_MS);
 
-            return ok(answer === undefined ? { approved: false, reason: "timeout" } : answer.approved ? { approved: true } : { approved: false, reason: "rejected" });
+            return ok(answer === undefined ? { approved: false, reason: "timeout" } : answer.approved === true ? { approved: true } : { approved: false, reason: "rejected" });
         }
         case "sleep":
             await sleep(node.ms);
@@ -61,7 +64,7 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
             return ok(null);
         case "wait":
         {
-            const payload = await waitFor<Json>(run, index, node.timeoutMs);
+            const payload = await waitFor<Json>(run, index, `signal:${node.signal}`, node.timeoutMs);
 
             return ok(payload === undefined ? { received: false } : { received: true, payload });
         }

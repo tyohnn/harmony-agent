@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHook, sleep } from "workflow";
 
+import { workflowToken } from "@os-playground/kernel";
 import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
 import type { Step } from "@os-playground/workflows";
 
@@ -64,7 +65,7 @@ describe("워크플로 실행", () =>
     it("승인 노드는 그 자리의 훅으로 답을 기다리고, 7일 안에 답이 없으면 timeout 으로 넘긴다", async () =>
     {
         vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
-        answers.set("workflow:run-1:0", { approved: true });
+        answers.set(workflowToken("run-1", 0, "approve"), { approved: true });
 
         await workflowRun(run);
         expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: true } });
@@ -75,6 +76,25 @@ describe("워크플로 실행", () =>
         await workflowRun(run);
         expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "timeout" } });
         expect(sleep).toHaveBeenCalledWith(7 * 24 * 60 * 60 * 1000);
+    });
+
+    it("승인은 approved 가 true 인 답만 승인으로 보고, 신호의 토큰으로는 승인 자리를 깨우지 못한다", async () =>
+    {
+        const approve = (): void =>
+        {
+            vi.mocked(tickStep).mockReset().mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
+        };
+
+        approve();
+        answers.set(workflowToken("run-1", 0, "approve"), { approved: "yes" });
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "rejected" } });
+
+        approve();
+        answers.clear();
+        answers.set(workflowToken("run-1", 0, "signal:approve"), { approved: true });
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "timeout" } });
     });
 
     it("잠들기는 Workflow 의 sleep 으로 기다리고, 정한 시각까지 멈추기는 그 시각을 넘긴다", async () =>
@@ -93,7 +113,7 @@ describe("워크플로 실행", () =>
             .mockResolvedValueOnce(nodes({ kind: "wait", signal: "paid", timeoutMs: 1000 }))
             .mockResolvedValueOnce(nodes({ kind: "wait", signal: "paid", timeoutMs: 1000 }))
             .mockResolvedValueOnce(done);
-        answers.set("workflow:run-1:0", { amount: 3 });
+        answers.set(workflowToken("run-1", 0, "signal:paid"), { amount: 3 });
 
         await workflowRun(run);
 
