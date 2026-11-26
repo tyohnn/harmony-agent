@@ -41,6 +41,14 @@ describe("앱에게 더 준 것의 말", () =>
         expect(noticeLink(mention)).toEqual({ href: "/projects/p1?thread=m1", label: "스레드 보기" });
     });
 
+    it("워크플로의 승인 알림은 워크플로의 이름이 보내고, 그 프로젝트로 잇는다", () =>
+    {
+        const approval = { type: "workflow_approval", channel: { kind: "project", projectId: "p1" }, runId: "r1", index: 2, workflowName: "주간 보고" } as const;
+
+        expect(noticeFrom(approval, {})).toBe("주간 보고");
+        expect(noticeLink(approval)).toEqual({ href: "/projects/p1", label: "프로젝트 보기" });
+    });
+
     it("메모리 정리기의 충돌 알림은 「메모리 정리」가 보내고, 프로젝트 공간이면 그 채널로 잇는다. 에이전트 공간이면 링크가 없다", () =>
     {
         expect(noticeFrom({ type: "memory_compiler", space: { kind: "project", projectId: "p1" }, path: "memory/배포.md" }, {})).toBe("메모리 정리");

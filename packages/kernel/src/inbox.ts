@@ -52,7 +52,7 @@ const seesSource = async (source: NoticeSource, roster: Roster, config: KernelCo
         return config.principal.kind === "person" && canRead(roster, { type: "user", userId: config.principal.userId }, source.space);
     }
 
-    if (source.type === "channel_mention")
+    if (source.type === "channel_mention" || source.type === "workflow_approval")
     {
         return canSeeChannel(config.principal, source.channel, roster);
     }
