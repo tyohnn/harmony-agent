@@ -21,9 +21,9 @@ export type Inspection =
 const FORBIDDEN: Readonly<Record<string, string>> = {
     "fetch": "fetch 는 쓸 수 없어요. HTTP 요청은 ctx.http() 로 보내 주세요",
     "XMLHttpRequest": "XMLHttpRequest 는 쓸 수 없어요. HTTP 요청은 ctx.http() 로 보내 주세요",
-    "WebSocket": "WebSocket 은 쓸 수 없어요. 밖으로 나가는 길은 ctx 의 노드뿐이에요",
+    "WebSocket": "WebSocket 은 쓸 수 없어요. 바깥과 주고받으려면 ctx.http() 나 ctx.tools 를 써 주세요",
     "require": "require 는 쓸 수 없어요. import 는 \"@harmony/workflow\" 하나만 받아요",
-    "process": "process 는 쓸 수 없어요. 워크플로는 컴퓨터에 닿지 않아요. 셸 · 파일 일은 ctx.agent() 로 에이전트에게 맡겨 주세요",
+    "process": "process 는 쓸 수 없어요. 셸이나 파일 일은 ctx.agent() 로 에이전트에게 맡겨 주세요",
     "globalThis": "globalThis 는 쓸 수 없어요. 쓸 수 있는 것은 ctx 와 JavaScript 의 계산뿐이에요",
     "eval": "eval 은 쓸 수 없어요. 코드는 올릴 때 검사한 그대로만 돌아요",
     "Function": "Function 은 쓸 수 없어요. 코드는 올릴 때 검사한 그대로만 돌아요",
@@ -67,13 +67,13 @@ export const inspectCode = (source: string): Inspection =>
     const bytes = utf8Bytes(source);
     if (bytes > LIMITS.codeBytes)
     {
-        return { ok: false, issues: [{ code: "too_large", message: `코드가 ${bytes} 바이트예요. ${LIMITS.codeBytes} 바이트(64KB)까지 받아요. 워크플로를 나누거나 계산을 에이전트에게 맡겨 주세요` }] };
+        return { ok: false, issues: [{ code: "too_large", message: `코드가 ${LIMITS.codeBytes / 1024}KB 를 넘었어요(지금 ${Math.ceil(bytes / 1024)}KB). 워크플로를 나누거나 계산을 에이전트에게 맡겨 주세요` }] };
     }
 
     const result = tokenize(source);
     if ("unterminated" in result)
     {
-        return { ok: false, issues: [{ code: "syntax", message: "끝나지 않은 글자열 · 주석 · 정규식이 있어요", line: result.unterminated }] };
+        return { ok: false, issues: [{ code: "syntax", message: "닫히지 않은 문자열 · 주석 · 정규식이 있어요", line: result.unterminated }] };
     }
 
     const { tokens } = result;
@@ -134,7 +134,7 @@ export const inspectCode = (source: string): Inspection =>
             return;
         }
 
-        issues.push({ code: "dynamic_app", message: "앱은 ctx.tools.<앱> 으로 글자 그대로 불러 주세요. 올릴 때 코드가 어느 앱을 쓰는지 읽어 둬요", line: token.line });
+        issues.push({ code: "dynamic_app", message: "ctx.tools.<앱> 처럼 앱 이름을 그대로 적어 주세요. 올릴 때 코드에서 쓰는 앱을 읽기 때문이에요", line: token.line });
     });
 
     return issues.length > 0 ? { ok: false, issues } : { ok: true, apps: [...apps].sort() };

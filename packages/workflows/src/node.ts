@@ -72,13 +72,13 @@ const bad = (message: string): NodeRead => ({ issue: { code: "bad_call", message
 
 const jsonOrEmpty = (value: unknown): Json | undefined => value === undefined ? {} : isJson(value) ? value : undefined;
 
-const DURATION_HINT = "\"30s\" · \"10m\" · \"2h\" · \"3d\" 처럼 단위 하나에 정수 하나로 써 주세요";
+const DURATION_HINT = "\"30s\" · \"10m\" · \"2h\" · \"3d\" 처럼 정수 하나에 단위 하나로 써 주세요";
 
 const readDuration = (value: unknown, what: string): { readonly ms: number } | { readonly issue: NodeIssue } =>
 {
     if (typeof value !== "string")
     {
-        return { issue: { code: "bad_duration", message: `${what} 은 시간 글을 받아요. ${DURATION_HINT}` } };
+        return { issue: { code: "bad_duration", message: `${what} 은 ${DURATION_HINT}` } };
     }
 
     const parsed = parseDuration(value);
@@ -88,7 +88,7 @@ const readDuration = (value: unknown, what: string): { readonly ms: number } | {
     }
 
     return parsed.issue === "too_long"
-        ? { issue: { code: "too_long", message: `${what} 은 7일까지 기다릴 수 있어요` } }
+        ? { issue: { code: "too_long", message: `${what} 은 최대 7일이에요. 더 길게는 기다릴 수 없어요` } }
         : { issue: { code: "bad_duration", message: `"${value}" 은 읽을 수 없어요. ${DURATION_HINT}` } };
 };
 
@@ -189,7 +189,7 @@ export const parseNode = (raw: unknown): NodeRead =>
 {
     const decoded = decodeRaw(raw);
 
-    return Option.isNone(decoded) ? bad("ctx 의 노드 호출 모양이 아니에요. ctx.tools · agent · http · approve · sleep · sleepUntil · waitFor 를 써 주세요") : readNode(decoded.value);
+    return Option.isNone(decoded) ? bad("지원하지 않는 ctx 호출이에요. ctx.tools · agent · http · approve · sleep · sleepUntil · waitFor 가운데서 써 주세요") : readNode(decoded.value);
 };
 
 /** 기록에 남기고 견줄 때 쓰는 노드의 이름. 오류 문구와 실행 기록 화면에 싣는다 */

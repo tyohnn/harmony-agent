@@ -96,7 +96,7 @@ describe("워크플로 코드의 검사", () =>
     {
         expect(inspectCode(workflow("const text = \"끝나지 않음;"))).toEqual({
             ok: false,
-            issues: [{ code: "syntax", line: 7, message: "끝나지 않은 글자열 · 주석 · 정규식이 있어요" }],
+            issues: [{ code: "syntax", line: 7, message: "닫히지 않은 문자열 · 주석 · 정규식이 있어요" }],
         });
     });
 
