@@ -1,4 +1,4 @@
-import { canControlProject, type Project, type Workflow, type WorkflowRun, type WorkflowStep } from "@os-playground/agents";
+import { isProjectMaker, type Project, type Workflow, type WorkflowRun, type WorkflowStep } from "@os-playground/agents";
 import { isJson, LIMITS, type Json } from "@os-playground/workflows";
 import { Schema } from "effect";
 
@@ -19,7 +19,7 @@ import { turnStarterOf } from "./starter";
  * - `workflow.run` · `workflow.pause` · `workflow.resume`: 실행을 열고, 끄고 켠다.
  *
  * ⚠ 워크플로는 프로젝트에 둔다(2026-11-26, 사람의 결정). 모든 도구는 세션이 선 프로젝트의 것만 다루고, 프로젝트 밖의 세션이면 거절한다.
- * ⚠ 쓰는 도구는 프로젝트를 다루는 사람(만든 사람, `canControlProject`)이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 다른 조직원이 시작한 턴은 보기만 한다.
+ * ⚠ 쓰는 도구는 프로젝트를 다루는 사람(만든 사람, `isProjectMaker`)이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 다른 조직원이 시작한 턴은 보기만 한다.
  * ⚠ 코드가 부르는 앱은 실행 주체(프로젝트를 만든 사람)가 추가한 앱이어야 올라간다. 워크플로의 도구 노드는 그 사람의 연결로 돌기 때문이다.
  * ⚠ 검사의 시간 한도는 실행의 한 번 돌리기보다 짧다(`DEFINE_LIMITS`). 해석기는 커널 프로세스에서 동기로 돌기 때문이다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다.
@@ -66,7 +66,7 @@ const writable = async (caller: ToolCaller, config: KernelConfig): Promise<{ rea
     }
 
     const starter = await turnStarterOf(caller, config);
-    if (starter !== undefined && !canControlProject(project, { kind: "person", userId: starter, role: "member", name: "" }))
+    if (starter !== undefined && !isProjectMaker(project, starter))
     {
         return { refusal: VIEW_ONLY };
     }

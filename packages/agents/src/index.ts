@@ -85,7 +85,7 @@ export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-b
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
-export { canControlProject } from "./project-control";
+export { canControlProject, isProjectMaker } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";

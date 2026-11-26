@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
-import { canControlProject } from "./project-control";
+import { canControlProject, isProjectMaker } from "./project-control";
 
 const person = (userId: string, role: "owner" | "member" = "member"): Principal => ({ kind: "person", userId, role, name: userId });
 
@@ -22,5 +22,11 @@ describe("프로젝트를 다루는 사람", () =>
     it("시스템의 길(일정 · 웹훅 · 앱 이벤트)은 그 프로젝트의 턴이라 막지 않는다", () =>
     {
         expect(canControlProject(project, { kind: "system", via: "schedule" })).toBe(true);
+    });
+
+    it("사람 번호만 알 때(턴을 시작한 사람)도 같은 판정이다: 만든 사람만 참이다", () =>
+    {
+        expect(isProjectMaker(project, "u-maker")).toBe(true);
+        expect(isProjectMaker(project, "u-owner")).toBe(false);
     });
 });

@@ -10,4 +10,7 @@ import type { Project } from "./store-projects";
  * ⚠ 시스템(일정 · 웹훅 · 앱 이벤트 · 코디네이터의 채널 세션)은 그 프로젝트의 턴 자체라 막지 않는다. 사람의 창구만 이 판정으로 막는다.
  */
 export const canControlProject = (project: Pick<Project, "createdBy">, principal: Principal): boolean =>
-    principal.kind === "system" || principal.userId === project.createdBy;
+    principal.kind === "system" || isProjectMaker(project, principal.userId);
+
+/** 그 사람이 프로젝트를 만든 사람인가. 행위자 없이 사람 번호만 아는 자리(턴을 시작한 사람)가 쓴다 */
+export const isProjectMaker = (project: Pick<Project, "createdBy">, userId: string): boolean => userId === project.createdBy;
