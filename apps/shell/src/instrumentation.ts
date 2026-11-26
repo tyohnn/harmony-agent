@@ -6,9 +6,8 @@
  *    로컬 Postgres 는 `scripts/db-local.sh` 가 띄우고 그 주소를 찍는다.
  * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 키로 선택하고(`@os-playground/store` 의
  *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 선택하지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
- * ⚠ 배포에 `HIGGS_URL` · `HIGGS_SERVICE_KEY` 가 있으면 Higgs 를 넣는다(커널의 `higgsInstallFromEnv` · `installHiggs`, 2026-11-25). 그 뒤에 만든 프로젝트의 공간이
- *    Higgs 에 서고, 드라이브 이름의 배포 머리는 `HIGGS_DRIVE_PREFIX` 다. 배포한 서버가 머리를 주지 않으면 Higgs 를 넣지 않는다. 서비스 키는 커널의
- *    어댑터 밖으로 나가지 않는다.
+ * ⚠ Postgres DB(`DATABASE_URL`)가 있으면 Higgs 를 넣는다(`@os-playground/higgs` 의 `higgsFromEnv` 를 커널의 `installHiggs` 로, 2026-11-26). 그 뒤에 만든 프로젝트의 공간이
+ *    같은 DB 의 `higgs` 스키마에 선다(`@os-playground/higgs`). 파일 DB 로 띄우면 넣지 않아 프로젝트 공간은 바이트 저장소(native)에 선다.
  * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 실행되지 않는다.
  * ⚠ DB 를 넣은 뒤 인증을 준비한다(`prepareAuth`). 어느 어댑터인지는 `AUTH_ADAPTER` 가 정한다(커널의 `auth/gate.ts`).
  * ⚠ 그다음 조직마다 하모니와 사람마다의 기본 프로젝트를 맞춘다(커널의 `ensureHarmonyAndDefaultProjects`, 2026-11-20). 하모니가 없거나 기본 프로젝트가 없는 사람이 있는
@@ -30,9 +29,10 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, installByteStore, installChangeBus, installDurable, installHiggs, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
+    const { higgsFromEnv } = await import("@os-playground/higgs");
     const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
 
@@ -43,7 +43,7 @@ export async function register(): Promise<void>
 
     await installStore(ledger.store);
     installByteStore(bytes.bytes);
-    installHiggs(higgsInstallFromEnv(process.env));
+    installHiggs(higgsFromEnv(process.env));
 
     // ⚠ 「바뀌었음」 버스(2026-11-11). 서버가 여럿인 운영에서는 Supabase Broadcast 로 인스턴스 사이에 퍼뜨리고, 그 밖에는 메모리 버스다(`lib/changeBus.ts`)
     const changes = chooseChangeBus(process.env);

@@ -1,33 +1,41 @@
 import { randomUUID } from "node:crypto";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { type SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
-import { higgsHttp } from "./higgs";
 import { inviteToProject } from "./projects";
 import { seatDrive, type SeatDrive } from "./seat-drive";
 import { hireInLedger, projectInLedger } from "./testing/fixtures";
-import { higgsBin, HIGGS_SERVICE_KEY, startHiggsServer, type HiggsServer } from "./testing/higgs-server";
+import { fakeHiggs } from "./testing/fake-higgs";
 
 /**
- * Higgs 의 형식 엔진으로 합치는 턴 끝(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 시험용 Higgs 는 파일 단위 3-way 만 해서 CSV 의 칸을 합치지 못하므로,
- * 이 시험은 진짜 서버(`HIGGS_BIN`)로만 돈다. 실물 모델은 호출하지 않는다.
+ * Higgs 의 형식 엔진으로 합치는 턴 끝(`docs/decisions/2026-11-25-프로젝트-공간을-Higgs-에-둔다.md`). 커널이 재는 것은 Higgs 가 내용을 합쳐 주면 턴 끝이
+ * 사본 없이 그 결과를 색인에 맞추는 흐름이다. 그래서 시험용 Higgs 에 줄 단위로 합치는 `merge` 를 주고, CSV 의 칸을 정말 합치는 엔진은
+ * `@os-playground/higgs` 의 시험이 잰다. 실물 모델은 호출하지 않는다.
  *
  * 공개 프로젝트 「CSV 캠페인」은 로컬 소유자가 만들었고, 기획봇과 카피봇을 더했다. 둘은 그 채널의 스레드에서 일한다.
  */
-const bin = higgsBin();
 const maker = { type: "user_actor", userId: LOCAL_USER.id } as const;
 const places = { work: "/seat/work", drive: "/seat/drive", manifest: "/seat/drive-sync.json" };
 /** 디스크에서 고친 파일 하나. 실행기가 보내는 모양이다 */
+/** 줄 수가 같으면 줄마다 바뀐 쪽을 고른다. 두 쪽이 같은 줄을 다르게 고쳤으면 합치지 못한다 */
+const byLine = (_path: string, base: Uint8Array, head: Uint8Array, mine: Uint8Array): Uint8Array | undefined =>
+{
+    const [b, h, m] = [base, head, mine].map((bytes) => new TextDecoder().decode(bytes).split("\n"));
+    if (h.length !== b.length || m.length !== b.length)
+    {
+        return undefined;
+    }
+    const lines = b.map((line, index) => (h[index] === line ? m[index] : m[index] === line || m[index] === h[index] ? h[index] : undefined));
+    return lines.includes(undefined) ? undefined : new TextEncoder().encode(lines.join("\n"));
+};
 const changed = (file: string, baseVersion: number, text: string) => ({ file, baseVersion, size: Buffer.byteLength(text), data: Buffer.from(text).toString("base64") });
 
-// ⚠ `HIGGS_BIN` 이 없으면 건너뛴다. 저장소는 Rust 를 짓지 않으므로 CI 에서는 건너뛴 것으로 보인다
-describe.skipIf(bin === undefined)("진짜 Higgs 서버로 합치는 턴 끝(HIGGS_BIN 이 없으면 건너뛴다)", () =>
+describe("Higgs 의 형식 엔진으로 합치는 턴 끝", () =>
 {
-    let server: HiggsServer | undefined;
     let config: KernelConfig;
     const ids = { project: "", planner: "", copy: "" };
     let scope: SpaceScope = { kind: "org" };
@@ -60,8 +68,7 @@ describe.skipIf(bin === undefined)("진짜 Higgs 서버로 합치는 턴 끝(HIG
 
     beforeAll(async () =>
     {
-        server = await startHiggsServer(bin ?? "");
-        config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }), higgs: { spaces: higgsHttp({ url: server.url, serviceKey: HIGGS_SERVICE_KEY }), prefix: `csv-${randomUUID()}-` } };
+        config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }), higgs: { spaces: fakeHiggs({ merge: byLine }), prefix: `csv-${randomUUID()}-` } };
 
         await ensureTenant(config);
 
@@ -71,11 +78,6 @@ describe.skipIf(bin === undefined)("진짜 Higgs 서버로 합치는 턴 끝(HIG
         scope = { kind: "project", projectId: ids.project };
         await inviteToProject(ids.project, { type: "instance", instanceId: ids.planner }, config);
         await inviteToProject(ids.project, { type: "instance", instanceId: ids.copy }, config);
-    });
-
-    afterAll(() =>
-    {
-        server?.stop();
     });
 
     it("두 에이전트가 같은 CSV 의 다른 칸을 고치면 사본 없이 함께 남는다", async () =>

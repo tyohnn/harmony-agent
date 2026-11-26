@@ -198,7 +198,7 @@ export { sessionStats, statOf } from "./session-stats";
 export type { SessionStat } from "./session-stats";
 export { completeGithubInstall, githubApp, githubInstallUrl, githubStatus, listInstalledRepositories, removeGithubInstall, type GithubApp, type GithubStatus, type InstallOutcome, type InstalledRepository, type RepositoryList } from "./github-app";
 export { githubWebhook } from "./github-webhook";
-export { higgsInstallFromEnv, HiggsUnavailable } from "./higgs";
+export { HiggsUnavailable } from "./higgs";
 export type { HiggsInstall } from "./higgs";
 export { actWorkflowNode, describeWorkflow, installWorkflowHost, runWorkflow, tickWorkflowRun, workflowToken } from "./workflow";
 export type { ActHost, ActHostFactory, DurableTick, RunError as WorkflowRunError, RunResult as WorkflowRunResult, WorkflowHost, WorkflowRun } from "./workflow";
