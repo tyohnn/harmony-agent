@@ -237,7 +237,7 @@ describe("드라이브 쓰기", () =>
         expect(higgs.mainOf(place.drive).has("/닿지 않음.md")).toBe(false);
     });
 
-    it("HIGGS_URL 을 걷은 배포에서 higgs 프로젝트는 native 로 쓰지 않는다", async () =>
+    it("Higgs 를 넣지 않은 창에서 higgs 프로젝트는 native 로 쓰지 않는다", async () =>
     {
         const { higgs: _walked, ...bare } = config;
         const id = await spaceId();

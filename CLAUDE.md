@@ -37,9 +37,10 @@
 | `apps/extension` | 사람의 브라우저를 잇는 확장 |
 | `packages/session` · `agents` · `apps` | 도메인. 순수 함수와 Effect Schema 만 둔다 |
 | `packages/kernel` · `store` | 어댑터. Agent SDK · 녹화 재생 · DB(파일 · Postgres) · 바이트 저장소 |
+| `packages/higgs` | 프로젝트 공간의 드라이브. 엔진(Rust → WASM)과 commit · 조각 저장(`higgs` 스키마)을 한 곳에 묶은 어댑터 |
 | `packages/ui` · `blocks` | tyohnn 에서 받은 컴포넌트(손대지 않고 다시 받는다)와 그것을 조합한 화면 형태 |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
-| `supabase/migrations` | `os` 스키마의 표 |
+| `supabase/migrations` | `os` · `higgs` 스키마의 표 |
 | `examples/sample-project` · `sample-app` | 에이전트가 손댈 본보기 저장소와 본보기 앱 「할 일 카드」(포트 3820) |
 | `recordings/` | 실물 세션의 녹화. 커밋한다. 재생과 테스트의 재료다 |
 

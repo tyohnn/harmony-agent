@@ -1,0 +1,18 @@
+[package]
+name = "higgs-hwp"
+description = "Higgs 의 어댑터. 한글 문서(HWP · HWPX)를 문단마다 합치는 형식 엔진(rhwp)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+higgs-core.workspace = true
+higgs-formats.workspace = true
+rhwp.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true
