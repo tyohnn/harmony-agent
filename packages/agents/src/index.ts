@@ -128,6 +128,8 @@ export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";
 export type { DeploymentStore } from "./store-deployments";
 export type { DriveStore } from "./store-drive";
+export { HiggsUnavailable } from "./store-higgs";
+export type { HiggsAccessLevel, HiggsAuthor, HiggsChange, HiggsChunk, HiggsConflict, HiggsFile, HiggsOpen, HiggsOutcome, HiggsSession, HiggsSpaces } from "./store-higgs";
 export type { EnvironmentStore } from "./store-environments";
 export type { InboxStore } from "./store-inbox";
 export type { MemoryLedgerStore } from "./store-memories";
