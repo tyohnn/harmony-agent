@@ -15,7 +15,6 @@
     },
     "dependencies": {
         "@os-playground/agents": "*",
-        "effect": "4.0.0-rc.112",
         "pg": "8.23.1"
     },
     "devDependencies": {
