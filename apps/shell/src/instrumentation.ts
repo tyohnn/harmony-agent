@@ -21,7 +21,8 @@
  *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 호출하는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
  *    실행하지 않고, `next build` 중에도 실행하지 않는다.
  * ⚠ **`KERNEL_DURABLE=workflow` 이면 실물 턴을 Workflow 의 실행으로 넘긴다**(커널의 `durable.ts`). 커널은 워크플로를 모르므로 `start()` 와 `resumeHook()` 을
- *    포트로 넣는다. 맡겨 둔 질문의 훅이 아직 서지 않았으면 `false` 로 답해 커널이 잠시 뒤 다시 호출한다.
+ *    포트로 넣는다. 맡겨 둔 질문의 훅이 아직 서지 않았으면 `false` 로 답해 커널이 잠시 뒤 다시 호출한다. 코드로 짠 워크플로의 실행도
+ *    같은 때 Workflow 로 넘긴다(`installWorkflowLauncher`). 넣지 않으면 커널이 이 프로세스에서 끝까지 돌린다.
  */
 export async function register(): Promise<void>
 {
@@ -30,7 +31,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, higgsInstallFromEnv, installByteStore, installChangeBus, installDurable, installHiggs, installStore, installWorkflowHost, installWorkflowLauncher, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes, workflowHost } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
@@ -95,6 +96,14 @@ export async function register(): Promise<void>
         // ⚠ 훅이 아직 서지 않은 것을 가려내는 오류는 패키지의 내보내기 표에서 이 자리에만 있다. 버전을 업로드하면 다시 확인한다
         const { HookNotFoundError } = await import("workflow/internal/errors");
         const { sessionTurn } = await import("./workflows/session-turn");
+        const { workflowRun } = await import("./workflows/workflow-run");
+
+        // 코드로 짠 워크플로의 실행도 Workflow 로 넘긴다. 단계 안의 노드는 실행 주체의 연결로 커널이 한다
+        installWorkflowLauncher(async (run) =>
+        {
+            await start(workflowRun, [run]);
+        });
+        installWorkflowHost(async (run) => workflowHost(run));
 
         installDurable({
             start: async (turn) =>

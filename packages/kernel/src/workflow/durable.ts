@@ -7,7 +7,7 @@ import { tick, type TickResult } from "./interpreter";
  * 워크플로 실행 하나를 Workflow SDK 로 넘길 때 싣는 값(2026-11-26). 창의 워크플로(`apps/shell/src/workflows/workflow-run.ts`)가 받아 단계마다 커널에 다시 넘긴다.
  *
  * ⚠ **실어 보내는 값은 모두 직렬화된다.** 함수 · 설정을 싣지 않고 조직 · 실행 · 실행 주체 · 코드만 실어, 단계가 제 인스턴스에서 설정을 다시 세운다.
- * ⚠ 실행 주체는 에이전트에게 그 워크플로를 만들게 한 세션의 사람이다(2026-11-26). 도구 노드는 그 사람의 연결로 돈다.
+ * ⚠ 실행 주체는 그 워크플로가 놓인 프로젝트를 만든 사람이다(2026-11-26). 도구 노드는 그 사람의 연결로 돈다(`host.ts`).
  */
 export interface WorkflowRun
 {
@@ -16,7 +16,7 @@ export interface WorkflowRun
     readonly runnerId: string;
     readonly source: string;
     readonly input: Json;
-    /** 올릴 때 코드에서 읽은 앱. 도구 노드는 이 밖으로 나가지 못한다 */
+    /** 올릴 때 코드에서 읽은 앱. 도구 노드는 이 밖으로 나가지 못한다. 권한은 아니고, 단계마다 실행 주체의 지금 앱을 다시 본다 */
     readonly apps: ReadonlyArray<string>;
 }
 

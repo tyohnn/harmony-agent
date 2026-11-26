@@ -6,7 +6,7 @@ import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
 import type { Step } from "@os-playground/workflows";
 
 import { RUN_CPU_MS, workflowRun } from "./workflow-run";
-import { actStep, tickStep } from "./workflow-steps";
+import { actStep, finishStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
  * 워크플로 실행의 순서(`workflow-run.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
@@ -20,7 +20,7 @@ vi.mock("workflow", () => ({
     sleep: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("./workflow-steps", () => ({ tickStep: vi.fn(), actStep: vi.fn() }));
+vi.mock("./workflow-steps", () => ({ tickStep: vi.fn(), actStep: vi.fn(), recordStep: vi.fn(), finishStep: vi.fn() }));
 
 const run: WorkflowRun = { tenantId: "t1", runId: "run-1", runnerId: "user-1", source: "", input: {}, apps: ["erp"] };
 
@@ -35,6 +35,8 @@ beforeEach(() =>
     answers.clear();
     vi.mocked(tickStep).mockReset();
     vi.mocked(actStep).mockReset().mockResolvedValue({ ok: true, value: null });
+    vi.mocked(recordStep).mockReset().mockResolvedValue(undefined);
+    vi.mocked(finishStep).mockReset().mockResolvedValue(undefined);
     vi.mocked(sleep).mockClear().mockImplementation(() => Promise.resolve());
     vi.mocked(createHook).mockClear();
 });
@@ -60,6 +62,18 @@ describe("워크플로 실행", () =>
 
         const journal: ReadonlyArray<Step> = vi.mocked(tickStep).mock.calls[1]?.[1] ?? [];
         expect(journal.map((step) => step.outcome)).toEqual([{ ok: true, value: "하나" }, { ok: true, value: "둘" }]);
+    });
+
+    it("노드가 끝나면 기록과 같은 자리로 DB 에 남기고, 끝을 돌려주기 전에 실행을 DB 에 닫는다", async () =>
+    {
+        vi.mocked(tickStep)
+            .mockResolvedValueOnce(nodes({ kind: "agent", agent: "하나", input: {} }, { kind: "agent", agent: "둘", input: {} }))
+            .mockResolvedValueOnce(nodes({ kind: "tool", app: "erp", tool: "close", input: {} }))
+            .mockResolvedValueOnce(done);
+
+        expect(await workflowRun(run)).toEqual({ kind: "done", output: "끝" });
+        expect(vi.mocked(recordStep).mock.calls.map(([, index, step]) => [index, step.node.kind])).toEqual([[0, "agent"], [1, "agent"], [2, "tool"]]);
+        expect(finishStep).toHaveBeenCalledWith(run, { kind: "done", output: "끝" });
     });
 
     it("승인 노드는 그 자리의 훅으로 답을 기다리고, 7일 안에 답이 없으면 timeout 으로 넘긴다", async () =>

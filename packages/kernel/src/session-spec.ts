@@ -29,7 +29,7 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfTurn } from "
  *    같다. 고용한 에이전트가 다른 환경을 가리키게 되어도 다시 띄우기 전에 연 세션은 옛 환경을 적는다. 기록의 환경은 환경 삭제하기를 막는 참조(외래 키)라서,
  *    뜬 환경이 그사이 삭제됐으면 고용한 에이전트가 가리키는 환경을 적는다. 컴퓨터가 없으면 지금까지처럼 고용한 에이전트의 환경이나 기본 환경이다.
  */
-const NO_CREDENTIALS: AppCredentialAccess = { type: "listed", app_ids: [] };
+export const NO_CREDENTIALS: AppCredentialAccess = { type: "listed", app_ids: [] };
 
 /** 설정의 지문. 칸의 차례와 상관없는 설정 글(`specText`)의 SHA-256 앞 12자리다 */
 export const specHash = (spec: EnvironmentSpec): string => createHash("sha256").update(specText(spec)).digest("hex").slice(0, 12);
@@ -89,7 +89,7 @@ export const sessionEnvironment = async (record: SessionRecord, config: KernelCo
 };
 
 /** 고용한 에이전트의 컴퓨터가 뜬 설정. 컴퓨터가 아직 없으면 고용한 에이전트가 가리키는 환경의 지금 설정이다. 없는 고용한 에이전트면 `undefined` 다 */
-const deploymentSpec = async (deploymentId: string, config: KernelConfig): Promise<EnvironmentSpec | undefined> =>
+export const deploymentSpec = async (deploymentId: string, config: KernelConfig): Promise<EnvironmentSpec | undefined> =>
 {
     const deployment = await config.store.getAgentInstance(config.tenantId, deploymentId);
 
