@@ -1,0 +1,41 @@
+# Higgs 의 엔진. 순수한 도메인(core · formats)과 한글 문서 엔진(hwp)을 WASM 하나(higgs-wasm)로 묶어 TypeScript 패키지가 부른다.
+# 저장과 권한은 패키지의 TypeScript 쪽이 맡는다. 엔진은 파일 · 네트워크 · 시계 · 난수에 닿지 않는다.
+[workspace]
+resolver = "3"
+members = ["crates/higgs-core", "crates/higgs-formats", "crates/higgs-hwp", "crates/higgs-wasm"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+higgs-core = { path = "crates/higgs-core" }
+higgs-formats = { path = "crates/higgs-formats" }
+higgs-hwp = { path = "crates/higgs-hwp" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+proptest = "1.12.0"
+sha2 = "0.11.1"
+rhwp = { version = "0.9.1", default-features = false }
+wasm-bindgen = "=0.2.130"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# 의존 crate 는 디버그 정보 없이 짓는다. rhwp(한글 문서)가 커서 시험 바이너리가 수백 MB 가 된다.
+[profile.dev.package."*"]
+debug = false
+
+# WASM 은 크기를 줄여 짓는다. 커밋하는 파일이라 작을수록 좋다.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

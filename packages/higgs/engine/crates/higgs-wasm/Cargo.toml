@@ -1,0 +1,20 @@
+[package]
+name = "higgs-wasm"
+description = "Higgs 의 엔진을 WASM 으로 내보낸다. 조각 자르기와 형식마다의 세 갈래 합치기"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+higgs-core.workspace = true
+higgs-formats.workspace = true
+higgs-hwp.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true
