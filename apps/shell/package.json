@@ -23,6 +23,7 @@
         "@os-playground/shared": "*",
         "@os-playground/store": "*",
         "@os-playground/ui": "*",
+        "@os-playground/workflows": "*",
         "@supabase/ssr": "0.12.7",
         "@supabase/supabase-js": "2.116.0",
         "@vercel/queue": "^0.11.0",
