@@ -10,7 +10,7 @@ describe("시스템 도구 모두", () =>
         expect(catalogIssues(SYSTEM_TOOLS)).toEqual([]);
     });
 
-    it("모델에게는 os 서버의 드라이브 도구 넷 · 채널 도구 셋 · 에이전트 나열 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 여덟(보기 · 목록 · 찾기 · 쓰기 다섯) · 작업 열(보드 읽기 · 만들기 · 담당하기 · 해제 · 막기 · 풀기 · 완료 · 실패 · 취소 · 다시 열기) · 재실행 셋 · 스킬 제안 하나 · 사람의 브라우저 다섯으로 보인다", () =>
+    it("모델에게는 os 서버의 드라이브 도구 넷 · 채널 도구 셋 · 에이전트 나열 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 여덟(보기 · 목록 · 찾기 · 쓰기 다섯) · 작업 열(보드 읽기 · 만들기 · 담당하기 · 해제 · 막기 · 풀기 · 완료 · 실패 · 취소 · 다시 열기) · 재실행 셋 · 스킬 제안 하나 · 사람의 브라우저 다섯 · 워크플로 검사 하나로 보인다", () =>
     {
         expect(SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))).toEqual([
             "mcp__os__drive_list",
@@ -51,6 +51,7 @@ describe("시스템 도구 모두", () =>
             "mcp__os__browser_click",
             "mcp__os__browser_type",
             "mcp__os__browser_tabs",
+            "mcp__os__workflow_check",
         ]);
     });
 });

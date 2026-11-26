@@ -37,6 +37,7 @@ export const LAYER = {
     "@os-playground/store": "adapter",
     "@os-playground/blocks": "blocks",
     "@os-playground/apps": "domain",
+    "@os-playground/workflows": "domain",
 };
 
 /**

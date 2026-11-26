@@ -24,7 +24,7 @@ beforeAll(async () =>
 
 describe("실물 턴의 시스템 도구", () =>
 {
-    it("고용한 에이전트가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 작업 · 재실행 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 목록 · 찾기, 보드 읽기, 예약 보기)만 묻지 않는다", async () =>
+    it("고용한 에이전트가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 작업 · 재실행 · 스킬 제안 · 워크플로 검사 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 목록 · 찾기, 보드 읽기, 예약 보기, 워크플로 검사)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
@@ -60,8 +60,9 @@ describe("실물 턴의 시스템 도구", () =>
             "mcp__os__wake_list",
             "mcp__os__wake_cancel",
             "mcp__os__skill_propose",
+            "mcp__os__workflow_check",
         ]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__task_list", "mcp__os__wake_list"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__project_read", "mcp__os__project_search", "mcp__os__memory_view", "mcp__os__memory_list", "mcp__os__memory_search", "mcp__os__task_list", "mcp__os__wake_list", "mcp__os__workflow_check"]);
     });
 
     it("고용한 에이전트 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>

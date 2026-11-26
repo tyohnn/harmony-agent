@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHook, sleep } from "workflow";
+
+import { workflowToken } from "@os-playground/kernel";
+import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
+import type { Step } from "@os-playground/workflows";
+
+import { RUN_CPU_MS, workflowRun } from "./workflow-run";
+import { actStep, tickStep } from "./workflow-steps";
+
+/**
+ * 워크플로 실행의 순서(`workflow-run.ts`). Workflow 의 빌드 플러그인 없이 실행하면 지시문은 아무 일도 하지 않으므로, `workflow` 와 단계를 갈음해 순서만 잰다.
+ * 단계의 몸통(해석기 · 노드 실행)은 커널의 `workflow/*.test.ts` 가 잰다.
+ */
+const answers = new Map<string, unknown>();
+
+vi.mock("workflow", () => ({
+    createHook: vi.fn(({ token }: { token: string }) =>
+        Object.assign(answers.has(token) ? Promise.resolve(answers.get(token)) : new Promise(() => undefined), { dispose: vi.fn() })),
+    sleep: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock("./workflow-steps", () => ({ tickStep: vi.fn(), actStep: vi.fn() }));
+
+const run: WorkflowRun = { tenantId: "t1", runId: "run-1", runnerId: "user-1", source: "", input: {}, apps: ["erp"] };
+
+const nodes = (...list: Extract<DurableTick, { kind: "nodes" }>["nodes"]): DurableTick => ({ kind: "nodes", nodes: list, cpuMs: 1 });
+const done: DurableTick = { kind: "done", output: "끝", cpuMs: 1 };
+
+/** 다시 돌리기마다 받은 기록의 길이 */
+const journalLengths = (): ReadonlyArray<number> => vi.mocked(tickStep).mock.calls.map(([, journal]) => journal.length);
+
+beforeEach(() =>
+{
+    answers.clear();
+    vi.mocked(tickStep).mockReset();
+    vi.mocked(actStep).mockReset().mockResolvedValue({ ok: true, value: null });
+    vi.mocked(sleep).mockClear().mockImplementation(() => Promise.resolve());
+    vi.mocked(createHook).mockClear();
+});
+
+describe("워크플로 실행", () =>
+{
+    it("새 노드를 단계로 실행하고 그 결과를 기록에 더해 다시 돌린다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "tool", app: "erp", tool: "close", input: {} })).mockResolvedValueOnce(done);
+        vi.mocked(actStep).mockResolvedValue({ ok: true, value: 3 });
+
+        expect(await workflowRun(run)).toEqual({ kind: "done", output: "끝" });
+        expect(journalLengths()).toEqual([0, 1]);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1]).toEqual([{ node: { kind: "tool", app: "erp", tool: "close", input: {} }, outcome: { ok: true, value: 3 } }]);
+    });
+
+    it("한 번에 낸 노드는 함께 실행하고 낸 차례대로 기록한다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "agent", agent: "하나", input: {} }, { kind: "agent", agent: "둘", input: {} })).mockResolvedValueOnce(done);
+        vi.mocked(actStep).mockImplementation(async (_, node) => ({ ok: true, value: node.kind === "agent" ? node.agent : null }));
+
+        await workflowRun(run);
+
+        const journal: ReadonlyArray<Step> = vi.mocked(tickStep).mock.calls[1]?.[1] ?? [];
+        expect(journal.map((step) => step.outcome)).toEqual([{ ok: true, value: "하나" }, { ok: true, value: "둘" }]);
+    });
+
+    it("승인 노드는 그 자리의 훅으로 답을 기다리고, 7일 안에 답이 없으면 timeout 으로 넘긴다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
+        answers.set(workflowToken("run-1", 0, "approve"), { approved: true });
+
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: true } });
+
+        vi.mocked(tickStep).mockReset().mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
+        answers.clear();
+
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "timeout" } });
+        expect(sleep).toHaveBeenCalledWith(7 * 24 * 60 * 60 * 1000);
+    });
+
+    it("승인은 approved 가 true 인 답만 승인으로 보고, 신호의 토큰으로는 승인 자리를 깨우지 못한다", async () =>
+    {
+        const approve = (): void =>
+        {
+            vi.mocked(tickStep).mockReset().mockResolvedValueOnce(nodes({ kind: "approve", title: "보낼까요", detail: null })).mockResolvedValueOnce(done);
+        };
+
+        approve();
+        answers.set(workflowToken("run-1", 0, "approve"), { approved: "yes" });
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "rejected" } });
+
+        approve();
+        answers.clear();
+        answers.set(workflowToken("run-1", 0, "signal:approve"), { approved: true });
+        await workflowRun(run);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { approved: false, reason: "timeout" } });
+    });
+
+    it("잠들기는 Workflow 의 sleep 으로 기다리고, 정한 시각까지 멈추기는 그 시각을 넘긴다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "sleep", ms: 3_600_000 }, { kind: "sleep_until", at: "2026-12-01T09:00:00+09:00" })).mockResolvedValueOnce(done);
+
+        await workflowRun(run);
+
+        expect(vi.mocked(sleep).mock.calls).toEqual([[3_600_000], [new Date("2026-12-01T09:00:00+09:00")]]);
+        expect(actStep).not.toHaveBeenCalled();
+    });
+
+    it("신호를 받으면 그 값으로, 시간이 다 되면 받지 못했다고 코드에 넘긴다", async () =>
+    {
+        vi.mocked(tickStep)
+            .mockResolvedValueOnce(nodes({ kind: "wait", signal: "paid", timeoutMs: 1000 }))
+            .mockResolvedValueOnce(nodes({ kind: "wait", signal: "paid", timeoutMs: 1000 }))
+            .mockResolvedValueOnce(done);
+        answers.set(workflowToken("run-1", 0, "signal:paid"), { amount: 3 });
+
+        await workflowRun(run);
+
+        const journal: ReadonlyArray<Step> = vi.mocked(tickStep).mock.calls[2]?.[1] ?? [];
+        expect(journal.map((step) => step.outcome)).toEqual([{ ok: true, value: { received: true, payload: { amount: 3 } } }, { ok: true, value: { received: false } }]);
+    });
+
+    it("해석기가 실행을 실패로 닫으면 그 오류로 끝난다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce({ kind: "failed", error: { code: "diverged", message: "다른 노드" }, cpuMs: 1 });
+
+        expect(await workflowRun(run)).toEqual({ kind: "failed", error: { code: "diverged", message: "다른 노드" } });
+    });
+
+    it("다시 돌리기에 쓴 해석기 시간의 합이 60초를 넘으면 실행을 닫는다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValue({ kind: "nodes", nodes: [{ kind: "sleep", ms: 1000 }], cpuMs: RUN_CPU_MS / 2 + 1 });
+
+        expect(await workflowRun(run)).toMatchObject({ kind: "failed", error: { code: "cpu" } });
+        expect(tickStep).toHaveBeenCalledTimes(2);
+    });
+});
