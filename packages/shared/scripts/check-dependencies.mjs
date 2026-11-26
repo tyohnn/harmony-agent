@@ -35,6 +35,7 @@ export const LAYER = {
     "@os-playground/kernel": "adapter",
     "@os-playground/agents": "domain",
     "@os-playground/store": "adapter",
+    "@os-playground/higgs": "adapter",
     "@os-playground/blocks": "blocks",
     "@os-playground/apps": "domain",
     "@os-playground/workflows": "domain",

@@ -180,7 +180,7 @@ export const installByteStore = (bytes: ByteStore): void =>
 };
 
 /**
- * 커널이 쓸 Higgs 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 읽기는 `higgsInstallFromEnv`). `undefined` 면 걷는다.
+ * 커널이 쓸 Higgs 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 짓기는 `@os-playground/higgs` 의 `higgsFromEnv`). `undefined` 면 걷는다.
  *
  * ⚠ 걷어도 이미 Higgs 에 선 프로젝트는 native 로 내려가지 않는다(`higgs-drive.ts`). 그 공간의 쓰기는 맞추지 못했다고 알린다.
  */

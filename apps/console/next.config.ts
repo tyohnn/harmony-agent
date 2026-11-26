@@ -42,6 +42,7 @@ const nextConfig: NextConfig =
         "@os-playground/agents",
         "@os-playground/apps",
         "@os-playground/store",
+        "@os-playground/higgs",
     ],
 
     // ⚠ Agent SDK 와 pg 는 묶지 않는다(창의 `next.config.ts` 와 같은 이유)

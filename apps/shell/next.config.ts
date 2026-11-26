@@ -46,6 +46,7 @@ const nextConfig: NextConfig =
         "@os-playground/agents",
         "@os-playground/apps",
         "@os-playground/store",
+        "@os-playground/higgs",
     ],
 
     // ⚠ Agent SDK 는 묶지 않는다. 제 패키지 옆의 실행 파일(플랫폼별 패키지의 `claude`)을 찾아 띄우므로, 묶으면 그 경로를 잃는다
@@ -56,7 +57,8 @@ const nextConfig: NextConfig =
     //    묶음은 `build` 가 먼저 짓는다(`scripts/build-runner.mjs`)
     outputFileTracingIncludes: {
         // `turbo.json` 은 커널이 저장소의 뿌리를 찾는 표지다(`config.ts` 의 `findRoot`)
-        "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json"],
+        // Higgs 의 엔진(WASM)은 `wasm/higgs_wasm.js` 가 제 옆의 파일을 읽는다(`@os-playground/higgs`)
+        "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json", "../../packages/higgs/wasm/**"],
     },
 
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.

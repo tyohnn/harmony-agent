@@ -7,7 +7,7 @@ import type { Json } from "@os-playground/workflows";
  * - 답(`answer`)은 승인이면 `{ approved }`, 신호면 그 값이다. 기한이 지나 닫으면 답 없이 닫힌 때만 적는다(`expired`).
  * - 누가 답할 수 있는지는 커널이 정한다. DB 는 그 조직 · 그 실행의 자리인지와, 한 번만 열리고 한 번만 닫히는지를 지킨다.
  *
- * ⚠ DB 의 짝: `supabase/migrations/20261126001000_workflow_waits.sql` 의 `workflow_wait.kind` 검사. 한쪽을 고치면 다른 쪽도 함께 고친다.
+ * ⚠ DB 의 짝: `supabase/migrations/20261126002000_workflow_waits.sql` 의 `workflow_wait.kind` 검사. 한쪽을 고치면 다른 쪽도 함께 고친다.
  */
 export const WORKFLOW_WAIT_KINDS = ["approve", "signal"] as const;
 

@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { HiggsUnavailable, sha256, type HiggsChange, type HiggsConflict, type HiggsFile, type HiggsOutcome, type HiggsSession, type HiggsSpaces } from "../higgs";
 
 /**
- * 시험용 Higgs. 파일 단위 3-way 만 한다(형식 엔진은 없다). 진짜 서버와 같은 계약(`higgs.test.ts`)을 지나고,
- * `HIGGS_BIN` 이 있으면 같은 계약이 진짜 서버로도 돈다.
+ * 시험용 Higgs. 커널에서 보면 Higgs 는 바깥 시스템이라 여기서 흉내 낸다(진짜 세션과 엔진은 `@os-playground/higgs` 가 갖고 그 패키지의 시험이 잰다).
+ * 파일 단위 3-way 를 하고, 같은 파일을 양쪽이 고쳤으면 시험이 준 `merge` 로 내용을 합친다. `merge` 가 없거나 합치지 못하면 충돌이다.
  */
 interface Commit
 {
@@ -21,7 +21,10 @@ export interface FakeHiggs extends HiggsSpaces
     readonly mainOf: (drive: string) => ReadonlyMap<string, string>;
 }
 
-export const fakeHiggs = (): FakeHiggs =>
+/** 같은 파일의 세 판(base · main · 내 것)을 합친 바이트. 합치지 못하면 `undefined` 다 */
+export type FakeMerge = (path: string, base: Uint8Array, head: Uint8Array, mine: Uint8Array) => Uint8Array | undefined;
+
+export const fakeHiggs = (options: { readonly merge?: FakeMerge } = {}): FakeHiggs =>
 {
     const commits = new Map<string, Commit>();
     const heads = new Map<string, string>();
@@ -82,6 +85,27 @@ export const fakeHiggs = (): FakeHiggs =>
             throw new Error("모르는 토큰");
         }
         return found;
+    };
+
+    const bytesOf = (file: HiggsFile): Uint8Array => Buffer.concat(file.chunks.map((c) => chunks.get(c.hash) ?? new Uint8Array()));
+
+    /** 바이트를 조각 하나로 넣고 그 파일을 돌려준다 */
+    const keep = (path: string, bytes: Uint8Array): HiggsFile =>
+    {
+        const hash = sha256(bytes);
+        chunks.set(hash, bytes);
+        return { path, hash, size: bytes.length, chunks: [{ hash, size: bytes.length }] };
+    };
+
+    /** 양쪽이 고친 파일을 `merge` 로 합친다 */
+    const mergeContent = (path: string, b: HiggsFile | undefined, h: HiggsFile | undefined, m: HiggsFile | undefined): HiggsFile | undefined =>
+    {
+        if (options.merge === undefined || b === undefined || h === undefined || m === undefined)
+        {
+            return undefined;
+        }
+        const merged = options.merge(path, bytesOf(b), bytesOf(h), bytesOf(m));
+        return merged === undefined ? undefined : keep(path, merged);
     };
 
     const apply = (files: ReadonlyMap<string, HiggsFile>, changes: ReadonlyArray<HiggsChange>): Map<string, HiggsFile> =>
@@ -207,7 +231,15 @@ export const fakeHiggs = (): FakeHiggs =>
                 }
                 else
                 {
-                    conflicts.push({ path, kind: h === undefined || m === undefined ? "delete_modify" : "content" });
+                    const content = mergeContent(path, base.get(path), theirs.get(path), mine.get(path));
+                    if (content === undefined)
+                    {
+                        conflicts.push({ path, kind: h === undefined || m === undefined ? "delete_modify" : "content" });
+                    }
+                    else
+                    {
+                        merged.set(path, content);
+                    }
                 }
             }
             if (conflicts.length > 0)

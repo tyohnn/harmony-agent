@@ -1,0 +1,19 @@
+[package]
+name = "higgs-formats"
+description = "Higgs 의 도메인. 형식마다 내용을 합치고 변경 사항을 적는 엔진(csv · jsonl · markdown)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+higgs-core.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
