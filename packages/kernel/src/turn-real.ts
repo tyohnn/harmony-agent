@@ -25,6 +25,7 @@ import { withSessionRunner } from "./runner";
 import { withSessionCredentials } from "./session-spec";
 import type { SliceDeadlines, SliceOutcome } from "./slice";
 import { SYSTEM_TOOLS } from "./system-tools/index";
+import { builtinSkillPlugin, withBuiltinSkills } from "./workflow/skill-plugin";
 import { systemToolNames, systemTurn } from "./system-tools/turn";
 import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
@@ -172,7 +173,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     }
 
     const appSkills = await skillPlugins(loadedSeat.skillApps, runnerConfig);
-    const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
+    // ⚠ 고용한 에이전트가 연 세션에는 하모니의 기본 스킬(`harmony:workflow`)을 늘 싣는다(2026-11-26). 켜고 끄는 자리가 없다
+    const builtin = instance === undefined ? undefined : builtinSkillPlugin(config.root);
+    const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins, ...(builtin === undefined ? [] : [builtin])];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
     // ⚠ 메모리는 그 세션의 자격으로 읽는다. 시스템 프롬프트의 메모리는 세션을 열 때 고정한 글이고, 그 뒤 바뀐 메모리는 이 턴 입력 앞에 붙는다
     //   (`memory-turn.ts`). 이어 가는 조각은 바뀐 메모리를 다시 싣지 않는다. 읽지 못해도 턴은 실행된다(메모리 없이)
@@ -203,7 +206,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     const presence = unattendedTurn(message) ? "unattended" as const : "attended" as const;
     const org = orgToolGates({ allowed: turnApps.allowedTools, ask: turnApps.alwaysAsk }, presence);
     const deploymentTools = { ...(permissions === undefined ? {} : { permissions }), apps: Object.entries(turnApps.tools).map(([id, tools]) => ({ id, tools })), presence };
-    const definition = instance?.definition === undefined ? undefined : withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools, runsCommandHooks(instance.record)), names, loadedSeat.off);
+    const definition = instance?.definition === undefined ? undefined : withBuiltinSkills(withoutOffSkills(definitionOptions(instance.definition, memory, deploymentTools, runsCommandHooks(instance.record)), names, loadedSeat.off));
 
     const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
     // ⚠ 모델의 키와 앱 서버의 키는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 키 없이 실행기의 연결로 잇으므로 넣지 않는다
