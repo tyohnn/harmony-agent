@@ -10,6 +10,7 @@ import { WORKFLOW_SKILL_FILES, WORKFLOW_SKILL_NAME } from "./skill";
  * 하모니가 기본으로 싣는 스킬의 플러그인(2026-11-26). 플러그인 이름이 `harmony` 라서 SDK 는 `harmony:workflow` 로 부른다.
  *
  * ⚠ 글은 커널에 든 것(`skill.ts`) 그대로다. 폴더는 글의 해시마다 하나이고, 싣기 전마다 디스크와 견줘 바뀌었으면 다시 짓는다(`ensurePlugin`).
+ *   글을 고친 배포의 옛 폴더는 지우지 않는다. 폴더 하나가 수십 KB 이고, 앱 스킬의 폴더(`app-bundles.ts` 의 `writePlugin`)와 같은 자리 규칙이다.
  * ⚠ 앱 · 조직의 스킬과 달리 켜고 끄는 자리가 없다. 에이전트 정의가 스킬을 골라 적었어도 이 스킬은 함께 싣는다(`withBuiltinSkills`).
  */
 export const HARMONY_PLUGIN = "harmony";

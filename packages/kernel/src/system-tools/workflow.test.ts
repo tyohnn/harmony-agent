@@ -41,6 +41,15 @@ describe("workflow.check", () =>
         expect(outcome.ok ? "" : outcome.message).toMatch(/8번째 줄: Date 는 쓸 수 없어요.*\(forbidden\)/);
     });
 
+    it("맨 위 코드가 끝나지 않으면 실행의 한도(2초)보다 짧은 검사의 한도에서 끊고 실패한다", async () =>
+    {
+        const started = performance.now();
+        const outcome = await check(`for (;;) { }\n${workflow("")}`);
+
+        expect(outcome.ok ? "" : outcome.message).toContain("(timeout)");
+        expect(performance.now() - started).toBeLessThan(1500);
+    });
+
     it("defineWorkflow 의 모양이 아니면 코드를 실행하지 않고 고칠 길을 담아 실패한다", async () =>
     {
         const outcome = await check("import { defineWorkflow } from \"@harmony/workflow\";\nexport default defineWorkflow({ name: \"a\" });");
