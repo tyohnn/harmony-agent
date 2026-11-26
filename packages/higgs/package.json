@@ -15,10 +15,13 @@
     },
     "dependencies": {
         "@os-playground/agents": "*",
-        "effect": "4.0.0-rc.112"
+        "effect": "4.0.0-rc.112",
+        "pg": "8.23.1"
     },
     "devDependencies": {
         "typescript": "5.9.3",
-        "vitest": "4.1.12"
+        "vitest": "4.1.12",
+        "@types/pg": "8.23.1",
+        "@types/node": "26.6.6"
     }
 }
