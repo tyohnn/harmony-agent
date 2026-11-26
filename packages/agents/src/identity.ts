@@ -11,7 +11,7 @@ import type { Member } from "./roster";
  *    바이트 옮기기)는 `script` 로 조직마다 실행된다.
  * ⚠ 조직을 선택하는 쿠키는 선택할 뿐이다. 쿠키의 조직이 소속에 없으면 첫 소속으로 들어가고, 바꾸는 창구는 구성원이 아닌 조직을 거절한다.
  */
-export const SYSTEM_PATHS = ["schedule", "channel", "hook", "app-event", "app-key", "download", "oauth-metadata", "script", "app-store", "memory"] as const;
+export const SYSTEM_PATHS = ["schedule", "channel", "hook", "app-event", "app-key", "download", "oauth-metadata", "script", "app-store", "memory", "workflow"] as const;
 
 export type SystemPath = (typeof SYSTEM_PATHS)[number];
 

@@ -3,7 +3,7 @@ import { createHook, sleep } from "workflow";
 import type { WorkflowRun, WorkflowRunError } from "@os-playground/kernel";
 import type { Json, Outcome, Step, WorkflowNode } from "@os-playground/workflows";
 
-import { actStep, tickStep } from "./workflow-steps";
+import { actStep, finishStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
  * 코드로 짠 워크플로의 실행 하나(2026-11-26). 에이전트의 턴과 별개로, 올린 코드를 격리된 해석기로 다시 돌리며 노드마다 Workflow SDK 의 단계로 잇는다.
@@ -12,6 +12,7 @@ import { actStep, tickStep } from "./workflow-steps";
  * - 잠들기는 Workflow 의 `sleep`, 승인과 신호는 훅(`createHook`)과 기한 `sleep` 의 경주다. 서버가 내려가도 기다림은 이어진다.
  *
  * ⚠ **기록은 이 몸이 들고 있다.** 단계의 결과는 Workflow 가 남기므로 다시 시작하면 같은 기록이 다시 선다. 다시 돌리기(`tickStep`)는 그 기록을 받는다.
+ *    DB 의 단계 줄(`recordStep`)과 끝(`finishStep`)은 사람과 도구가 읽는 거울이다. 기록에 더한 차례대로 남기고, 끝은 돌려주기 전에 남긴다.
  * ⚠ **워크플로의 몸에는 Node 모듈을 들이지 않는다.** 도메인 · 커널은 타입만 가져오고, 해석기와 실행은 단계 안에서 커널을 불러 한다.
  * ⚠ 다시 돌리기에 쓴 해석기 시간을 모아 60초를 넘으면 닫는다(커널의 `LIMITS.runCpuMs` 와 같은 값). 단계 수의 상한은 해석기가 지킨다.
  */
@@ -71,10 +72,9 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
     }
 };
 
-export async function workflowRun(run: WorkflowRun): Promise<RunEnd>
+/** 다시 돌리며 노드를 실행하고 끝을 돌려준다. DB 의 단계 줄도 여기서 남긴다 */
+const drive = async (run: WorkflowRun): Promise<RunEnd> =>
 {
-    "use workflow";
-
     const journal: Array<Step> = [];
     let spent = 0;
 
@@ -94,13 +94,24 @@ export async function workflowRun(run: WorkflowRun): Promise<RunEnd>
 
         const start = journal.length;
         const outcomes = await Promise.all(result.nodes.map((node, offset) => perform(run, node, start + offset)));
-        result.nodes.forEach((node, offset) =>
+        for (const [offset, node] of result.nodes.entries())
         {
             const outcome = outcomes[offset];
             if (outcome !== undefined)
             {
+                await recordStep(run, journal.length, { node, outcome });
                 journal.push({ node, outcome });
             }
-        });
+        }
     }
+};
+
+export async function workflowRun(run: WorkflowRun): Promise<RunEnd>
+{
+    "use workflow";
+
+    const end = await drive(run);
+    await finishStep(run, end);
+
+    return end;
 }
