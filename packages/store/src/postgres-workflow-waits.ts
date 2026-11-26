@@ -5,7 +5,7 @@ import { iso, type Database } from "./postgres-db";
 type Json = NonNullable<WorkflowWait["answer"]>;
 
 /**
- * Postgres DB 의 워크플로 기다림(`os.workflow_wait`, `20261126001000`).
+ * Postgres DB 의 워크플로 기다림(`os.workflow_wait`, `20261126002000`).
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 외래 키가 (run_id, tenant_id) 쌍을 가리켜 다른 조직의 실행을 가리키지 못한다.
  * ⚠ 여는 insert 와 닫는 update 는 같은 문장에서 실행이 도는지 본다. 끝난 실행에는 열지도 닫지도 않는다.
