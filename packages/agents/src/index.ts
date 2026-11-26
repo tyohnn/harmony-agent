@@ -85,7 +85,7 @@ export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-b
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder } from "./credential-holder";
 export { NOBODY, runnerHolder, runnerOf, runnerPerson, type Runner, type TurnOrigin } from "./runner";
-export { canControlProject } from "./project-control";
+export { canControlProject, isProjectMaker } from "./project-control";
 export { canJoinProject, canUseAgent, hirersOf, ownsInstance } from "./agent-owner";
 export { AGENT_LISTING_SCOPES, AGENT_LISTING_STATUSES, canHireListing, editsDefinition, hasUnsharedVersion, instanceSource, newerListingVersion, publishVerdict } from "./agent-listing";
 export type { AgentListing, AgentListingScope, AgentListingStatus, AgentListingVersion, InstanceSource } from "./agent-listing";
@@ -137,6 +137,9 @@ export { tenantUpkeepOf, upkeepDue } from "./upkeep";
 export { DRIVE_BACKENDS } from "./store-projects";
 export type { DriveBackend, ProjectStore } from "./store-projects";
 export type { ProjectTriggerStore } from "./store-project-triggers";
+export type { WorkflowStore } from "./store-workflows";
+export { WORKFLOW_RUN_STARTERS, WORKFLOW_RUN_STATUSES } from "./workflow-record";
+export type { NewWorkflowRun, NewWorkflowVersion, Workflow, WorkflowRun, WorkflowRunEnd, WorkflowRunStarter, WorkflowRunStatus, WorkflowStep, WorkflowSummary, WorkflowVersion } from "./workflow-record";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
 export type { SessionRecordStore } from "./store-sessions";

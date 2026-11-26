@@ -52,6 +52,13 @@ describe("시스템 도구 모두", () =>
             "mcp__os__browser_type",
             "mcp__os__browser_tabs",
             "mcp__os__workflow_check",
+            "mcp__os__workflow_deploy",
+            "mcp__os__workflow_list",
+            "mcp__os__workflow_get",
+            "mcp__os__workflow_run",
+            "mcp__os__workflow_runs",
+            "mcp__os__workflow_pause",
+            "mcp__os__workflow_resume",
         ]);
     });
 });

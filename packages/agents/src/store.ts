@@ -33,6 +33,7 @@ import type { SystemTurnStore } from "./store-system-turns";
 import type { TaskStore } from "./store-tasks";
 import type { TenantLogStore } from "./store-tenant-log";
 import type { TranscriptStore } from "./store-transcripts";
+import type { WorkflowStore } from "./store-workflows";
 
 export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
@@ -54,6 +55,7 @@ export interface Store extends
     SessionRecordStore,
     ProjectStore,
     ProjectTriggerStore,
+    WorkflowStore,
     DriveStore,
     DefinitionStore,
     EnvironmentStore,

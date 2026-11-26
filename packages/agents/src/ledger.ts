@@ -26,6 +26,7 @@ import type { Invitation } from "./organization";
 import type { Task } from "./task";
 import type { TenantEvent } from "./tenant-log";
 import type { ProjectTrigger } from "./project-trigger";
+import type { Workflow, WorkflowRun, WorkflowStep, WorkflowVersion } from "./workflow-record";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { AgentInstance, Project, SessionRecord, Tenant } from "./store";
@@ -93,6 +94,12 @@ export interface LedgerState
     triggerSecrets: Record<string, { readonly tenantId: string; readonly secret: string }>;
     /** 트리거의 실행 한 줄. 잡은 차례대로 쌓는다 */
     triggerRuns: Array<{ readonly tenantId: string; readonly triggerId: string; readonly key: string; readonly at: string }>;
+    /** 번호마다 프로젝트의 워크플로와, 워크플로 번호마다 쌓인 버전(2026-11-26). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    workflows: Record<string, Workflow>;
+    workflowVersions: Record<string, Array<WorkflowVersion>>;
+    /** 번호마다 워크플로의 실행과, 실행 번호마다 자리 차례의 단계 */
+    workflowRuns: Record<string, WorkflowRun>;
+    workflowSteps: Record<string, Array<WorkflowStep>>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -245,6 +252,10 @@ export const emptyLedger = (): LedgerState => ({
     projectTriggers: {},
     triggerSecrets: {},
     triggerRuns: [],
+    workflows: {},
+    workflowVersions: {},
+    workflowRuns: {},
+    workflowSteps: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},
