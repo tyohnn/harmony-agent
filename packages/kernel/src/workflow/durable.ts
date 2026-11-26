@@ -23,8 +23,11 @@ export interface WorkflowRun
 /** 한 번 돌리기의 결과와 그 돌리기에 쓴 해석기 시간. 워크플로의 몸은 시계를 읽지 못해 단계가 재어 돌려준다 */
 export type DurableTick = TickResult & { readonly cpuMs: number };
 
-/** 기다리는 노드의 훅 토큰. 토큰은 권한이 아니다. 답을 넘기는 쪽이 그 실행의 받는 사람인지 먼저 판정한다 */
-export const workflowToken = (runId: string, index: number): string => `workflow:${runId}:${index}`;
+/**
+ * 기다리는 노드의 훅 토큰. 노드의 종류(`approve` · 신호 이름)를 실어 승인 자리에 신호를 넣지 못하게 한다.
+ * ⚠ 토큰은 권한이 아니다. 답을 넘기는 창구는 그 실행의 승인자인지, 그 신호를 넘길 수 있는 쪽인지 먼저 판정한다.
+ */
+export const workflowToken = (runId: string, index: number, kind: string): string => `workflow:${runId}:${index}:${kind}`;
 
 /** 실행의 바로 끝나는 노드를 실행할 쪽을 짓는다. 창이 뜰 때 커널의 앱 · HTTP · 에이전트로 채운 것을 넣는다 */
 export type ActHostFactory = (run: WorkflowRun) => Promise<ActHost>;
@@ -54,7 +57,7 @@ export const actWorkflowNode = async (run: WorkflowRun, node: ActNode): Promise<
     const factory = holder.osPlaygroundWorkflowHost;
     if (factory === undefined)
     {
-        return { ok: false, error: { code: "unavailable", message: "이 서버는 워크플로의 노드를 실행할 준비가 되지 않았어요. 잠시 뒤 다시 실행해 주세요" } };
+        return { ok: false, error: { code: "unavailable", message: "아직 이 단계를 실행할 수 없어요. 잠시 뒤 다시 실행해 주세요" } };
     }
 
     return actNode(node, run.apps, await factory(run));

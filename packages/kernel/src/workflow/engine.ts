@@ -42,6 +42,7 @@ export interface WorkflowHost
     gate(node: NodeOf<"tool">): Promise<ToolGate>;
     tool(node: NodeOf<"tool">): Promise<Outcome>;
     agent(node: NodeOf<"agent">): Promise<Outcome>;
+    /** ⚠ 커널의 `createGuardedFetch`(egress.ts)를 지나 보낸다. 내부 주소 · 사설망으로 가는 요청은 여기서 막는다 */
     http(node: NodeOf<"http">): Promise<Outcome>;
     approve(node: NodeOf<"approve">): Promise<ApprovalWait>;
     sleep(node: NodeOf<"sleep"> | NodeOf<"sleep_until">): Promise<void>;
@@ -98,10 +99,10 @@ export const actNode = async (node: ActNode, apps: ReadonlyArray<string>, host: 
         {
             if (!apps.includes(node.app))
             {
-                return failure("app_not_declared", `${node.app} 앱은 이 버전이 올릴 때 쓰겠다고 한 앱이 아니에요. ctx.tools.${node.app} 으로 글자 그대로 불러 다시 올려 주세요`);
+                return failure("app_not_declared", `이 버전에 없는 ${node.app} 앱을 쓰려 했어요. 코드에 ctx.tools.${node.app} 으로 이름을 그대로 적고 다시 올려 주세요`);
             }
 
-            return await host.gate(node) === "refuse" ? failure("refused", `${node.app}.${node.tool} 은 조직이 끈 도구예요`) : host.tool(node);
+            return await host.gate(node) === "refuse" ? failure("refused", `${node.app}.${node.tool} 은 조직에서 쓰지 않도록 막은 도구예요. 다른 도구를 쓰거나 조직 관리자에게 풀어 달라고 요청해 주세요`) : host.tool(node);
         }
         case "agent":
             return host.agent(node);
@@ -120,7 +121,7 @@ const waitNode = async (node: WaitNode, host: WorkflowHost): Promise<Outcome> =>
             const result = approvalOutcome(wait.answer, wait.waitedMs);
             if (result === undefined)
             {
-                throw new Error("답도 없이 7일보다 먼저 승인 기다림이 끝났어요");
+                return failure("unavailable", "승인을 기다리다 멈췄어요. 다시 실행해 주세요");
             }
 
             return approvalValue(result);
@@ -148,7 +149,7 @@ export const runWorkflow = async (options: RunOptions): Promise<RunResult> =>
     {
         if (spent > budget)
         {
-            return { kind: "failed", error: { code: "cpu", message: `다시 돌리기에 쓴 시간이 ${budget / 1000}초를 넘었어요. 단계를 줄이거나 일을 나눠 다른 실행으로 넘겨 주세요` } };
+            return { kind: "failed", error: { code: "cpu", message: `코드 계산에 모두 ${budget / 1000}초 넘게 걸려 멈췄어요. 단계를 줄이거나 일을 나눠 따로 실행해 주세요` } };
         }
 
         const journal = await options.journal.read();

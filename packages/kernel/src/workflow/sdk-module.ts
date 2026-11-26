@@ -40,6 +40,7 @@ export const PRELUDE_SOURCE = `
     delete globalThis.__workflow_node;
     delete globalThis.Date;
     delete globalThis.eval;
+    delete globalThis.Function;
     delete globalThis.WeakRef;
     delete globalThis.FinalizationRegistry;
     Math.random = () => { throw new E("Math.random 은 쓸 수 없어요"); };

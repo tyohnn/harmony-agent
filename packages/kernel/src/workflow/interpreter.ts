@@ -41,7 +41,7 @@ export interface Limits
 
 const DEFAULT_LIMITS: Limits = { tickMs: LIMITS.tickMs, memoryBytes: LIMITS.memoryBytes };
 
-const MEMORY_ERROR: RunError = { code: "memory", message: "코드가 메모리나 호출 깊이의 한도를 넘겼어요. 끝나지 않는 재귀가 있는지 보고, 큰 값은 드라이브에 두고 필요한 만큼만 받아 주세요" };
+const MEMORY_ERROR: RunError = { code: "memory", message: "코드가 메모리 한도를 넘겨 멈췄어요. 끝나지 않는 재귀가 있는지 보고, 큰 값은 드라이브에 두고 필요한 만큼만 받아 주세요" };
 
 const errorText = (context: QuickJSContext, handle: QuickJSHandle): string =>
 {
@@ -59,7 +59,7 @@ const limitError = (message: string): RunError | undefined =>
 {
     if (/interrupted/i.test(message))
     {
-        return { code: "timeout", message: `코드를 한 번 돌리는 데 ${LIMITS.tickMs / 1000}초를 넘겼어요. 끝나지 않는 반복이 있는지 보고, 긴 계산은 ctx.agent() 에 맡겨 주세요` };
+        return { code: "timeout", message: `코드가 한 번에 ${LIMITS.tickMs / 1000}초 넘게 걸려 멈췄어요. 끝나지 않는 반복이 있는지 보고, 긴 계산은 ctx.agent() 에 맡겨 주세요` };
     }
 
     return /out of memory|stack overflow|Aborted|Maximum call stack/i.test(message) ? MEMORY_ERROR : undefined;
@@ -140,7 +140,7 @@ const load = (session: Session, source: string): Loaded =>
     {
         const message = errorText(context, own(evaluated.error));
 
-        return { error: limitError(message) ?? { code: "load", message: `모듈을 읽지 못했어요: ${message}` } };
+        return { error: limitError(message) ?? { code: "load", message: `코드를 읽지 못했어요: ${message}` } };
     }
 
     const definition = own(context.getProp(own(evaluated.value), "default"));
@@ -222,7 +222,7 @@ export const tick = async (
 
         if (bytesOf(payload) > LIMITS.callBytes)
         {
-            fatal = { code: "bad_call", message: `노드 하나의 입력은 ${LIMITS.callBytes / 1024 / 1024}MB 까지예요. 큰 값은 드라이브에 두고 경로를 넘겨 주세요` };
+            fatal = { code: "bad_call", message: `ctx 호출 하나에 넘기는 값은 ${LIMITS.callBytes / 1024 / 1024}MB 까지예요. 큰 값은 드라이브에 두고 경로를 넘겨 주세요` };
 
             return stop;
         }
@@ -244,7 +244,7 @@ export const tick = async (
             case "new":
                 if (nodes.length >= LIMITS.callsPerTick)
                 {
-                    fatal = { code: "over_limit", message: `한 번에 낼 수 있는 새 노드는 ${LIMITS.callsPerTick}개까지예요. ctx.each 의 concurrency 를 줄이거나 나눠서 기다려 주세요` };
+                    fatal = { code: "over_limit", message: `한 번에 시작할 수 있는 단계는 ${LIMITS.callsPerTick}개까지예요. ctx.each 의 concurrency 를 줄여 주세요` };
 
                     return stop;
                 }
@@ -255,12 +255,12 @@ export const tick = async (
             case "diverged":
                 fatal = {
                     code: "diverged",
-                    message: `다시 돌린 코드가 ${index}번째 단계에서 기록(${decision.expected})과 다른 노드(${decision.got})를 냈어요. 같은 입력에 같은 노드를 내야 실행이 이어져요`,
+                    message: `${index}번째 단계가 이전 실행과 달라졌어요(전 ${decision.expected} · 후 ${decision.got}). 같은 입력에는 같은 단계가 나오게 고쳐 주세요`,
                 };
 
                 return stop;
             case "over_limit":
-                fatal = { code: "over_limit", message: `실행 하나는 노드를 ${LIMITS.steps}번까지 낼 수 있어요. 일을 나눠 다른 실행으로 넘겨 주세요` };
+                fatal = { code: "over_limit", message: `실행 하나는 단계를 ${LIMITS.steps}번까지 할 수 있어요. 일을 나눠 따로 실행해 주세요` };
 
                 return stop;
         }
@@ -274,17 +274,17 @@ export const tick = async (
         const { context, own } = session;
         try
         {
+            // 입력은 코드가 돌기 전에 해석기의 JSON.parse 로 읽는다. 식으로 돌리면 "__proto__" 키가 프로토타입을 바꿔 JSON 과 다른 모양이 된다
+            const parsedInput = context.evalCode(`JSON.parse(${JSON.stringify(JSON.stringify(input))})`, "input.js");
+            if (parsedInput.error !== undefined)
+            {
+                return failed(limitError(errorText(context, own(parsedInput.error))) ?? MEMORY_ERROR);
+            }
+
             const loaded = load(session, source);
             if ("error" in loaded)
             {
                 return failed(loaded.error);
-            }
-
-            // JSON 은 JavaScript 식이기도 하다(ES2019 부터 U+2028 도 받는다). 입력은 커널이 준 JSON 이라 그대로 식으로 싣는다
-            const parsedInput = context.evalCode(`(${JSON.stringify(input)})`, "input.js");
-            if (parsedInput.error !== undefined)
-            {
-                return failed(limitError(errorText(context, own(parsedInput.error))) ?? MEMORY_ERROR);
             }
 
             const ctx = own(context.unwrapResult(context.callFunction(session.makeCtx, context.undefined, own(parsedInput.value))));
@@ -328,11 +328,11 @@ export const tick = async (
                     const output = value === undefined ? null : value;
                     if (!isJson(output))
                     {
-                        return failed({ code: "bad_output", message: "run 이 돌려준 값이 JSON 이 아니에요. 기록에 남길 수 있는 값을 돌려주세요" });
+                        return failed({ code: "bad_output", message: "run 이 돌려준 값을 기록에 남길 수 없어요. 글 · 숫자 · 목록처럼 JSON 으로 쓸 수 있는 값을 돌려주세요" });
                     }
 
                     return bytesOf(JSON.stringify(output)) > LIMITS.outputBytes
-                        ? failed({ code: "bad_output", message: `run 이 돌려주는 값은 ${LIMITS.outputBytes / 1024 / 1024}MB 까지예요. 큰 값은 드라이브에 두고 경로를 돌려주세요` })
+                        ? failed({ code: "bad_output", message: `run 이 돌려줄 수 있는 값은 ${LIMITS.outputBytes / 1024 / 1024}MB 까지예요. 큰 값은 드라이브에 두고 경로를 돌려주세요` })
                         : { kind: "done", output };
                 }
                 case "rejected":
@@ -344,7 +344,7 @@ export const tick = async (
                 case "pending":
                     return nodes.length > 0
                         ? { kind: "nodes", nodes }
-                        : failed({ code: "stuck", message: "run 이 노드 없이 끝나지 않는 약속을 기다려요. 기다리려면 ctx.sleep() · ctx.waitFor() · ctx.approve() 를 써 주세요" });
+                        : failed({ code: "stuck", message: "run 이 아무 단계도 시작하지 않고 멈춰 있어요. 기다리려면 ctx.sleep() · ctx.waitFor() · ctx.approve() 를 써 주세요" });
             }
         }
         finally

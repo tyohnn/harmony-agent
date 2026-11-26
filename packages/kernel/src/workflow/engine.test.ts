@@ -65,6 +65,14 @@ describe("실행 루프", () =>
 
         expect(result).toEqual({ kind: "done", output: { closed: false, reason: "rejected" } });
     });
+
+    it("답도 기한도 없이 승인 기다림이 끝나면 승인으로 보지 않고 그 단계를 실패로 기록한다", async () =>
+    {
+        const early = { ...host(), approve: async () => ({ answer: undefined, waitedMs: 60_000 }) };
+        const source = workflow("try { await ctx.approve({ title: \"확인\" }); return \"지남\"; } catch (error) { return error.code; }");
+
+        expect(await runWorkflow({ source, input: {}, apps: [], journal: memoryJournal(), host: early })).toEqual({ kind: "done", output: "unavailable" });
+    });
 });
 
 describe("실행 중의 도구 권한", () =>

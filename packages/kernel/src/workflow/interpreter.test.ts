@@ -63,6 +63,13 @@ describe("해석기", () =>
         expect(await tick(workflow("return ctx.input.who;"), { who: "재무팀" }, [])).toEqual({ kind: "done", output: "재무팀" });
     });
 
+    it("입력은 JSON 으로 읽어 __proto__ 키도 프로토타입을 바꾸지 않고 값으로 남는다", async () =>
+    {
+        const input = JSON.parse("{\"__proto__\": {\"x\": 1}}");
+
+        expect(await tick(workflow("return [ctx.input.x === undefined, Object.keys(ctx.input)];"), input, [])).toEqual({ kind: "done", output: [true, ["__proto__"]] });
+    });
+
     it("다시 돌린 코드가 기록과 다른 노드을 내면 실행을 실패로 닫는다. 코드가 결정적이지 않다는 뜻이다", async () =>
     {
         const result = await tick(workflow("await ctx.tools.erp.listInvoices({ month: \"this\" });"), {}, [listInvoices]);
@@ -98,9 +105,9 @@ describe("해석기", () =>
     {
         const probe = `
         const makers = [function () {}, async function () {}, function* () {}, async function* () {}, () => 1].map((fn) => typeof fn.constructor);
-        return makers;`;
+        return [...makers, typeof Function];`;
 
-        expect(await tick(workflow(probe), {}, [])).toEqual({ kind: "done", output: ["undefined", "undefined", "undefined", "undefined", "undefined"] });
+        expect(await tick(workflow(probe), {}, [])).toEqual({ kind: "done", output: Array.from({ length: 6 }, () => "undefined") });
     });
 
     it("코드가 JSON · Promise 를 바꿔도 새 노드의 답을 끝난 단계로 꾸미지 못한다", async () =>
