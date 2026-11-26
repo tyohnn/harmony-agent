@@ -41,6 +41,8 @@ export const higgsSpaces = (options: HiggsSpacesOptions): HiggsSpaces =>
     const newId = options.newId ?? (() => crypto.randomUUID());
     const engine = options.engine ?? higgsEngine;
     const authors = new WeakMap<HiggsSession, HiggsAuthor>();
+    /** 세션마다 `put` 이 만든 파일의 해시. commit 은 이 세션이 올린 바이트만 붙인다 */
+    const uploads = new WeakMap<HiggsSession, Set<string>>();
 
     const load = async (id: string): Promise<HiggsCommit> =>
     {
@@ -169,7 +171,18 @@ export const higgsSpaces = (options: HiggsSpacesOptions): HiggsSpaces =>
 
             return Object.keys(files).sort().map((path): HiggsFile => ({ path, ...files[path]! }));
         },
-        read: async (_session, file) => bytesOf(file.path, file),
+        read: async (session, file) =>
+        {
+            // ⚠ 조각 표는 드라이브를 가리지 않으므로, 넘겨받은 파일이 이 세션의 base 에 그 해시로 있을 때만 읽는다
+            const entry = (await load(session.base)).files[file.path];
+
+            if (entry === undefined || entry.hash !== file.hash)
+            {
+                throw new HiggsUnavailable(`${file.path} 은(는) 이 세션의 base 에 없는 파일입니다. tree 가 준 파일만 읽어 주세요`);
+            }
+
+            return bytesOf(file.path, entry);
+        },
         put: async (session, path, bytes) =>
         {
             if (session.access !== "read_write")
@@ -182,13 +195,26 @@ export const higgsSpaces = (options: HiggsSpacesOptions): HiggsSpaces =>
                 throw new HiggsUnavailable("경로는 / 로 시작해야 합니다");
             }
 
-            return { op: "put", path, ...(await storeBytes(bytes)) };
+            const stored = await storeBytes(bytes);
+
+            uploads.set(session, (uploads.get(session) ?? new Set()).add(stored.hash));
+
+            return { op: "put", path, ...stored };
         },
         commit: async (session, changes, message) =>
         {
             if (session.access !== "read_write")
             {
                 throw new HiggsUnavailable("읽기 세션은 commit 하지 못합니다");
+            }
+
+            // ⚠ 조각 표는 드라이브를 가리지 않으므로, 이 세션이 올리지 않은 해시를 붙이면 남의 바이트가 내 드라이브에 선다
+            const uploaded = uploads.get(session) ?? new Set<string>();
+            const foreign = changes.find((change) => change.op === "put" && !uploaded.has(change.hash));
+
+            if (foreign !== undefined)
+            {
+                throw new HiggsUnavailable(`${foreign.path} 은(는) 이 세션이 올린 파일이 아닙니다. put 이 돌려준 변경만 commit 해 주세요`);
             }
 
             const author = authors.get(session) ?? { actor: "system" };

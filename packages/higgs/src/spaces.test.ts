@@ -195,7 +195,41 @@ describe("Higgs 세션", () =>
             throw new Error("put 이어야 한다");
         }
 
-        await expect(spaces.read(session, { path: "/a.txt", hash: "0".repeat(64), size: change.size, chunks: change.chunks })).rejects.toThrow("해시");
+        await expect(spaces.read(session, { path: "/a.txt", hash: "0".repeat(64), size: change.size, chunks: change.chunks })).rejects.toThrow();
+    });
+
+    it("세션의 base 에 없는 파일은 읽지 않는다 - 다른 드라이브의 조각 해시를 알아도 그 바이트를 읽지 못한다", async () =>
+    {
+        const { spaces, open } = setup();
+
+        await write(spaces, await open(), { "/비밀.txt": "p1 의 것\n" });
+
+        const [secret] = await spaces.tree(await open());
+        const other = await spaces.open({ drive: "p2", access: "read", author });
+
+        if (secret === undefined || other === undefined)
+        {
+            throw new Error("파일과 세션이 있어야 한다");
+        }
+
+        await expect(spaces.read(other, secret)).rejects.toThrow("이 세션의 base 에 없는 파일");
+    });
+
+    it("이 세션이 올리지 않은 파일의 변경은 commit 하지 않는다 - 다른 드라이브의 해시를 지어 넣어도 내 드라이브에 붙지 않는다", async () =>
+    {
+        const { spaces, open } = setup();
+
+        await write(spaces, await open(), { "/비밀.txt": "p1 의 것\n" });
+
+        const [secret] = await spaces.tree(await open());
+        const other = await spaces.open({ drive: "p2", access: "read_write", author });
+
+        if (secret === undefined || other === undefined)
+        {
+            throw new Error("파일과 세션이 있어야 한다");
+        }
+
+        await expect(spaces.commit(other, [{ op: "put", ...secret }], "턴")).rejects.toThrow("이 세션이 올린 파일이 아닙니다");
     });
 
     it("큰 파일은 여러 조각으로 저장하고 그대로 읽어 낸다", async () =>
