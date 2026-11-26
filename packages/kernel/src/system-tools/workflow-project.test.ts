@@ -167,6 +167,8 @@ describe("워크플로 도구", () =>
 
         await me.store.appendWorkflowStep(me.tenantId, first, { index: 0, node: { kind: "tool", app: "erp", tool: "listInvoices", input: {} }, outcome: { ok: true, value: big }, at: "2026-11-26T01:00:00.000Z" });
         await me.store.finishWorkflowRun(me.tenantId, first, { status: "done", result: { total: 1 } }, "2026-11-26T01:01:00.000Z");
+        // 같은 밀리초에 연 두 실행은 번호로 차례를 정해 어느 쪽이 앞일지 모른다. 시계가 넘어간 뒤에 둘째를 연다
+        await new Promise((resolve) => setTimeout(resolve, 5));
 
         const second = runIdOf(await call("run", { workflow: "본보기" }, channel));
         const read = dataOf(await call("runs", { workflow: "본보기" }, channel)).runs as ReadonlyArray<{ readonly id: string; readonly status: string; readonly steps: ReadonlyArray<{ readonly outcome: { readonly value: string } }> }>;

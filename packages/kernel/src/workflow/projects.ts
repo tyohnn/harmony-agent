@@ -14,6 +14,8 @@ import { describeWorkflow, type Limits } from "./interpreter";
  * ⚠ 올리기는 검사(`workflow.check`)와 같은 길을 지난다. 코드를 검사하고 격리된 엔진에서 정의를 읽은 뒤, 코드가 부르는 앱과 앱 이벤트 트리거의 앱이
  *    실행 주체(프로젝트를 만든 사람)가 추가한 앱인지 본다. `config.runner` 가 그 실행 주체여야 한다(`withSessionRunner`).
  * ⚠ 실행을 여는 일만 한다. 단계를 실제로 돌리는 실행기는 다음 PR 이 붙인다(`docs/지도.md` 「워크플로」).
+ * ⚠ 버전 줄의 `apps` 는 화면에 보이고 트리거를 등록하는 재료이지 권한이 아니다. 실행기는 단계마다 실행 주체의 지금 앱과 권한을 다시 판정하고,
+ *    올린 뒤에 지운 앱은 다음 단계부터 거절한다.
  * ⚠ 누가 올리고 실행할 수 있는지는 부르는 쪽이 정한다. 여기는 그 조직의 프로젝트 · 워크플로인지만 본다.
  */
 /** 코드가 지나지 못한 까닭 하나. 검사(`inspectCode`)의 것이면 줄 번호가 있고, 정의 읽기의 것이면 없다 */
@@ -129,7 +131,8 @@ export const startProjectWorkflow = async (
 
     const run = await config.store.startWorkflowRun(config.tenantId, { id: randomUUID(), workflowId, startedBy, input, now: now.toISOString() });
 
-    return run === undefined ? { kind: "missing" } : { kind: "ok", run };
+    // ⚠ 위에서 켜짐을 읽은 뒤 꺼졌으면 DB 가 열지 않는다(`startWorkflowRun` 은 같은 쓰기 안에서 켜짐을 본다)
+    return run === undefined ? { kind: "disabled" } : { kind: "ok", run };
 };
 
 /** 켜고 끈다. 끄면 새 실행만 막고 이미 도는 실행은 그대로 둔다 */
