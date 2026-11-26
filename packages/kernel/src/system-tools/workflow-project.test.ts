@@ -8,6 +8,7 @@ import { LOCAL_USER, type KernelConfig } from "../config";
 import { openBoard } from "../testing/board";
 import { hireInLedger, sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
+import { installWorkflowLauncher } from "../workflow/execute";
 import { workflow } from "../workflow/testing";
 import type { ToolCaller, ToolOutcome } from "./registry";
 import { VALUE_PREVIEW } from "./workflow";
@@ -56,13 +57,19 @@ const runIdOf = (outcome: ToolOutcome): string => String((dataOf(outcome).run as
 
 beforeAll(async () =>
 {
+    // ⚠ 이 시험은 도구가 실행을 여는 데까지만 잰다. 실행은 붙들어 두어 도는 줄로 남긴다(돌리기는 `workflow/execute.test.ts`)
+    installWorkflowLauncher(async () => undefined);
     temp = tempRoot("kernel-workflow-tools-");
     me = temp.config;
     await me.store.ensureMember(me.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
     await installApp({ id: "erp", name: "ERP", server: { url: "https://erp.example.com/mcp" }, permissions: [] }, me);
 });
 
-afterAll(() => temp.cleanup());
+afterAll(() =>
+{
+    installWorkflowLauncher(undefined);
+    temp.cleanup();
+});
 
 describe("워크플로 도구", () =>
 {
