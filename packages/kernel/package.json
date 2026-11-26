@@ -21,11 +21,13 @@
         "@os-playground/agents": "*",
         "@os-playground/apps": "*",
         "@os-playground/session": "*",
+        "@os-playground/workflows": "*",
         "@vercel/sandbox": "3.9.0",
         "@vercel/schedules": "^0.0.3",
         "diff": "8.0.4",
         "effect": "4.0.0-rc.112",
         "fflate": "0.8.3",
+        "quickjs-emscripten": "0.32.0",
         "tsx": "4.23.15",
         "ws": "8.22.1"
     },
