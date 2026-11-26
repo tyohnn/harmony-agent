@@ -43,6 +43,7 @@ import { coordinatorIn, makerIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
 import { projectTriggerContract } from "./contract-project-triggers";
+import { workflowContract } from "./contract-workflows";
 import { projectContract } from "./contract-projects";
 import { taskContract } from "./contract-task";
 import { tenantLogContract } from "./contract-tenant-log";
@@ -308,6 +309,7 @@ export const storeContract = (name: string, make: () => Promise<Store & UpkeepSt
         upkeepContract(ready, A, B);
         managedAgentContract(ready, A, B);
         projectTriggerContract(ready, A, B);
+        workflowContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
