@@ -321,7 +321,7 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "not-found" };
             }
 
-            if (!widgetCallable(tool._meta))
+            if (options.caller !== "workflow" && !widgetCallable(tool._meta))
             {
                 return { ok: false, reason: "forbidden" };
             }

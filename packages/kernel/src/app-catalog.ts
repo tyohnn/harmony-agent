@@ -95,6 +95,11 @@ export interface CallOptions
     readonly onProgress?: (progress: Progress) => void;
     /** 도구 설명의 `_meta` 를 보고 넣은 값을 고친다. `undefined` 를 돌려주면 호출하지 않고 `invalid` 로 끝낸다 */
     readonly prepare?: (toolMeta: unknown, args: Readonly<Record<string, unknown>>) => Promise<Readonly<Record<string, unknown>> | undefined>;
+    /**
+     * 누가 부르는가. 기본은 화면(`widget`)이라 화면이 부를 수 있는 도구만 부른다. 워크플로(`workflow`)는 모델이 부르는 도구와 같은 목록을 부른다(2026-11-26).
+     * 연결 · 범위 · 보류한 도구의 판정은 둘이 같다
+     */
+    readonly caller?: "widget" | "workflow";
 }
 
 /** SDK 요청의 선택. 진행 알림을 받으면 제한 시간을 다시 센다 */
