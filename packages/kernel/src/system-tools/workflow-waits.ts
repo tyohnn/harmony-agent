@@ -6,7 +6,7 @@ import { answerWorkflowApproval, signalWorkflowRun, type WaitAnswer } from "../w
 
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
-import { turnStarterOf } from "./starter";
+import { directSpeakerOf } from "./starter";
 import { NO_PROJECT, NO_WORKFLOW, runOf, sessionProject, workflowIn, workflowRef, writable } from "./workflow-gate";
 
 /**
@@ -15,13 +15,14 @@ import { NO_PROJECT, NO_WORKFLOW, runOf, sessionProject, workflowIn, workflowRef
  * - `workflow.approve`: `ctx.approve()` 에서 기다리는 실행에 승인이나 거절을 넣는다. 사람이 받은편지함의 알림을 보고 프로젝트에서 말하면, 에이전트가 이 도구로 옮긴다.
  * - `workflow.signal`: `ctx.waitFor(이름)` 에서 기다리는 실행에 그 이름의 신호와 값을 넣는다.
  *
- * ⚠ **승인은 프로젝트를 만든 사람이 시작한 턴에서만 한다.** 사람이 없는 턴(스케줄 · 웹훅)도 거절한다. 승인은 사람의 판단이라 에이전트가 혼자 넣지 못한다.
+ * ⚠ **승인은 프로젝트를 만든 사람이 직접 말한 턴에서만 한다.** 사람이 없는 턴(스케줄 · 웹훅)도, 코디네이터가 그 사람 대신 맡긴 스레드의 턴(`relay`)도
+ *    거절한다(보안 리뷰 2026-11-26). 승인은 사람의 판단이라 에이전트가 혼자 넣지 못한다.
  * ⚠ 신호는 다른 쓰는 도구처럼 만든 사람이 시작한 턴이나 사람이 없는 턴에서 한다. 신호는 바깥에서 온 일을 옮기는 것이라 사람이 없는 턴이 넣는다.
  * ⚠ 이미 답한 자리 · 끝난 실행 · 없는 자리에 넣으면 거절하고 실행을 바꾸지 않는다.
  */
 const NO_RUN = "그 실행을 찾지 못했어요. workflow_runs 로 실행 번호를 확인해 주세요.";
 
-const APPROVER_ONLY = "승인은 이 프로젝트를 만든 사람이 직접 말한 턴에서만 할 수 있어요. 그 사람에게 승인할지 물어봐 주세요.";
+const APPROVER_ONLY = "승인은 이 프로젝트를 만든 사람이 직접 말해야 할 수 있어요. 그 사람에게 승인할지 물어봐 주세요.";
 
 const runRef = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "실행 번호(workflow_runs 의 답)" });
 
@@ -31,14 +32,14 @@ const refusalOf = (answer: Exclude<WaitAnswer, { readonly kind: "ok" }>, what: "
     {
         case "missing":
             return fail(what === "approve"
-                ? "그 실행에는 기다리는 승인이 없어요. workflow_runs 의 waiting 으로 기다리는 자리를 확인해 주세요."
-                : "그 실행은 그 이름의 신호를 기다리고 있지 않아요. workflow_runs 의 waiting 으로 기다리는 신호의 이름을 확인해 주세요.");
+                ? "그 실행에는 기다리는 승인이 없어요. workflow_runs 의 waiting 에서 기다리는 승인을 확인해 주세요."
+                : "그 실행은 그 이름의 신호를 기다리지 않아요. workflow_runs 의 waiting 에서 기다리는 신호의 이름을 확인해 주세요.");
         case "ended":
-            return fail("이미 끝난 실행이라 넣지 않았어요.");
+            return fail(`이미 끝난 실행이라 ${what === "approve" ? "답을" : "신호를"} 넣지 못했어요.`);
         case "closed":
-            return fail("그 자리는 이미 답을 받았거나 기한이 지나 닫혔어요. 바꾸지 않았어요.");
+            return fail("그 승인은 이미 답을 받았거나 기한이 지났어요. 바꾸지 않았어요.");
         case "ambiguous":
-            return fail(`기다리는 승인이 여럿이에요. index 로 하나를 골라 주세요: ${answer.waits.map((wait) => `${wait.index}(「${wait.name}」)`).join(", ")}`);
+            return fail(`기다리는 승인이 여럿이에요. 이 가운데 하나를 골라 주세요: ${answer.waits.map((wait) => `「${wait.name}」(index ${wait.index})`).join(", ")}`);
     }
 };
 
@@ -62,7 +63,7 @@ export const workflowApprove = defineTool({
             return fail(NO_PROJECT);
         }
 
-        const starter = await turnStarterOf(caller, config);
+        const starter = await directSpeakerOf(caller, config);
         if (starter === undefined || !isProjectMaker(project, starter))
         {
             return fail(APPROVER_ONLY);
@@ -108,7 +109,7 @@ export const workflowSignal = defineTool({
         const payload = input.payload ?? null;
         if (!isJson(payload))
         {
-            return fail("payload 는 JSON 으로 적을 수 있는 값이어야 해요.");
+            return fail("신호에 담을 값은 JSON 으로 적을 수 있어야 해요.");
         }
 
         const workflow = await workflowIn(gate.project, input.workflow, config);

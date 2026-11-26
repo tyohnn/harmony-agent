@@ -68,8 +68,8 @@ const noticeApproval = async (run: WorkflowRun, wait: WorkflowWait, env: KernelE
     // ux-writing: 받은편지함의 알림. 답하는 길(프로젝트에서 에이전트에게 말한다)을 본문에 적는다
     await env.store.addNotification(run.tenantId, {
         id: randomUUID(),
-        title: clip(`「${wait.name}」 승인을 기다려요`, 80),
-        body: `${workflow.name} 워크플로가 기다리고 있어요. 프로젝트에서 승인하거나 거절한다고 말해 주세요. 7일 안에 답하지 않으면 거절로 보고 이어 가요.`,
+        title: clip(`「${wait.name}」 승인 요청`, 80),
+        body: "프로젝트에서 에이전트에게 승인하거나 거절한다고 말해 주세요. 7일 안에 답하지 않으면 거절로 처리해요.",
         source: { type: "workflow_approval", channel: { kind: "project", projectId: project.id }, runId: run.runId, index: wait.index, workflowName: workflow.name },
         recipient: project.createdBy,
         createdAt: now.toISOString(),
@@ -138,7 +138,7 @@ export const awaitWorkflowWait = async (run: WorkflowRun, index: number, node: W
 
         const got = await Promise.race([answered, timer(Math.max(0, Date.parse(wait.deadline) - Date.now()), stop.signal).then(() => undefined)]);
 
-        return got ?? await expireWorkflowWait(run, index, env);
+        return got === undefined ? expireWorkflowWait(run, index, env) : got;
     }
     finally
     {
@@ -147,7 +147,7 @@ export const awaitWorkflowWait = async (run: WorkflowRun, index: number, node: W
     }
 };
 
-/** 닫은 기다림의 답을 기다리던 노드에 넘긴다. 훅이 아직 서지 않았을 수 있어 몇 번 다시 해 본다 */
+/** 닫은 기다림의 답을 기다리던 노드에 넘긴다. 훅이 아직 서지 않았을 수 있어 짧게 몇 번 다시 해 본다(합쳐 1초 안쪽, 도구의 답을 오래 붙들지 않는다) */
 const deliver = async (token: string, payload: Json): Promise<void> =>
 {
     const resumer = holder.osPlaygroundWorkflowResumer;
@@ -158,7 +158,7 @@ const deliver = async (token: string, payload: Json): Promise<void> =>
         return;
     }
 
-    for (let attempt = 0; attempt < 5; attempt += 1)
+    for (let attempt = 0; attempt < 3; attempt += 1)
     {
         if (await resumer(token, payload).catch(loggedAs(`워크플로의 훅에 답을 넘기지 못했어요(${token})`, false)))
         {

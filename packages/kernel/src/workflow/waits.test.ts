@@ -128,7 +128,7 @@ describe("워크플로의 승인 · 신호", () =>
         const notice = (await listInbox(me)).find((row) => row.source.type === "workflow_approval" && row.source.runId === runId);
 
         expect(notice).toMatchObject({
-            title: "「송금 3건」 승인을 기다려요",
+            title: "「송금 3건」 승인 요청",
             recipient: ME.userId,
             source: { type: "workflow_approval", channel: board.scope, index: 0, workflowName: "본보기" },
         });
@@ -159,7 +159,7 @@ describe("워크플로의 승인 · 신호", () =>
         expect((await me.store.listWorkflowWaits(me.tenantId, expired.runId))[0]?.answer).toBeUndefined();
     });
 
-    it("승인은 프로젝트를 만든 사람이 시작한 턴에서만 하고, 다른 조직원의 턴이나 사람이 없는 턴이면 거절한다", async () =>
+    it("승인은 프로젝트를 만든 사람이 직접 말한 턴에서만 하고, 다른 조직원의 턴 · 사람이 없는 턴 · 코디네이터가 그 사람 대신 맡긴 턴이면 거절한다", async () =>
     {
         const { board, coordinator, runId } = await started("결재", APPROVE);
 
@@ -167,10 +167,18 @@ describe("워크플로의 승인 · 신호", () =>
 
         const colleague = await mentionedIn(me, board.scope, coordinator, COLLEAGUE);
         const unattended = await mentionedIn(me, board.scope, coordinator);
+        // 코디네이터가 나 대신 맡긴 스레드의 턴. 나는 그 자리에서 승인한다고 말하지 않았다
+        const relayed = await mentionedIn(me, board.scope, coordinator);
 
-        for (const caller of [colleague, unattended])
+        await me.store.appendEvent(relayed.sessionId, {
+            kind: "event",
+            at: 1,
+            event: { kind: "user.said", text: "승인해 줘", relay: { via: "thread.open", from: { instanceId: coordinator, name: "코디네이터" }, sessionId: board.channel.sessionId, onBehalfOf: ME } },
+        }, new Date().toISOString());
+
+        for (const caller of [colleague, unattended, relayed])
         {
-            expect(messageOf(await call("approve", { workflow: "본보기", run: runId, approve: true }, caller))).toContain("프로젝트를 만든 사람이 직접 말한 턴에서만");
+            expect(messageOf(await call("approve", { workflow: "본보기", run: runId, approve: true }, caller))).toContain("프로젝트를 만든 사람이 직접 말해야");
         }
 
         expect(await waiting(runId)).toHaveLength(1);
@@ -189,7 +197,7 @@ describe("워크플로의 승인 · 신호", () =>
         const [second] = await waiting(runId);
 
         expect(second).toMatchObject({ index: 1, name: "둘째" });
-        expect(messageOf(await answer({ index: 0, approve: false }))).toContain("이미 답을 받았거나 기한이 지나 닫혔어요");
+        expect(messageOf(await answer({ index: 0, approve: false }))).toContain("이미 답을 받았거나 기한이 지났어요");
         expect(messageOf(await answer({ index: 7, approve: false }))).toContain("기다리는 승인이 없어요");
         expect(messageOf(await call("approve", { workflow: "본보기", run: "없는-실행", approve: true }, board.channel))).toContain("그 실행을 찾지 못했어요");
         expect(await waiting(runId)).toEqual([second]);
@@ -197,7 +205,7 @@ describe("워크플로의 승인 · 신호", () =>
         await answer({ index: 1, approve: false });
 
         expect(await settled(runId)).toMatchObject({ result: { 하나: { approved: true }, 둘: { approved: false, reason: "rejected" } } });
-        expect(messageOf(await answer({ index: 1, approve: true }))).toContain("이미 끝난 실행이라 넣지 않았어요");
+        expect(messageOf(await answer({ index: 1, approve: true }))).toContain("이미 끝난 실행이라 답을 넣지 못했어요");
         expect((await me.store.listWorkflowWaits(me.tenantId, runId)).map((wait) => wait.answer)).toEqual([{ approved: true }, { approved: false }]);
     });
 
@@ -210,18 +218,18 @@ describe("워크플로의 승인 · 신호", () =>
 
         expect(wait).toMatchObject({ kind: "signal", name: "paid" });
         expect(Date.parse(wait?.deadline ?? "") - Date.parse(wait?.openedAt ?? "")).toBe(24 * 60 * 60 * 1000);
-        expect(messageOf(await signal({ signal: "refunded" }))).toContain("그 이름의 신호를 기다리고 있지 않아요");
+        expect(messageOf(await signal({ signal: "refunded" }))).toContain("그 이름의 신호를 기다리지 않아요");
         expect(messageOf(await call("approve", { workflow: "본보기", run: runId, approve: true }, board.channel))).toContain("기다리는 승인이 없어요");
 
         const approval = await started("승인만", APPROVE);
 
         await waiting(approval.runId);
-        expect(messageOf(await call("signal", { workflow: "본보기", run: approval.runId, signal: "approve" }, approval.board.channel))).toContain("그 이름의 신호를 기다리고 있지 않아요");
+        expect(messageOf(await call("signal", { workflow: "본보기", run: approval.runId, signal: "approve" }, approval.board.channel))).toContain("그 이름의 신호를 기다리지 않아요");
 
         // 신호는 사람이 없는 턴(웹훅 · 스케줄)이 넣는다
         expect(dataOf(await signal({ signal: "paid", payload: { 금액: 5000 } }, await mentionedIn(me, board.scope, coordinator)))).toEqual({ run: runId, index: 0, signal: "paid" });
         expect(await settled(runId)).toMatchObject({ result: { received: true, payload: { 금액: 5000 } } });
-        expect(messageOf(await signal({ signal: "paid" }))).toContain("이미 끝난 실행이라 넣지 않았어요");
+        expect(messageOf(await signal({ signal: "paid" }))).toContain("이미 끝난 실행이라 신호를 넣지 못했어요");
 
         await call("approve", { workflow: "본보기", run: approval.runId, approve: true }, approval.board.channel);
     });
