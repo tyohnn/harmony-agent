@@ -10,7 +10,7 @@ export { parseDuration } from "./duration";
 export type { DurationIssue } from "./duration";
 export { workflowToolGate } from "./gate";
 export type { ToolGate } from "./gate";
-export { inspectCode, missingApps, SDK_MODULE } from "./inspect";
+export { FORBIDDEN_GLOBALS, inspectCode, missingApps, SDK_MODULE } from "./inspect";
 export type { CodeIssue, Inspection } from "./inspect";
 export { decideReplay } from "./journal";
 export type { ReplayDecision, Step } from "./journal";

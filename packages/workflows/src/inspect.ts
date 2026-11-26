@@ -34,6 +34,9 @@ const FORBIDDEN: Readonly<Record<string, string>> = {
     "crypto": "crypto 는 쓸 수 없어요. 다시 돌릴 때 값이 달라져 실행이 이어지지 않아요",
 };
 
+/** 쓰면 배포를 막는 전역 이름 모두. 기본 스킬의 글이 이 목록과 맞는지 시험이 잰다 */
+export const FORBIDDEN_GLOBALS: ReadonlyArray<string> = Object.keys(FORBIDDEN);
+
 /** UTF-8 바이트 수. 전역(TextEncoder)에 기대지 않고 센다 */
 const utf8Bytes = (text: string): number =>
 {
