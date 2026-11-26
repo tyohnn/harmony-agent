@@ -3,9 +3,9 @@ import { createHook, sleep } from "workflow";
 
 import { workflowToken } from "@os-playground/kernel";
 import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
-import type { Step } from "@os-playground/workflows";
+import { LIMITS, type Step } from "@os-playground/workflows";
 
-import { RUN_CPU_MS, workflowRun } from "./workflow-run";
+import { APPROVAL_WAIT_MS, RUN_CPU_MS, workflowRun } from "./workflow-run";
 import { actStep, expireWaitStep, finishStep, openWaitStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
@@ -170,6 +170,12 @@ describe("워크플로 실행", () =>
         vi.mocked(tickStep).mockResolvedValueOnce({ kind: "failed", error: { code: "diverged", message: "다른 노드" }, cpuMs: 1 });
 
         expect(await workflowRun(run)).toEqual({ kind: "failed", error: { code: "diverged", message: "다른 노드" } });
+    });
+
+    it("승인을 기다리는 시간과 다시 돌리기 시간의 한도는 도메인의 한도와 같다", () =>
+    {
+        expect(APPROVAL_WAIT_MS).toBe(LIMITS.waitMs);
+        expect(RUN_CPU_MS).toBe(LIMITS.runCpuMs);
     });
 
     it("다시 돌리기에 쓴 해석기 시간의 합이 60초를 넘으면 실행을 닫는다", async () =>

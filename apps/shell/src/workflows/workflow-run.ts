@@ -22,8 +22,11 @@ export type RunEnd = { readonly kind: "done"; readonly output: Json } | { readon
 
 export const RUN_CPU_MS = 60_000;
 
-/** 승인 · 신호를 기다리는 가장 긴 시간. 승인은 늘 7일이고 신호는 노드가 정한 시간이다 */
-const APPROVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * 승인 · 신호를 기다리는 가장 긴 시간. 승인은 늘 7일이고 신호는 노드가 정한 시간이다.
+ * ⚠ 도메인의 `LIMITS.waitMs` 와 같은 값이다. 몸에 도메인 패키지를 들이지 않으려고 따로 적고, 시험이 둘을 견준다(DB 의 기한과 실제로 닫히는 때가 같아야 한다)
+ */
+export const APPROVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 const ok = (value: Json): Outcome => ({ ok: true, value });
 
@@ -44,7 +47,7 @@ const waitFor = async (run: WorkflowRun, index: number, node: Extract<WorkflowNo
 
         const answer = await Promise.race([hook, sleep(ms).then(() => undefined)]);
 
-        return answer ?? (await expireWaitStep(run, index)).answer;
+        return answer === undefined ? (await expireWaitStep(run, index)).answer : answer;
     }
     finally
     {
