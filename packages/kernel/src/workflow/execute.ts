@@ -82,7 +82,7 @@ const storedJournal = (run: WorkflowRun, env: KernelEnv): Journal =>
 /** 이 프로세스에서 실행 하나를 끝까지 돌리고 DB 에 닫는다 */
 export const executeWorkflowRun = async (run: WorkflowRun, env: KernelEnv = kernelEnv(), options: HostOptions = {}): Promise<RunEnding> =>
 {
-    const result = await runWorkflow({ source: run.source, input: run.input, apps: run.apps, journal: storedJournal(run, env), host: workflowHost(run, env, options) })
+    const result = await runWorkflow({ source: run.source, input: run.input, apps: run.apps, journal: storedJournal(run, env), host: await workflowHost(run, env, options) })
         .catch((error: unknown): RunEnding => ({ kind: "failed", error: { code: "internal", message: `실행이 멈췄어요: ${error instanceof Error ? error.message : String(error)}` } }));
 
     await endWorkflowRun(run, result, env);

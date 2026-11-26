@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Store } from "@os-playground/agents";
-import { decodeManifest, legacyAppsOf, mergeResourceMeta, resultChallenge, securitySchemesOf, toolAccess, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
+import { decodeManifest, legacyAppsOf, mergeResourceMeta, modelVisible, resultChallenge, securitySchemesOf, toolAccess, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";
 import { noteScopeShortfall } from "./app-auth/credentials";
@@ -321,7 +321,8 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "not-found" };
             }
 
-            if (options.caller !== "workflow" && !widgetCallable(tool._meta))
+            // ⚠ 워크플로의 코드는 모델이 짠 것이라 모델이 보는 도구만 부른다. 화면에서만 부르는 도구(`visibility: ["app"]`)는 막는다
+            if (options.caller === "workflow" ? !modelVisible(tool._meta) : !widgetCallable(tool._meta))
             {
                 return { ok: false, reason: "forbidden" };
             }

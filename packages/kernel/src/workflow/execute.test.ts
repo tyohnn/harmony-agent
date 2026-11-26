@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { WorkflowRun as RunRecord, WorkflowStep } from "@os-playground/agents";
+import { blankEnvironmentDraft, type WorkflowRun as RunRecord, type WorkflowStep } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 // ⚠ 시스템 도구 목록을 먼저 읽는다. 다른 커널 모듈을 먼저 읽으면 도구 묶음 사이의 고리가 덜 선 채 읽힌다
@@ -12,6 +12,7 @@ import { SYSTEM_TOOLS } from "../system-tools/index";
 import { installApp, uninstallApp } from "../apps";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { createGuardedFetch, type FetchLike } from "../egress";
+import { createEnvironment, setDeploymentEnvironment } from "../environments";
 import type { ToolCaller, ToolOutcome } from "../system-tools/registry";
 import { openBoard } from "../testing/board";
 import { hireInLedger } from "../testing/fixtures";
@@ -19,6 +20,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 
 import type { WorkflowRun } from "./durable";
 import { durableRunOf, executeWorkflowRun, installWorkflowLauncher } from "./execute";
+import { runnerConfig } from "./host";
 import { workflow } from "./testing";
 
 /**
@@ -46,6 +48,7 @@ const mcp = (app: string): Server =>
             { name: "send", inputSchema: { type: "object" } },
             { name: "wipe", inputSchema: { type: "object" } },
             { name: "archive", inputSchema: { type: "object" } },
+            { name: "boardOnly", inputSchema: { type: "object" }, _meta: { ui: { visibility: ["app"] } } },
             { name: "secure", inputSchema: { type: "object" }, _meta: { securitySchemes: [{ type: "oauth2", scopes: ["invoices.read"] }] } },
         ],
     }));
@@ -98,9 +101,9 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 };
 
 /** 새 프로젝트에 코드를 올리고 한 번 실행한다. 실행 도구가 돌려준 실행 줄을 돌려준다 */
-const started = async (name: string, body: string): Promise<{ readonly run: { readonly id: string; readonly status: string } }> =>
+const started = async (name: string, body: string, coordinator?: string): Promise<{ readonly run: { readonly id: string; readonly status: string } }> =>
 {
-    const channel = (await openBoard(me, name, { coordinator: await hireInLedger(me, `${name} 코디네이터`), invitees: [] }, ME)).channel;
+    const channel = (await openBoard(me, name, { coordinator: coordinator ?? await hireInLedger(me, `${name} 코디네이터`), invitees: [] }, ME)).channel;
 
     await call("deploy", { source: workflow(body) }, channel);
 
@@ -138,10 +141,10 @@ const guarded = (addresses: Readonly<Record<string, ReadonlyArray<string>>>, sen
     });
 
 /** 실행 도구를 거치지 않고 실행 하나를 연다. HTTP 노드의 관문을 바꿔 끼우려고 쓴다 */
-const opened = async (name: string, body: string): Promise<WorkflowRun> =>
+const opened = async (name: string, body: string, coordinator?: string): Promise<WorkflowRun> =>
 {
     installWorkflowLauncher(async () => undefined);
-    const { run } = await started(name, body);
+    const { run } = await started(name, body, coordinator);
     installWorkflowLauncher(undefined);
 
     const record = await me.store.getWorkflowRun(me.tenantId, run.id);
@@ -258,6 +261,50 @@ describe("워크플로 실행기", () =>
         expect(called).toEqual([]);
     });
 
+    it("워크플로는 앱 화면에서만 부르는 도구(visibility app)를 부르지 않고 forbidden으로 남긴다", async () =>
+    {
+        const { run } = await finished("화면 전용", "try { await ctx.tools.erp.boardOnly({}); return \"불림\"; } catch (error) { return error.code; }");
+
+        expect(run).toMatchObject({ status: "done", result: "forbidden" });
+        expect(called).toEqual([]);
+    });
+
+    it("도구에 객체가 아닌 값을 넘기면 부르지 않고 invalid로 남긴다", async () =>
+    {
+        const { run } = await finished("목록 입력", "try { await ctx.tools.erp.send([1, 2]); return \"불림\"; } catch (error) { return error.code; }");
+
+        expect(run).toMatchObject({ status: "done", result: "invalid" });
+        expect(called).toEqual([]);
+    });
+
+    it("실행은 프로젝트의 코디네이터가 도는 환경을 따라, 환경이 뺀 앱의 자격 증명은 싣지 않고 네트워크 허용 목록 밖으로는 HTTP를 보내지 않는다", async () =>
+    {
+        const coordinator = await hireInLedger(me, "좁은 코디네이터");
+        const draft = blankEnvironmentDraft();
+        const made = await createEnvironment({ ...draft, name: "좁은 환경", config: { ...draft.config, networking: { type: "limited", allowed_hosts: ["hooks.example.com"] } } }, me);
+
+        await setDeploymentEnvironment(coordinator, made.kind === "saved" ? made.environment.id : "", me);
+
+        const sent: Array<string> = [];
+        const send = guarded({ "hooks.example.com": ["93.184.216.34"], "other.example.com": ["93.184.216.35"] }, sent);
+        const body = (url: string): string => `try { return (await ctx.http({ url: ${JSON.stringify(url)} })).status; } catch (error) { return error.code; }`;
+        const allowed = await opened("좁은 허용", body("https://hooks.example.com/in"), coordinator);
+
+        expect((await runnerConfig(allowed, me)).config.appCredentials).toEqual({ type: "listed", app_ids: [] });
+        expect(await executeWorkflowRun(allowed, me, { fetch: send })).toEqual({ kind: "done", output: 201 });
+        expect(await executeWorkflowRun(await opened("좁은 밖", body("https://other.example.com/in"), coordinator), me, { fetch: send })).toEqual({ kind: "done", output: "refused" });
+        expect(sent).toEqual(["https://hooks.example.com/in"]);
+        expect((await runnerConfig({ ...allowed, runId: "없는-실행" }, me)).config.appCredentials).toEqual({ type: "listed", app_ids: [] });
+    });
+
+    it("http 노드는 답의 몸을 1MB까지만 읽고, 넘으면 앞부분만 남기고 잘랐다고 적는다", async () =>
+    {
+        const huge = createGuardedFetch({ KERNEL_OUTBOUND: "public" }, async () => ["93.184.216.34"], async () => new Response("가".repeat(600_000), { status: 200 }));
+        const result = await executeWorkflowRun(await opened("큰 답", "return (await ctx.http({ url: \"https://big.example.com/\" })).body;"), me, { fetch: huge });
+
+        expect(result).toMatchObject({ kind: "done", output: { truncated: true, preview: expect.any(String) } });
+    });
+
     it("올린 뒤에 실행 주체가 앱을 지웠으면 다음 도구 노드부터 app_removed로 거절한다", async () =>
     {
         await installApp({ id: "crm", name: "CRM", server: { url: `${base}/crm` }, permissions: [] }, me);
@@ -300,7 +347,7 @@ describe("워크플로 실행기", () =>
         expect(sent).toEqual(["https://hooks.example.com/in"]);
     });
 
-    it("agent 노드는 다음 PR까지 unavailable로 남긴다", async () =>
+    it("agent 노드는 아직 실행할 수 없어 unavailable로 남긴다", async () =>
     {
         const { run, steps } = await finished("맡김", "try { await ctx.agent(\"회계\", { 할일: \"정리\" }); } catch (error) { return error.code; }");
 
