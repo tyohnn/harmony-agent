@@ -37,7 +37,8 @@ export const workflowDueAt = (scheduled: ScheduledWorkflow, now: Date, graceMs: 
     return dues.reduce<Date | undefined>((latest, at) => (latest === undefined || at.getTime() > latest.getTime() ? at : latest), undefined);
 };
 
-const readBody = (body: string): Json =>
+/** 웹훅 본문이 실행에 넘기는 값. JSON 이면 읽은 값, 아니면 받은 글 그대로다. 신호의 값도 같다 */
+export const hookBodyValue = (body: string): Json =>
 {
     try
     {
@@ -51,12 +52,9 @@ const readBody = (body: string): Json =>
     }
 };
 
-/** 웹훅 본문이 실행에 넘기는 값. JSON 이면 읽은 값, 아니면 받은 글 그대로다. 신호의 값도 같다 */
-export const hookBodyValue = readBody;
-
 const eventData = (body: string): Json =>
 {
-    const parsed = readBody(body);
+    const parsed = hookBodyValue(body);
 
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) && "data" in parsed ? parsed.data ?? null : null;
 };
@@ -71,7 +69,7 @@ export const workflowTriggerInput = (source: { readonly scheduledAt: Date } | { 
 
     return "app" in source
         ? { trigger: "app_event", app: source.app, event: source.event, data: eventData(source.body) }
-        : { trigger: "webhook", body: readBody(source.body) };
+        : { trigger: "webhook", body: hookBodyValue(source.body) };
 };
 
 /** 앱에 신청할 이벤트 하나 */
