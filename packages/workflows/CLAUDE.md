@@ -11,6 +11,7 @@
 | `definition.ts` | `defineWorkflow` 의 이름과 트리거(일정 · 웹훅 · 앱 이벤트) |
 | `gate.ts` | 워크플로의 도구 권한(`workflowToolGate`: 끄기만 막는다) |
 | `approval.ts` · `duration.ts` · `limits.ts` · `json.ts` | 승인의 7일, 시간 글, 한도(`LIMITS`), 기록에 남길 JSON |
+| `agent.ts` | 에이전트에게 맡긴 일의 결과 읽기(`agentOutcome` · `agentAnswer`)와 마지막 답 자르기(`clipAnswer`). 창의 durable 워크플로 몸도 들이므로 `agent.ts` · `limits.ts` 는 의존 없이 두고 따로 내보낸다(`./agent` · `./limits`) |
 
 - ⚠ **오류 문구는 코드를 쓴 에이전트가 그것만 보고 고칠 수 있게 무엇을 대신 쓰는지까지 적습니다.** 실행 기록 화면에도 그대로 보입니다.
 - ⚠ 노드를 더하면 `node.ts` 의 모양, 커널의 prelude(`sdk-module.ts`), 실행(`engine.ts` · `workflow-run.ts`)을 같은 PR 에서 함께 고칩니다.
