@@ -103,6 +103,8 @@ export interface LedgerState
     workflowSteps: Record<string, Array<WorkflowStep>>;
     /** 실행 번호마다 자리 차례의 기다림(승인 · 신호). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
     workflowWaits: Record<string, Array<WorkflowWait>>;
+    /** 워크플로 번호마다 웹훅 비밀(2026-11-27). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    workflowHooks: Record<string, { readonly tenantId: string; readonly secret: string; readonly updatedAt: string }>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -260,6 +262,7 @@ export const emptyLedger = (): LedgerState => ({
     workflowRuns: {},
     workflowSteps: {},
     workflowWaits: {},
+    workflowHooks: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},

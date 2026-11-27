@@ -46,6 +46,7 @@ import { projectTriggerContract } from "./contract-project-triggers";
 import { projectContract } from "./contract-projects";
 import { taskContract } from "./contract-task";
 import { tenantLogContract } from "./contract-tenant-log";
+import { workflowTriggerContract } from "./contract-workflow-triggers";
 import { workflowWaitContract } from "./contract-workflow-waits";
 import { workflowContract } from "./contract-workflows";
 import { blankConfig } from "./definition";
@@ -312,6 +313,7 @@ export const storeContract = (name: string, make: () => Promise<Store & UpkeepSt
         projectTriggerContract(ready, A, B);
         workflowContract(ready, A, B);
         workflowWaitContract(ready, A, B);
+        workflowTriggerContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);

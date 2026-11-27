@@ -31,6 +31,8 @@ export const memoryIdentity = (state: LedgerState, save: () => void): IdentityLe
                 return state.agentInstances[row.id]?.tenantId;
             case "project_trigger":
                 return state.projectTriggers[row.id]?.tenantId;
+            case "workflow":
+                return state.workflows[row.id]?.tenantId;
         }
     },
     ensureLocalAccount: async (account) =>

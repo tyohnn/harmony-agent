@@ -33,6 +33,7 @@ import type { SystemTurnStore } from "./store-system-turns";
 import type { TaskStore } from "./store-tasks";
 import type { TenantLogStore } from "./store-tenant-log";
 import type { TranscriptStore } from "./store-transcripts";
+import type { WorkflowTriggerStore } from "./store-workflow-triggers";
 import type { WorkflowWaitStore } from "./store-workflow-waits";
 import type { WorkflowStore } from "./store-workflows";
 
@@ -58,6 +59,7 @@ export interface Store extends
     ProjectTriggerStore,
     WorkflowStore,
     WorkflowWaitStore,
+    WorkflowTriggerStore,
     DriveStore,
     DefinitionStore,
     EnvironmentStore,
