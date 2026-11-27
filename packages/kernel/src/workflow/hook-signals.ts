@@ -11,7 +11,9 @@ import { signalWorkflowRun } from "./waits";
  *
  * ⚠ 서명은 그 워크플로의 웹훅 비밀로 확인한다(`triggers.ts` 의 `projectWorkflowHookSecret`). 없는 워크플로 · 비밀이 없는 워크플로 · 틀린 서명은 모두 같은 거절이다.
  * ⚠ 실행이 없거나 다른 워크플로의 실행이면 서명을 확인한 뒤에만 `missing` 으로 답한다. 서명 없이 실행 번호를 엿보지 못한다.
+ * ⚠ 코드가 `ctx.waitFor(이름, { external: true })` 로 밝힌 자리에만 들어간다. 웹훅을 보내라고 넘긴 비밀이 안쪽의 확인 자리까지 채우지 못하게 한다(보안 점검 2026-11-27).
  * ⚠ 같은 `webhook-id` 는 한 번만 들어간다. 들어간 자리에 배달 번호를 적고, 다시 오면 `duplicate` 로 답해 같은 이름의 다음 자리를 채우지 않는다.
+ *    동시에 겹쳐 와도 DB 가 한 실행에 한 자리만 닫게 하고(`workflow_wait_delivery`), 진 쪽은 다시 읽어 `duplicate` 로 답한다.
  */
 export type WorkflowSignalResult =
     | { readonly kind: "rejected" }
@@ -47,8 +49,9 @@ export const receiveWorkflowSignal = async (
     }
 
     const delivery = deliveryOf(request.headers);
+    const delivered = async (): Promise<boolean> => (await config.store.listWorkflowWaits(config.tenantId, run.id)).some((wait) => wait.answeredBy === delivery);
 
-    if ((await config.store.listWorkflowWaits(config.tenantId, run.id)).some((wait) => wait.answeredBy === delivery))
+    if (await delivered())
     {
         return { kind: "duplicate" };
     }
@@ -62,7 +65,7 @@ export const receiveWorkflowSignal = async (
         case "ended":
             return { kind: "ended" };
         default:
-            // ⚠ 기다리는 자리가 없거나, 그 사이 다른 답이 닫았다. 같은 배달이 겹쳐 온 것이면 다시 보낼 때 `duplicate` 다
-            return { kind: "no_wait" };
+            // 기다리는 자리가 없거나 그 사이 다른 답이 닫았다. 같은 배달이 겹쳐 와 DB 에 진 것이면 `duplicate` 다
+            return await delivered() ? { kind: "duplicate" } : { kind: "no_wait" };
     }
 };

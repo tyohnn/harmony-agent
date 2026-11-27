@@ -43,8 +43,8 @@ const signed = (secret: string, id: string, body: string, now: Date = NOW) =>
     return { headers: { id, timestamp, signature: signHook(secret, id, timestamp, body) }, body };
 };
 
-/** 견적을 기다리는 실행 하나와 그 워크플로의 비밀. 기다림은 `names` 차례로 연다 */
-const waiting = async (board: string, names: ReadonlyArray<string> = ["quote"]) =>
+/** 견적을 기다리는 실행 하나와 그 워크플로의 비밀. 기다림은 `names` 차례로 열고, `external` 이 아니면 밖의 신호를 받지 않는 자리다 */
+const waiting = async (board: string, names: ReadonlyArray<string> = ["quote"], external = true) =>
 {
     const { scope } = await openBoard(me, board, { coordinator: await hireInLedger(me, `${board} 코디네이터`), invitees: [] }, ME);
     const outcome = await deployProjectWorkflow(scope.projectId, SOURCE, ME.userId, me);
@@ -54,7 +54,7 @@ const waiting = async (board: string, names: ReadonlyArray<string> = ["quote"]) 
 
     for (const [index, name] of names.entries())
     {
-        await me.store.openWorkflowWait(me.tenantId, runId, { index, kind: "signal", name, now: NOW.toISOString(), deadline: LATER.toISOString() });
+        await me.store.openWorkflowWait(me.tenantId, runId, { index, kind: "signal", name, ...(external ? { detail: { external: true } } : {}), now: NOW.toISOString(), deadline: LATER.toISOString() });
     }
 
     const secret = await projectWorkflowHookSecret(scope.projectId, workflowId, { rotate: false }, me);
@@ -98,6 +98,25 @@ describe("밖에서 넣는 신호", () =>
         expect(await receiveWorkflowSignal({ workflowId, runId, signal: "quote" }, signed(secret, "msg_1", "\"첫 견적\""), me)).toEqual({ kind: "duplicate" });
         expect((await me.store.listWorkflowWaits(me.tenantId, runId))[1]?.answer).toBeUndefined();
         expect(await receiveWorkflowSignal({ workflowId, runId, signal: "quote" }, signed(secret, "msg_2", "둘째 견적"), me)).toEqual({ kind: "delivered", index: 1 });
+    });
+
+    it("같은 webhook-id 가 동시에 두 번 와도 한 자리에만 넣고 나머지는 duplicate 다", async () =>
+    {
+        const { workflowId, runId, secret } = await waiting("겹쳐 보냄", ["quote", "quote"]);
+        const send = () => receiveWorkflowSignal({ workflowId, runId, signal: "quote" }, signed(secret, "msg_1", "\"견적\""), me);
+
+        const results = await Promise.all([send(), send()]);
+
+        expect(results.map((result) => result.kind).sort()).toEqual(["delivered", "duplicate"]);
+        expect((await me.store.listWorkflowWaits(me.tenantId, runId)).filter((wait) => wait.answeredBy === "webhook:msg_1")).toHaveLength(1);
+    });
+
+    it("밖의 신호는 ctx.waitFor 가 external: true 로 밝힌 자리에만 들어가고, 아니면 기다리는 자리가 없는 것과 같다", async () =>
+    {
+        const { workflowId, runId, secret } = await waiting("안쪽 신호", ["quote"], false);
+
+        expect(await receiveWorkflowSignal({ workflowId, runId, signal: "quote" }, signed(secret, "msg_1", "{}"), me)).toEqual({ kind: "no_wait" });
+        expect((await me.store.listWorkflowWaits(me.tenantId, runId))[0]?.closedAt).toBeUndefined();
     });
 
     it("틀린 서명 · 비밀이 없는 워크플로 · 없는 워크플로는 같은 거절이고, 다른 워크플로의 실행은 서명을 확인한 뒤에만 missing 이다", async () =>
