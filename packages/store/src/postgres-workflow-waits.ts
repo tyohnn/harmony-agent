@@ -45,6 +45,10 @@ const toWait = (row: WaitRow): WorkflowWait => ({
     ...(row.answered ? { answer: row.answer } : {}),
 });
 
+/** 같은 배달 번호로 다른 자리를 닫으려다 유일 색인 `workflow_wait_delivery` 에 걸렸다 */
+const deliveredTwice = (error: unknown): boolean =>
+    typeof error === "object" && error !== null && "code" in error && error.code === "23505" && "constraint" in error && error.constraint === "workflow_wait_delivery";
+
 export const postgresWorkflowWaits = ({ rows }: Database): WorkflowWaitStore => ({
     openWorkflowWait: async (tenantId, runId, next) =>
     {
@@ -82,7 +86,15 @@ export const postgresWorkflowWaits = ({ rows }: Database): WorkflowWaitStore => 
                and r.id = w.run_id and r.tenant_id = w.tenant_id and r.status = 'running'
              returning ${WAIT_COLUMNS}`,
             [tenantId, runId, index, close.now, close.answer === undefined ? null : JSON.stringify(close.answer), close.answeredBy ?? null],
-        );
+        ).catch((error: unknown) =>
+        {
+            if (deliveredTwice(error))
+            {
+                return [];
+            }
+
+            throw error;
+        });
 
         return row === undefined ? undefined : toWait(row);
     },
