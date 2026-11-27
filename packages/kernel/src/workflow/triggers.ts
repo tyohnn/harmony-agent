@@ -1,15 +1,14 @@
-import { randomUUID } from "node:crypto";
-
-import { canSeeChannel, isProjectMaker, runKey, workflowDueAt, workflowTriggerInput, type Workflow, type WorkflowRun, type WorkflowRunStarter } from "@os-playground/agents";
-import { LIMITS, type Json } from "@os-playground/workflows";
+import { canSeeChannel, isProjectMaker, runKey, workflowDueAt, workflowTriggerInput, type Workflow, type WorkflowRun } from "@os-playground/agents";
 
 import { rosterOf } from "../access";
 import { personOf, type KernelConfig } from "../config";
 import { publicUrl } from "../grants";
 import { newHookSecret, verifyHook, type HookHeaders } from "../hooks";
 
-import { launchWorkflowRun } from "./execute";
 import { projectWorkflow } from "./projects";
+import { startTriggered, type TriggeredStart } from "./trigger-start";
+
+export type { TriggeredStart } from "./trigger-start";
 
 /**
  * 워크플로의 일정 · 웹훅 트리거(2026-11-27). 코드의 `schedule()` · `webhook()` 이 사람 없이 실행을 연다.
@@ -24,39 +23,7 @@ import { projectWorkflow } from "./projects";
  */
 const GRACE_MS = 90_000;
 
-export type TriggeredStart =
-    | { readonly kind: "ran"; readonly run: WorkflowRun }
-    | { readonly kind: "duplicate" }
-    | { readonly kind: "disabled" }
-    | { readonly kind: "busy" };
-
 export type WorkflowHookResult = TriggeredStart | { readonly kind: "rejected" };
-
-/** 트리거가 실행을 하나 연다. 같은 번호 · 도는 실행의 수 · 켜짐은 DB 가 한 쓰기 안에서 가른다 */
-const startTriggered = async (workflow: Workflow, startedBy: WorkflowRunStarter, input: Json, triggerKey: string, config: KernelConfig, now: Date): Promise<TriggeredStart> =>
-{
-    const started = await config.store.startTriggeredWorkflowRun(config.tenantId, {
-        id: randomUUID(),
-        workflowId: workflow.id,
-        startedBy,
-        input,
-        triggerKey,
-        maxRunning: LIMITS.concurrentRuns,
-        now: now.toISOString(),
-    });
-
-    switch (started.kind)
-    {
-        case "ok":
-            await launchWorkflowRun(started.run, config);
-
-            return { kind: "ran", run: started.run };
-        case "missing":
-            return { kind: "disabled" };
-        default:
-            return started;
-    }
-};
 
 /** 시계 한 번. 이 조직의 켜진 워크플로 가운데 지금 짚을 일정이 있는 것마다 실행을 연다. 이번에 연 실행을 돌려준다 */
 export const tickProjectWorkflows = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<WorkflowRun>> =>

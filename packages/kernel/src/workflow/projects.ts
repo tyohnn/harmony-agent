@@ -6,6 +6,7 @@ import { inspectCode, missingApps, type Json } from "@os-playground/workflows";
 import { listApps } from "../apps";
 import type { KernelConfig } from "../config";
 
+import { syncWorkflowAppEvents, type UnsubscribedEvent } from "./app-events";
 import { launchWorkflowRun } from "./execute";
 import { describeWorkflow, type Limits } from "./interpreter";
 
@@ -28,7 +29,7 @@ export interface SourceIssue
 }
 
 export type DeployOutcome =
-    | { readonly kind: "ok"; readonly workflow: Workflow; readonly version: WorkflowVersion }
+    | { readonly kind: "ok"; readonly workflow: Workflow; readonly version: WorkflowVersion; readonly unsubscribed: ReadonlyArray<UnsubscribedEvent> }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<SourceIssue> }
     | { readonly kind: "apps_missing"; readonly apps: ReadonlyArray<string> }
     | { readonly kind: "missing" };
@@ -121,7 +122,13 @@ export const deployProjectWorkflow = async (
         now: now.toISOString(),
     });
 
-    return deployed === undefined ? { kind: "missing" } : { kind: "ok", ...deployed };
+    if (deployed === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    // ⚠ 버전을 둔 뒤에 앱 이벤트 구독을 맞춘다. 앱에 닿지 못해도 버전은 그대로이고, 신청하지 못한 이름은 알린다
+    return { kind: "ok", ...deployed, unsubscribed: await syncWorkflowAppEvents(deployed.workflow.id, config, now) };
 };
 
 /** 그 프로젝트의 워크플로 하나. 다른 프로젝트의 것이면 없는 것으로 답한다 */
@@ -166,10 +173,17 @@ export const startProjectWorkflow = async (
     return { kind: "ok", run };
 };
 
-/** 켜고 끈다. 끄면 새 실행만 막고 이미 도는 실행은 그대로 둔다 */
-export const switchProjectWorkflow = async (projectId: string, workflowId: string, enabled: boolean, config: KernelConfig, now: Date = new Date()): Promise<Workflow | undefined> =>
+/** 켜고 끈다. 끄면 새 실행만 막고 이미 도는 실행은 그대로 둔다. 앱 이벤트 구독도 켜짐에 맞춰 신청하고 떼며, 신청하지 못한 것을 함께 돌려준다 */
+export const switchProjectWorkflow = async (
+    projectId: string,
+    workflowId: string,
+    enabled: boolean,
+    config: KernelConfig,
+    now: Date = new Date(),
+): Promise<{ readonly workflow: Workflow; readonly unsubscribed: ReadonlyArray<UnsubscribedEvent> } | undefined> =>
 {
     const workflow = await projectWorkflow(projectId, workflowId, config);
+    const switched = workflow === undefined ? undefined : await config.store.setWorkflowEnabled(config.tenantId, workflowId, enabled, now.toISOString());
 
-    return workflow === undefined ? undefined : config.store.setWorkflowEnabled(config.tenantId, workflowId, enabled, now.toISOString());
+    return switched === undefined ? undefined : { workflow: switched, unsubscribed: await syncWorkflowAppEvents(switched.id, config, now) };
 };

@@ -4,6 +4,7 @@ import { Schema } from "effect";
 
 import type { KernelConfig } from "../config";
 import { withSessionRunner } from "../runner";
+import type { UnsubscribedEvent } from "../workflow/app-events";
 import { deployProjectWorkflow, readWorkflowSource, startProjectWorkflow, switchProjectWorkflow, type SourceIssue } from "../workflow/projects";
 
 import { fail, ok } from "./channel";
@@ -50,6 +51,10 @@ export const previewOf = (value: Json): Json =>
 
 const workflowLine = (workflow: Workflow): Readonly<Record<string, unknown>> =>
     ({ id: workflow.id, name: workflow.name, version: workflow.version, enabled: workflow.enabled, updatedAt: workflow.updatedAt });
+
+/** 앱에 신청하지 못한 구독. 없으면 칸을 싣지 않는다 */
+const unsubscribedLine = (unsubscribed: ReadonlyArray<UnsubscribedEvent>): Readonly<Record<string, unknown>> =>
+    (unsubscribed.length === 0 ? {} : { unsubscribed: unsubscribed.map((item) => ({ app: item.app, event: item.event, reason: item.reason })) });
 
 const stepLine = (step: WorkflowStep): Readonly<Record<string, unknown>> => ({
     index: step.index,
@@ -107,7 +112,7 @@ export const workflowCheck = defineTool({
 export const workflowDeploy = defineTool({
     name: "workflow.deploy",
     // ux-writing: 모델이 읽는 도구 설명
-    description: "검사를 지난 워크플로 코드를 이 세션의 프로젝트에 올린다. 같은 프로젝트에 같은 이름(defineWorkflow 의 name)이 있으면 새 워크플로가 아니라 다음 버전이 되고, 이미 도는 실행은 처음 버전으로 끝까지 돈다. 올리면 바로 켜진다. 코드가 부르는 앱과 appEvent 트리거의 앱은 프로젝트를 만든 사람이 추가한 앱이어야 하고, 아니면 그 앱들을 알리며 올리지 않는다. 먼저 workflow_check 로 검사한다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 워크플로 · 버전 · 트리거 · 앱을 돌려준다.",
+    description: "검사를 지난 워크플로 코드를 이 세션의 프로젝트에 올린다. 같은 프로젝트에 같은 이름(defineWorkflow 의 name)이 있으면 새 워크플로가 아니라 다음 버전이 되고, 이미 도는 실행은 처음 버전으로 끝까지 돈다. 올리면 바로 켜지고 appEvent 마다 앱에 구독을 신청한다. 신청하지 못한 것은 unsubscribed 에 앱 · 이벤트 · 까닭으로 알리고, 그 이벤트로는 실행이 열리지 않는다. 코드가 부르는 앱과 appEvent 트리거의 앱은 프로젝트를 만든 사람이 추가한 앱이어야 하고, 아니면 그 앱들을 알리며 올리지 않는다. 먼저 workflow_check 로 검사한다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 워크플로 · 버전 · 트리거 · 앱을 돌려준다.",
     input: Schema.Struct({
         source: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(LIMITS.codeBytes + 1)).annotate({ description: "workflow_check 를 지난 워크플로 코드 전체" }),
     }),
@@ -126,7 +131,7 @@ export const workflowDeploy = defineTool({
         switch (outcome.kind)
         {
             case "ok":
-                return ok({ workflow: workflowLine(outcome.workflow), triggers: outcome.version.triggers, apps: outcome.version.apps });
+                return ok({ workflow: workflowLine(outcome.workflow), triggers: outcome.version.triggers, apps: outcome.version.apps, ...unsubscribedLine(outcome.unsubscribed) });
             case "invalid":
                 return failedCheck(outcome.issues);
             case "apps_missing":
@@ -266,8 +271,8 @@ const switchTool = (enabled: boolean): SystemTool => defineTool({
     name: enabled ? "workflow.resume" : "workflow.pause",
     // ux-writing: 모델이 읽는 도구 설명
     description: enabled
-        ? "이 세션의 프로젝트의 꺼진 워크플로를 다시 켠다. 켜면 트리거와 workflow_run 이 새 실행을 연다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다."
-        : "이 세션의 프로젝트의 워크플로를 끈다. 끄면 트리거와 workflow_run 이 새 실행을 열지 않는다. 이미 도는 실행은 멈추지 않고 그대로 끝까지 돈다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다.",
+        ? "이 세션의 프로젝트의 꺼진 워크플로를 다시 켠다. 켜면 트리거와 workflow_run 이 새 실행을 열고 appEvent 구독을 다시 신청한다(신청하지 못한 것은 unsubscribed 로 알린다). 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다."
+        : "이 세션의 프로젝트의 워크플로를 끈다. 끄면 트리거와 workflow_run 이 새 실행을 열지 않고 appEvent 구독을 앱에서 뗀다. 이미 도는 실행은 멈추지 않고 그대로 끝까지 돈다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다.",
     input: Schema.Struct({ workflow: workflowRef }),
     access: "deployment",
     readOnly: false,
@@ -282,7 +287,7 @@ const switchTool = (enabled: boolean): SystemTool => defineTool({
         const workflow = await workflowIn(gate.project, input.workflow, config);
         const switched = workflow === undefined ? undefined : await switchProjectWorkflow(gate.project.id, workflow.id, enabled, config);
 
-        return switched === undefined ? fail(NO_WORKFLOW) : ok({ workflow: workflowLine(switched) });
+        return switched === undefined ? fail(NO_WORKFLOW) : ok({ workflow: workflowLine(switched.workflow), ...unsubscribedLine(switched.unsubscribed) });
     },
 });
 
