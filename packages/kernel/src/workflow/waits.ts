@@ -301,9 +301,10 @@ export const answerWorkflowApproval = async (
 
 /**
  * 신호를 넣는다. 그 이름으로 기다리는 가장 앞의 자리에만 들어가고, 기다리는 자리가 없으면 `missing` 이다(승인 자리에는 넣지 않는다).
- * ⚠ 신호의 값은 코드가 받는 값이다. 사람의 답이 아니므로 답한 사람을 적지 않는다
+ * ⚠ 신호의 값은 코드가 받는 값이다. 사람의 답이 아니므로 답한 사람을 적지 않는다. 밖에서 서명해 넣은 신호는 그 배달 번호(`webhook:<webhook-id>`)를 적어
+ *    같은 배달이 다시 와도 다음 자리에 들어가지 않게 한다(`hook-signals.ts`)
  */
-export const signalWorkflowRun = async (runId: string, signal: string, payload: Json, config: KernelConfig, now: Date = new Date()): Promise<WaitAnswer> =>
+export const signalWorkflowRun = async (runId: string, signal: string, payload: Json, config: KernelConfig, now: Date = new Date(), answeredBy?: string): Promise<WaitAnswer> =>
 {
     const waits = await runWaits(runId, config);
     if ("kind" in waits)
@@ -313,5 +314,5 @@ export const signalWorkflowRun = async (runId: string, signal: string, payload: 
 
     const target = waits.filter((wait) => wait.kind === "signal" && wait.name === signal && waitOpen(wait)).sort((a, b) => a.index - b.index)[0];
 
-    return target === undefined ? { kind: "missing" } : close(runId, target, payload, undefined, config, now);
+    return target === undefined ? { kind: "missing" } : close(runId, target, payload, answeredBy, config, now);
 };

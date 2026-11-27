@@ -78,15 +78,20 @@ export const receiveWorkflowHook = async (workflowId: string, request: { readonl
 export const workflowHookUrl = (workflowId: string, env: NodeJS.ProcessEnv = process.env): string =>
     `${publicUrl(env)}/api/workflows/${encodeURIComponent(workflowId)}/hooks`;
 
+/** 신호를 넣는 주소의 틀. `{runId}` · `{name}` 을 보내는 쪽이 채운다. 창의 라우트 `POST /api/workflows/[id]/runs/[runId]/signals/[name]` 과 같아야 한다 */
+export const workflowSignalUrl = (workflowId: string, env: NodeJS.ProcessEnv = process.env): string =>
+    `${publicUrl(env)}/api/workflows/${encodeURIComponent(workflowId)}/runs/{runId}/signals/{name}`;
+
 /** 사람에게 비밀을 줄 때의 답 */
-export type HookSecretOutcome = { readonly secret: string } | "missing" | "no_hook" | "view-only";
+export type HookSecretOutcome = { readonly secret: string } | "missing" | "view-only";
 
 /**
  * 웹훅의 비밀을 사람에게 준다. 없으면 만들고(겹쳐 불러도 하나), `rotate` 면 새로 만들어 옛 비밀을 버린다.
  *
  * ⚠ **비밀은 프로젝트를 만든 사람이 창의 창구에서만 꺼낸다**(보안 점검 2026-11-27). 시스템 도구로 돌려주면 세션 기록과 채널의 답글에 남아
  *    그 채널을 보는 조직원이 모두 읽고, 그 워크플로를 만든 사람의 연결로 실행할 수 있게 된다. 도구(`workflow.webhook`)는 주소만 준다.
- * ⚠ 볼 수 없는 프로젝트 · 다른 프로젝트의 워크플로는 없는 것(`missing`)이고, 지금 버전에 `webhook()` 이 없으면 `no_hook` 이다.
+ * ⚠ 볼 수 없는 프로젝트 · 다른 프로젝트의 워크플로는 없는 것(`missing`)이다. 비밀은 `webhook()` 이 없는 워크플로에도 준다. 밖에서 넣는 신호(`hook-signals.ts`)도
+ *    같은 비밀로 서명하기 때문이다(2026-11-27). 웹훅 창구는 `webhook()` 이 없으면 비밀이 맞아도 거절한다.
  */
 export const projectWorkflowHookSecret = async (projectId: string, workflowId: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<HookSecretOutcome> =>
 {
@@ -102,11 +107,6 @@ export const projectWorkflowHookSecret = async (projectId: string, workflowId: s
     if (!isProjectMaker(project, person.userId))
     {
         return "view-only";
-    }
-
-    if (await hookedWorkflowOf(workflow.id, config) === undefined)
-    {
-        return "no_hook";
     }
 
     const fresh = newHookSecret();

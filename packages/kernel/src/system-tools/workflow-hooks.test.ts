@@ -76,20 +76,28 @@ afterAll(() =>
 
 describe("웹훅 주소와 비밀", () =>
 {
-    it("workflow.webhook 은 주소와 비밀이 있는지만 주고 비밀은 싣지 않으며, webhook() 이 없는 워크플로면 고칠 길을 알린다", async () =>
+    it("workflow.webhook 은 웹훅 주소 · 신호 주소와 비밀이 있는지만 주고 비밀은 싣지 않으며, webhook() 이 없는 워크플로에는 신호 주소만 준다", async () =>
     {
         const mine = await openBoard(me, "웹훅 도구", { coordinator: await hireInLedger(me, "웹훅 코디네이터"), invitees: [] }, ME);
         const flow = await deployed(mine.scope.projectId, SOURCE);
         await deployed(mine.scope.projectId, SOURCE.replace("도구로 받기", "일정만").replace("webhook()", ""));
 
-        expect(await callWebhook({ workflow: "도구로 받기" }, mine.channel)).toEqual({ ok: true, data: { workflow: "도구로 받기", url: expect.stringMatching(new RegExp(`/api/workflows/${flow}/hooks$`)), secretReady: false } });
+        expect(await callWebhook({ workflow: "도구로 받기" }, mine.channel)).toEqual({ ok: true, data: {
+            workflow: "도구로 받기",
+            url: expect.stringMatching(new RegExp(`/api/workflows/${flow}/hooks$`)),
+            signalUrl: expect.stringMatching(new RegExp(`/api/workflows/${flow}/runs/\\{runId\\}/signals/\\{name\\}$`)),
+            secretReady: false,
+        } });
 
         await projectWorkflowHookSecret(mine.scope.projectId, flow, { rotate: false }, me);
         const after = await callWebhook({ workflow: "도구로 받기" }, mine.channel);
 
         expect(after).toMatchObject({ ok: true, data: { secretReady: true } });
         expect(JSON.stringify(after)).not.toContain("whsec_");
-        expect(await callWebhook({ workflow: "일정만" }, mine.channel)).toMatchObject({ ok: false, message: expect.stringContaining("webhook() 이 없어요") });
+        const scheduleOnly = await callWebhook({ workflow: "일정만" }, mine.channel);
+
+        expect(scheduleOnly).toMatchObject({ ok: true, data: { workflow: "일정만", signalUrl: expect.stringContaining("/signals/{name}") } });
+        expect(scheduleOnly.ok && "url" in scheduleOnly.data).toBe(false);
     });
 
     it("비밀은 프로젝트를 만든 사람에게만 주고(다시 불러도 같은 비밀), 다른 조직원에게는 주지 않으며, rotate 면 옛 비밀로 서명한 요청을 받지 않는다", async () =>

@@ -149,8 +149,10 @@ describe("워크플로의 웹훅", () =>
         const secret = await secretOf(hooked);
         const now = new Date();
 
-        expect(await projectWorkflowHookSecret(scope.projectId, scheduleOnly, { rotate: false }, me)).toBe("no_hook");
-        expect(await receiveWorkflowHook(scheduleOnly, signed(secret, "msg_1", "{}", now), me, now)).toEqual({ kind: "rejected" });
+        const own = await projectWorkflowHookSecret(scope.projectId, scheduleOnly, { rotate: false }, me);
+
+        expect(own).toEqual({ secret: expect.stringMatching(/^whsec_/) });
+        expect(await receiveWorkflowHook(scheduleOnly, signed(typeof own === "string" ? "" : own.secret, "msg_1", "{}", now), me, now)).toEqual({ kind: "rejected" });
         expect(await receiveWorkflowHook(fresh, signed(secret, "msg_1", "{}", now), me, now)).toEqual({ kind: "rejected" });
         expect(await receiveWorkflowHook(hooked, signed("whsec_dGxsbA==", "msg_1", "{}", now), me, now)).toEqual({ kind: "rejected" });
         expect(await receiveWorkflowHook(hooked, { ...signed(secret, "msg_1", "{}", now), body: "{\"bad\":1}" }, me, now)).toEqual({ kind: "rejected" });
