@@ -243,7 +243,7 @@ afterAll(async () =>
 
 describe("워크플로의 앱 이벤트 트리거", () =>
 {
-    it("올리면 지금 버전의 appEvent 마다 앱에 구독을 신청하고, 앱이 이벤트를 보내면 data 를 입력으로 실행을 app_event 로 열며, 같은 webhook-id 는 한 번만 연다", async () =>
+    it("올리면 지금 버전의 appEvent 마다 앱에 구독을 신청하고, 앱이 이벤트를 보내면 data 를 입력으로 실행을 app_event 로 연다", async () =>
     {
         const { workflow, unsubscribed: failed } = await deploy(ADDED);
 
@@ -252,11 +252,18 @@ describe("워크플로의 앱 이벤트 트리거", () =>
         expect([...remote.values()].map((item) => item.url)).toEqual([expect.stringContaining(`/api/workflows/${workflow.id}/app-events/`)]);
 
         expect(await emit("card.added", "evt_1")).toEqual([202]);
-        expect(await emit("card.added", "evt_1")).toEqual([200]);
         expect(opened).toMatchObject([
             { kind: "ran", run: { workflowId: workflow.id, startedBy: "app_event", triggerKey: "app_event/evt_1", input: { trigger: "app_event", app: "test-app", event: "card.added", data: { card: { id: "milk", title: "우유 사기" } } } } },
-            { kind: "duplicate" },
         ]);
+    });
+
+    it("같은 webhook-id 의 앱 이벤트는 실행을 한 번만 연다", async () =>
+    {
+        const { workflow } = await deploy(ADDED);
+
+        expect(await emit("card.added", "evt_1")).toEqual([202]);
+        expect(await emit("card.added", "evt_1")).toEqual([200]);
+        expect(opened.map((item) => item.kind)).toEqual(["ran", "duplicate"]);
         expect(await config.store.listWorkflowRuns(config.tenantId, workflow.id, 10)).toHaveLength(1);
     });
 

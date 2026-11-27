@@ -64,6 +64,22 @@ const wakerOf = async (appId: string, config: KernelConfig) =>
     return hasPermission(await withGrants(app, config), "agent.wake") ? app : "permission" as const;
 };
 
+/** 앱에서 구독을 뗀다. 앱이 없거나 닿지 않아도 줄은 지운다 */
+const unsubscribe = async (subscription: WorkflowAppSubscription, config: KernelConfig): Promise<void> =>
+{
+    const app = await getApp(subscription.appId, config);
+
+    if (app !== undefined)
+    {
+        await withEvents(app, config, async (events) =>
+        {
+            await events.request("events/unsubscribe", unsubscribeParams(subscription.event, workflowEventCallbackUrl(subscription)));
+        }).catch(loggedAs(`워크플로의 앱 이벤트 구독을 떼지 못했어요(${subscription.id})`, undefined));
+    }
+
+    await config.store.dropWorkflowAppSubscription(config.tenantId, subscription.id);
+};
+
 /** 앱에 구독을 신청한다. 줄은 먼저 `pending` 으로 두고, 받아 주면 `active`, 아니면 지운다 */
 const subscribe = async (workflow: Workflow, target: AppEventTarget, config: KernelConfig, now: Date): Promise<WorkflowSubscribeFailure | undefined> =>
 {
@@ -105,30 +121,22 @@ const subscribe = async (workflow: Workflow, target: AppEventTarget, config: Ker
         return undefined;
     }).catch((error: unknown) => failureOf(error));
 
-    if (sent === undefined && await config.store.activateWorkflowAppSubscription(config.tenantId, opened.subscription.id, now.toISOString()) !== undefined)
+    if (sent !== undefined)
+    {
+        await config.store.dropWorkflowAppSubscription(config.tenantId, opened.subscription.id);
+
+        return sent;
+    }
+
+    if (await config.store.activateWorkflowAppSubscription(config.tenantId, opened.subscription.id, now.toISOString()) !== undefined)
     {
         return undefined;
     }
 
-    await config.store.dropWorkflowAppSubscription(config.tenantId, opened.subscription.id);
+    // 앱은 받아 줬는데 그 사이 줄이 사라졌다(워크플로를 지웠다). 앱에 구독이 남아 콜백이 거절만 받지 않게 앱에서도 뗀다
+    await unsubscribe(opened.subscription, config);
 
-    return sent ?? "missing-app";
-};
-
-/** 앱에서 구독을 뗀다. 앱이 없거나 닿지 않아도 줄은 지운다 */
-const unsubscribe = async (subscription: WorkflowAppSubscription, config: KernelConfig): Promise<void> =>
-{
-    const app = await getApp(subscription.appId, config);
-
-    if (app !== undefined)
-    {
-        await withEvents(app, config, async (events) =>
-        {
-            await events.request("events/unsubscribe", unsubscribeParams(subscription.event, workflowEventCallbackUrl(subscription)));
-        }).catch(loggedAs(`워크플로의 앱 이벤트 구독을 떼지 못했어요(${subscription.id})`, undefined));
-    }
-
-    await config.store.dropWorkflowAppSubscription(config.tenantId, subscription.id);
+    return "missing-app";
 };
 
 /**
