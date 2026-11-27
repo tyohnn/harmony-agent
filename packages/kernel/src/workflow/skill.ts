@@ -84,10 +84,10 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 | 승인 | \`ctx.approve({ title, detail })\` | \`{ approved: true }\` 또는 \`{ approved: false, reason: "rejected" \\| "timeout" }\`. 7일 안에 답이 없으면 timeout 입니다 |
 | 잠들기 | \`ctx.sleep("3d")\` | \`null\`. \`"30s"\` · \`"10m"\` · \`"2h"\` · \`"3d"\` 처럼 정수 하나에 단위 하나, 최대 7일 |
 | 정한 시각까지 | \`ctx.sleepUntil("2026-12-01T09:00:00+09:00")\` | \`null\`. 시간대를 적은 ISO 시각만 받습니다 |
-| 신호 기다리기 | \`ctx.waitFor("이름", { timeout: "1d" })\` | \`{ received: true, payload }\` 또는 \`{ received: false }\`. timeout 을 비우면 7일 |
+| 신호 기다리기 | \`ctx.waitFor("이름", { timeout: "1d", external: true })\` | \`{ received: true, payload }\` 또는 \`{ received: false }\`. timeout 을 비우면 7일. 밖의 프로그램이 \`signalUrl\` 로 넣는 신호는 \`external: true\` 인 자리에만 들어갑니다 |
 
 승인이 열리면 프로젝트를 만든 사람의 받은편지함에 알림이 갑니다. 그 사람이 프로젝트에서 승인하거나 거절한다고 말하면 \`workflow.approve\` 로 답을 넣습니다.
-그 사람이 직접 말한 턴에서만 넣을 수 있고, 스스로 판단해 승인하지 않습니다. 신호는 \`workflow.signal\` 로 넣거나, 밖의 프로그램이 서명해 \`signalUrl\` 로 보냅니다. 밖에서 넣는 신호는 실행 번호로 그 실행 하나에만 들어가고, 같은 \`webhook-id\` 는 한 번만 들어갑니다. 기다리는 자리는 \`workflow.runs\` 의 \`waiting\` 에 보입니다.
+그 사람이 직접 말한 턴에서만 넣을 수 있고, 스스로 판단해 승인하지 않습니다. 신호는 \`workflow.signal\` 로 넣거나, 밖의 프로그램이 서명해 \`signalUrl\` 로 보냅니다. 밖에서 넣는 신호는 실행 번호로 그 실행 하나의 \`external: true\` 자리에만 들어가고, 같은 \`webhook-id\` 는 한 번만 들어갑니다. 기다리는 자리는 \`workflow.runs\` 의 \`waiting\` 에 보입니다.
 
 \`ctx.agent\` 의 이름은 이 프로젝트에 있는 에이전트의 이름 그대로입니다(코디네이터는 맡지 않습니다). 그 에이전트의 이름으로 프로젝트에 스레드가 하나 열리고, 사람이 없는 턴으로 일합니다. 입력은 말이 아니라 \`workflow-input.json\` 파일로 붙습니다. 한 실행에서 동시에 맡겨 둘 수 있는 일은 5개까지라 \`ctx.each\` 로 맡길 때는 \`concurrency\` 를 5 이하로 둡니다. 맡긴 턴 안에서는 워크플로를 올리거나 실행하지 못합니다.
 입력은 글이면 그대로, 아니면 JSON 으로 그 에이전트에게 갑니다. 코드가 받을 값이 필요하면 입력에 답의 모양을 적어 두고 \`text\` 를 읽습니다.
@@ -109,7 +109,7 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 
 - 일정은 켜진 워크플로의 지금 버전에만 걸립니다. 올리거나 다시 켠 뒤의 시각부터 짚고, 지난 시각을 몰아서 실행하지 않습니다.
 - 웹훅은 Standard Webhooks 서명(\`webhook-id\` · \`webhook-timestamp\` · \`webhook-signature\`)을 그 워크플로의 비밀로 확인합니다. 같은 \`webhook-id\` 로 다시 오면 새로 실행하지 않습니다.
-- 앱 이벤트는 프로젝트를 만든 사람이 추가하고 에이전트 실행 권한(\`agent.wake\`)을 준 앱이어야 합니다. 올리거나 켤 때 앱에 구독을 신청하고, 신청하지 못한 이름은 결과의 \`unsubscribed\` 에 이유와 함께 나옵니다. 고친 뒤 다시 올리거나 켜면 다시 신청합니다.
+- 앱 이벤트는 프로젝트를 만든 사람이 추가하고 에이전트 실행 권한(\`agent.wake\`)을 준 앱이어야 합니다. 올리거나 켤 때 앱에 구독을 신청하고, 신청하지 못한 이름은 결과의 \`unsubscribed\` 에 나오고, 그 \`message\` 를 사람에게 그대로 알립니다. 고친 뒤 다시 올리거나 켜면 다시 신청합니다.
 - 한 워크플로에서 도는 실행이 10개면 일정 · 웹훅 · 앱 이벤트는 새 실행을 열지 않습니다.
 `;
 

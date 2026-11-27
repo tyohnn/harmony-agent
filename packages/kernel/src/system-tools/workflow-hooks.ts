@@ -16,7 +16,7 @@ import { NO_PROJECT, NO_WORKFLOW, sessionProject, workflowIn, workflowRef } from
 export const workflowWebhook = defineTool({
     name: "workflow.webhook",
     // ux-writing: 모델이 읽는 도구 설명
-    description: "이 세션의 프로젝트의 워크플로 하나의 웹훅 주소(url)와 신호 주소(signalUrl)를 돌려준다. url 은 지금 버전의 triggers 에 webhook() 이 있을 때만 있고, 보내는 쪽이 이 주소에 POST 하면 본문이 새 실행의 input.body 로 들어간다(JSON 이면 읽은 값, 아니면 글). signalUrl 은 {runId} · {name} 을 채워 POST 하면 그 실행 하나의 ctx.waitFor(name) 에 본문이 값으로 들어간다. 둘 다 Standard Webhooks 서명(webhook-id · webhook-timestamp · webhook-signature 머리말)을 같은 비밀로 한다. 서명 비밀은 이 도구가 주지 않는다. 프로젝트를 만든 사람이 워크플로 화면에서 직접 보거나 바꾼다고 안내한다. secretReady 는 비밀이 이미 만들어졌는지다.",
+    description: "이 세션의 프로젝트의 워크플로 하나의 웹훅 주소(url)와 신호 주소(signalUrl)를 돌려준다. url 은 지금 버전의 triggers 에 webhook() 이 있을 때만 있고, 보내는 쪽이 이 주소에 POST 하면 본문이 새 실행의 input.body 로 들어간다(JSON 이면 읽은 값, 아니면 글). signalUrl 은 {runId} · {name} 을 채워 POST 하면 그 실행 하나의 ctx.waitFor(name, { external: true }) 자리에 본문이 값으로 들어간다(external 이 없는 자리에는 들어가지 않는다). 둘 다 Standard Webhooks 서명(webhook-id · webhook-timestamp · webhook-signature 머리말)을 같은 비밀로 한다. 서명 비밀은 이 도구가 주지 않는다. 프로젝트를 만든 사람이 워크플로 화면에서 직접 보거나 바꾼다고 안내한다. secretReady 는 비밀이 이미 만들어졌는지다.",
     input: Schema.Struct({ workflow: workflowRef }),
     access: "deployment",
     readOnly: true,
