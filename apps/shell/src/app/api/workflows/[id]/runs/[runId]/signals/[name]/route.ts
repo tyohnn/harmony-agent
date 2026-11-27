@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
         case "missing":
             return Response.json({ error: "이 워크플로에서 그 번호의 실행을 찾지 못했어요. 실행 번호를 확인해 주세요." }, { status: 404 });
         case "no_wait":
-            return Response.json({ error: "이 실행은 지금 밖에서 넣는 그 이름의 신호를 기다리지 않아요. 신호 이름과 코드의 waitFor 에 external: true 가 있는지 확인해 주세요." }, { status: 404 });
+            return Response.json({ error: "그 이름의 밖 신호를 기다리지 않아요. waitFor에 external: true를 주세요." }, { status: 404 });
         case "ended":
             return Response.json({ error: "이미 끝난 실행이라 신호를 받을 수 없어요." }, { status: 409 });
         case "duplicate":
