@@ -78,6 +78,8 @@ export interface WorkflowRun
     readonly version: number;
     readonly startedBy: WorkflowRunStarter;
     readonly input: Json;
+    /** 일정 · 웹훅이 연 실행의 트리거 번호(`schedule/<시각>` · `webhook/<webhook-id>`). 같은 워크플로에서 같은 번호는 한 번만 열린다 */
+    readonly triggerKey?: string;
     readonly status: WorkflowRunStatus;
     readonly startedAt: string;
     readonly endedAt?: string;
@@ -95,6 +97,21 @@ export interface NewWorkflowRun
     readonly now: string;
 }
 
+/** 일정 · 웹훅이 여는 실행. 같은 워크플로에 같은 트리거 번호의 실행이 있거나 도는 실행이 `maxRunning` 개면 열리지 않는다 */
+export interface NewTriggeredRun extends NewWorkflowRun
+{
+    readonly triggerKey: string;
+    readonly maxRunning: number;
+}
+
+/** 트리거가 실행을 열려 한 결과. 열지 못한 까닭을 한 쓰기 안에서 가른다 */
+export type TriggeredRunStart =
+    | { readonly kind: "ok"; readonly run: WorkflowRun }
+    | { readonly kind: "duplicate" }
+    | { readonly kind: "busy" }
+    | { readonly kind: "disabled" }
+    | { readonly kind: "missing" };
+
 export type WorkflowRunEnd =
     | { readonly status: "done"; readonly result: Json }
     | { readonly status: "failed"; readonly error: { readonly code: string; readonly message: string } };
@@ -111,4 +128,11 @@ export interface WorkflowStep
 export interface WorkflowSummary extends Workflow
 {
     readonly lastRun?: Pick<WorkflowRun, "id" | "status" | "startedAt">;
+}
+
+/** 일정이 걸린 워크플로. 켜진 워크플로의 지금 버전에서 읽은 schedule 트리거만 싣는다 */
+export interface ScheduledWorkflow
+{
+    readonly workflow: Workflow;
+    readonly schedules: ReadonlyArray<Extract<Trigger, { readonly kind: "schedule" }>>;
 }

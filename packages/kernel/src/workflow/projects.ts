@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { Workflow, WorkflowRun, WorkflowRunStarter, WorkflowVersion } from "@os-playground/agents";
+import { workflowScheduleIssue, type Workflow, type WorkflowRun, type WorkflowRunStarter, type WorkflowVersion } from "@os-playground/agents";
 import { inspectCode, missingApps, type Json } from "@os-playground/workflows";
 
 import { listApps } from "../apps";
@@ -54,6 +54,29 @@ export const readWorkflowSource = async (source: string): Promise<{ readonly nam
     if ("error" in described)
     {
         return { issues: [described.error] };
+    }
+
+    // ⚠ 코드의 검사는 cron 의 모양만 본다. 값의 범위와 시간대는 여기서 보고, 짚지 못할 일정은 올리지 않는다
+    const scheduleIssues = described.definition.triggers.flatMap((trigger): ReadonlyArray<SourceIssue> =>
+    {
+        if (trigger.kind !== "schedule")
+        {
+            return [];
+        }
+
+        switch (workflowScheduleIssue(trigger))
+        {
+            case "bad_cron":
+                return [{ code: "bad_schedule", message: `schedule 의 cron "${trigger.cron}" 이 범위를 벗어났어요. 분 0–59, 시 0–23, 일 1–31, 월 1–12, 요일 0–6 안의 값으로 적어 주세요.` }];
+            case "bad_timezone":
+                return [{ code: "bad_schedule", message: `schedule 의 시간대 "${trigger.timeZone}" 을 찾지 못했어요. 예: "Asia/Seoul"` }];
+            case undefined:
+                return [];
+        }
+    });
+    if (scheduleIssues.length > 0)
+    {
+        return { issues: scheduleIssues };
     }
 
     return { name: described.definition.name, triggers: described.definition.triggers, apps: inspected.apps };
