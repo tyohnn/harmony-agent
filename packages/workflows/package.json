@@ -5,7 +5,9 @@
     "//": "코드로 짠 워크플로의 도메인. 노드 · 다시 돌리기 · 코드 검사 · 정의 · 도구 권한 · 한도의 순수 규칙만 둔다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
-        ".": "./src/index.ts"
+        ".": "./src/index.ts",
+        "./agent": "./src/agent.ts",
+        "./limits": "./src/limits.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
