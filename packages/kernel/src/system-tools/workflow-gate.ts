@@ -6,15 +6,18 @@ import { projectOfSession } from "../runner";
 import { projectWorkflow } from "../workflow/projects";
 
 import type { ToolCaller } from "./registry";
-import { turnStarterOf } from "./starter";
+import { turnStarterOf, workflowTurn } from "./starter";
 
 /**
  * 워크플로 도구들이 함께 쓰는 문(2026-11-26). 모든 도구는 세션이 선 프로젝트의 것만 다룬다.
  * ⚠ 쓰는 도구는 프로젝트를 다루는 사람(만든 사람)이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다(`writable`).
+ * ⚠ **워크플로가 맡긴 턴(`ctx.agent`)에서는 쓰지 못한다**(2026-11-27). 워크플로 → 에이전트 → 워크플로로 되먹여 사람 없는 실물 턴이 불어나지 않게 한다.
  */
 export const NO_PROJECT = "프로젝트 안의 세션에서만 쓸 수 있어요. 워크플로는 프로젝트에 둬요.";
 
 export const VIEW_ONLY = "이 프로젝트를 만든 사람이 시작한 턴에서만 할 수 있어요. 다른 조직원은 보기만 할 수 있어요.";
+
+export const FROM_WORKFLOW = "워크플로가 맡긴 일 안에서는 워크플로를 올리거나 실행할 수 없어요. 결과는 마지막 답에 적어 주세요.";
 
 export const NO_WORKFLOW = "그 워크플로를 찾지 못했어요. workflow_list 로 이름을 확인해 주세요.";
 
@@ -33,6 +36,11 @@ export const writable = async (caller: ToolCaller, config: KernelConfig): Promis
     if (project === undefined)
     {
         return { refusal: NO_PROJECT };
+    }
+
+    if (await workflowTurn(caller, config))
+    {
+        return { refusal: FROM_WORKFLOW };
     }
 
     const starter = await turnStarterOf(caller, config);
