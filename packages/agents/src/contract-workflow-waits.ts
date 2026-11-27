@@ -73,6 +73,25 @@ export const workflowWaitContract = (ready: () => Promise<Store>, a: string, b: 
         expect((await store.listWorkflowWaits(a, runId)).map((wait) => wait.closedAt)).toEqual([at(10), at(11), undefined]);
     });
 
+    it("같은 실행에서 밖에서 넣은 같은 배달 번호(webhook:)로는 기다림을 하나만 닫는다", async () =>
+    {
+        const store = await ready();
+        const runId = await runIn(store, a);
+        const signal = (index: number): NewWorkflowWait => ({ index, kind: "signal", name: "입금", now: at(3), deadline: at(30) });
+
+        await store.openWorkflowWait(a, runId, signal(0));
+        await store.openWorkflowWait(a, runId, signal(1));
+        await store.openWorkflowWait(a, runId, signal(2));
+
+        const [first, second] = await Promise.all([
+            store.closeWorkflowWait(a, runId, 0, { answer: 1, answeredBy: "webhook:msg_1", now: at(10) }),
+            store.closeWorkflowWait(a, runId, 1, { answer: 1, answeredBy: "webhook:msg_1", now: at(10) }),
+        ]);
+
+        expect([first, second].filter((wait) => wait !== undefined)).toHaveLength(1);
+        expect(await store.closeWorkflowWait(a, runId, 2, { answer: 2, answeredBy: "webhook:msg_2", now: at(11) })).toMatchObject({ index: 2, answeredBy: "webhook:msg_2" });
+    });
+
     it("두 조직: WorkflowWaitStore.openWorkflowWait · WorkflowWaitStore.listWorkflowWaits · WorkflowWaitStore.closeWorkflowWait 는 다른 조직의 줄을 읽거나 바꾸지 못한다", async () =>
     {
         const store = await ready();
