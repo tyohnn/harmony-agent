@@ -26,7 +26,7 @@ import type { Invitation } from "./organization";
 import type { Task } from "./task";
 import type { TenantEvent } from "./tenant-log";
 import type { ProjectTrigger } from "./project-trigger";
-import type { Workflow, WorkflowRun, WorkflowStep, WorkflowVersion } from "./workflow-record";
+import type { Workflow, WorkflowAppSubscription, WorkflowRun, WorkflowStep, WorkflowVersion } from "./workflow-record";
 import type { WorkflowWait } from "./workflow-wait";
 import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
@@ -105,6 +105,8 @@ export interface LedgerState
     workflowWaits: Record<string, Array<WorkflowWait>>;
     /** 워크플로 번호마다 웹훅 비밀(2026-11-27). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
     workflowHooks: Record<string, { readonly tenantId: string; readonly secret: string; readonly updatedAt: string }>;
+    /** 번호마다 워크플로의 앱 이벤트 구독과 그 비밀(2026-11-27). 이 칸이 생기기 전의 파일 DB 는 빈 표로 읽는다 */
+    workflowAppSubscriptions: Record<string, { readonly subscription: WorkflowAppSubscription; readonly secret: string }>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
     /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
@@ -263,6 +265,7 @@ export const emptyLedger = (): LedgerState => ({
     workflowSteps: {},
     workflowWaits: {},
     workflowHooks: {},
+    workflowAppSubscriptions: {},
     channelMessages: [],
     threadClosures: {},
     appGrants: {},

@@ -1,15 +1,14 @@
-import { randomUUID } from "node:crypto";
-
-import { canSeeChannel, isProjectMaker, runKey, workflowDueAt, workflowTriggerInput, type Workflow, type WorkflowRun, type WorkflowRunStarter } from "@os-playground/agents";
-import { LIMITS, type Json } from "@os-playground/workflows";
+import { canSeeChannel, isProjectMaker, runKey, workflowDueAt, workflowTriggerInput, type Workflow, type WorkflowRun } from "@os-playground/agents";
 
 import { rosterOf } from "../access";
 import { personOf, type KernelConfig } from "../config";
 import { publicUrl } from "../grants";
 import { newHookSecret, verifyHook, type HookHeaders } from "../hooks";
 
-import { launchWorkflowRun } from "./execute";
 import { projectWorkflow } from "./projects";
+import { startTriggered, type TriggeredStart } from "./trigger-start";
+
+export type { TriggeredStart } from "./trigger-start";
 
 /**
  * 워크플로의 일정 · 웹훅 트리거(2026-11-27). 코드의 `schedule()` · `webhook()` 이 사람 없이 실행을 연다.
@@ -24,39 +23,7 @@ import { projectWorkflow } from "./projects";
  */
 const GRACE_MS = 90_000;
 
-export type TriggeredStart =
-    | { readonly kind: "ran"; readonly run: WorkflowRun }
-    | { readonly kind: "duplicate" }
-    | { readonly kind: "disabled" }
-    | { readonly kind: "busy" };
-
 export type WorkflowHookResult = TriggeredStart | { readonly kind: "rejected" };
-
-/** 트리거가 실행을 하나 연다. 같은 번호 · 도는 실행의 수 · 켜짐은 DB 가 한 쓰기 안에서 가른다 */
-const startTriggered = async (workflow: Workflow, startedBy: WorkflowRunStarter, input: Json, triggerKey: string, config: KernelConfig, now: Date): Promise<TriggeredStart> =>
-{
-    const started = await config.store.startTriggeredWorkflowRun(config.tenantId, {
-        id: randomUUID(),
-        workflowId: workflow.id,
-        startedBy,
-        input,
-        triggerKey,
-        maxRunning: LIMITS.concurrentRuns,
-        now: now.toISOString(),
-    });
-
-    switch (started.kind)
-    {
-        case "ok":
-            await launchWorkflowRun(started.run, config);
-
-            return { kind: "ran", run: started.run };
-        case "missing":
-            return { kind: "disabled" };
-        default:
-            return started;
-    }
-};
 
 /** 시계 한 번. 이 조직의 켜진 워크플로 가운데 지금 짚을 일정이 있는 것마다 실행을 연다. 이번에 연 실행을 돌려준다 */
 export const tickProjectWorkflows = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<WorkflowRun>> =>
@@ -111,15 +78,20 @@ export const receiveWorkflowHook = async (workflowId: string, request: { readonl
 export const workflowHookUrl = (workflowId: string, env: NodeJS.ProcessEnv = process.env): string =>
     `${publicUrl(env)}/api/workflows/${encodeURIComponent(workflowId)}/hooks`;
 
+/** 신호를 넣는 주소의 틀. `{runId}` · `{name}` 을 보내는 쪽이 채운다. 창의 라우트 `POST /api/workflows/[id]/runs/[runId]/signals/[name]` 과 같아야 한다 */
+export const workflowSignalUrl = (workflowId: string, env: NodeJS.ProcessEnv = process.env): string =>
+    `${publicUrl(env)}/api/workflows/${encodeURIComponent(workflowId)}/runs/{runId}/signals/{name}`;
+
 /** 사람에게 비밀을 줄 때의 답 */
-export type HookSecretOutcome = { readonly secret: string } | "missing" | "no_hook" | "view-only";
+export type HookSecretOutcome = { readonly secret: string } | "missing" | "view-only";
 
 /**
  * 웹훅의 비밀을 사람에게 준다. 없으면 만들고(겹쳐 불러도 하나), `rotate` 면 새로 만들어 옛 비밀을 버린다.
  *
  * ⚠ **비밀은 프로젝트를 만든 사람이 창의 창구에서만 꺼낸다**(보안 점검 2026-11-27). 시스템 도구로 돌려주면 세션 기록과 채널의 답글에 남아
  *    그 채널을 보는 조직원이 모두 읽고, 그 워크플로를 만든 사람의 연결로 실행할 수 있게 된다. 도구(`workflow.webhook`)는 주소만 준다.
- * ⚠ 볼 수 없는 프로젝트 · 다른 프로젝트의 워크플로는 없는 것(`missing`)이고, 지금 버전에 `webhook()` 이 없으면 `no_hook` 이다.
+ * ⚠ 볼 수 없는 프로젝트 · 다른 프로젝트의 워크플로는 없는 것(`missing`)이다. 비밀은 `webhook()` 이 없는 워크플로에도 준다. 밖에서 넣는 신호(`hook-signals.ts`)도
+ *    같은 비밀로 서명하기 때문이다(2026-11-27). 웹훅 창구는 `webhook()` 이 없으면 비밀이 맞아도 거절한다.
  */
 export const projectWorkflowHookSecret = async (projectId: string, workflowId: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<HookSecretOutcome> =>
 {
@@ -135,11 +107,6 @@ export const projectWorkflowHookSecret = async (projectId: string, workflowId: s
     if (!isProjectMaker(project, person.userId))
     {
         return "view-only";
-    }
-
-    if (await hookedWorkflowOf(workflow.id, config) === undefined)
-    {
-        return "no_hook";
     }
 
     const fresh = newHookSecret();

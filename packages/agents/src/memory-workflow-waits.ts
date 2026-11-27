@@ -47,7 +47,9 @@ export const memoryWorkflowWaits = (state: LedgerState, save: () => void): Workf
             const run = ofTenant(state.workflowRuns, tenantId, runId);
             const found = waitsOf(runId).find((row) => row.index === index);
 
-            if (run?.status !== "running" || found === undefined || found.closedAt !== undefined)
+            const delivered = close.answeredBy?.startsWith("webhook:") === true && waitsOf(runId).some((row) => row.answeredBy === close.answeredBy);
+
+            if (run?.status !== "running" || found === undefined || found.closedAt !== undefined || delivered)
             {
                 return undefined;
             }

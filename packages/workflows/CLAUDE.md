@@ -5,7 +5,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `node.ts` | 노드의 모양(`WorkflowNode`: 도구 · 에이전트 · HTTP · 승인 · 잠들기 · 정한 시각까지 · 신호)과 해석기가 넘긴 날것 읽기(`parseNode`), 단계의 결과(`Outcome`) |
+| `node.ts` | 노드의 모양(`WorkflowNode`: 도구 · 에이전트 · HTTP · 승인 · 잠들기 · 정한 시각까지 · 신호. 신호의 `external: true` 는 밖에서 서명해 넣는 신호를 받는 자리다)과 해석기가 넘긴 날것 읽기(`parseNode`), 단계의 결과(`Outcome`) |
 | `journal.ts` | 다시 돌리기의 판정(`decideReplay`: 기록의 답 · 새 노드 · 어긋남 · 상한) |
 | `inspect.ts` · `tokens.ts` | 올리기 전의 코드 검사(`inspectCode`: 크기 · 문법 · 금지된 전역 · import · 쓰는 앱) |
 | `definition.ts` | `defineWorkflow` 의 이름과 트리거(일정 · 웹훅 · 앱 이벤트) |

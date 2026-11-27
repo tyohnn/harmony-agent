@@ -200,5 +200,5 @@ export { completeGithubInstall, githubApp, githubInstallUrl, githubStatus, listI
 export { githubWebhook } from "./github-webhook";
 export { HiggsUnavailable } from "./higgs";
 export type { HiggsInstall } from "./higgs";
-export { actWorkflowNode, agentOutcome, describeWorkflow, endWorkflowRun, expireWorkflowWait, openAgentWait, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, openWorkflowWait, projectWorkflowHookSecret, receiveWorkflowHook, recordWorkflowStep, runWorkflow, tickProjectWorkflows, tickWorkflowRun, workflowHost, workflowToken } from "./workflow";
+export { actWorkflowNode, agentOutcome, describeWorkflow, endWorkflowRun, expireWorkflowWait, openAgentWait, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, openWorkflowWait, projectWorkflowHookSecret, receiveWorkflowAppEvent, receiveWorkflowHook, receiveWorkflowSignal, recordWorkflowStep, runWorkflow, tickProjectWorkflows, tickWorkflowRun, workflowHost, workflowToken } from "./workflow";
 export type { ActHost, ActHostFactory, DurableTick, RunError as WorkflowRunError, RunResult as WorkflowRunResult, WorkflowHost, WorkflowLauncher, WorkflowResumer, WorkflowRun } from "./workflow";

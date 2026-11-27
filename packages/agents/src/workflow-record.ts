@@ -136,3 +136,30 @@ export interface ScheduledWorkflow
     readonly workflow: Workflow;
     readonly schedules: ReadonlyArray<Extract<Trigger, { readonly kind: "schedule" }>>;
 }
+
+/** 워크플로의 앱 이벤트 구독의 상태(2026-11-27). 앱에 신청하는 동안 `pending`, 앱이 받아 주면 `active` 다 */
+export type WorkflowAppSubscriptionStatus = "pending" | "active";
+
+/** 워크플로가 앱에 신청한 이벤트 구독 하나. (워크플로, 앱, 이벤트)마다 하나이고, 비밀은 줄의 칸에 싣지 않는다 */
+export interface WorkflowAppSubscription
+{
+    readonly id: string;
+    readonly tenantId: string;
+    readonly workflowId: string;
+    readonly appId: string;
+    readonly event: string;
+    readonly status: WorkflowAppSubscriptionStatus;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+}
+
+/** 새로 둘 구독. 이미 있으면 처음 줄과 비밀이 이긴다 */
+export interface NewWorkflowAppSubscription
+{
+    readonly id: string;
+    readonly workflowId: string;
+    readonly appId: string;
+    readonly event: string;
+    readonly secret: string;
+    readonly now: string;
+}

@@ -1,5 +1,7 @@
 import { kernelForRow, receiveProjectHook } from "@os-playground/kernel";
 
+import { readSignedBody } from "../../../_lib/signedBody";
+
 /**
  * 프로젝트의 웹훅 줄로 들어오는 웹훅(2026-11-18). Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` · `webhook-signature`)을 그 줄의 비밀로
  * 확인하고, 맞으면 줄의 에이전트를 줄의 말로 실행한다. 본문은 파일 하나로 붙고, 세션은 그 프로젝트의 스레드 세션으로 선다(`receiveProjectHook`).
@@ -18,30 +20,20 @@ import { kernelForRow, receiveProjectHook } from "@os-playground/kernel";
  */
 const MAX_BYTES = 1024 * 1024;
 
-const TOO_LARGE = { error: "본문이 너무 커요. 1MB까지 보낼 수 있어요." };
-
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
-    if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES)
-    {
-        return Response.json(TOO_LARGE, { status: 413 });
-    }
+    const signed = await readSignedBody(request, MAX_BYTES);
 
-    const body = await request.text();
-
-    if (Buffer.byteLength(body, "utf8") > MAX_BYTES)
+    if (signed instanceof Response)
     {
-        return Response.json(TOO_LARGE, { status: 413 });
+        return signed;
     }
 
     const { id } = await params;
     const kernel = await kernelForRow({ kind: "project_trigger", id }, "hook");
     const result = kernel === undefined
         ? { kind: "rejected" as const }
-        : await receiveProjectHook(id, {
-            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-            body,
-        }, kernel);
+        : await receiveProjectHook(id, signed, kernel);
 
     switch (result.kind)
     {

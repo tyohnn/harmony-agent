@@ -42,6 +42,7 @@ import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
 import { memoryProjects } from "./memory-projects";
 import { memoryProjectTriggers } from "./memory-project-triggers";
+import { memoryWorkflowAppEvents } from "./memory-workflow-app-events";
 import { memoryWorkflowTriggers } from "./memory-workflow-triggers";
 import { memoryWorkflowWaits } from "./memory-workflow-waits";
 import { memoryWorkflows } from "./memory-workflows";
@@ -196,6 +197,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryWorkflows(state, save),
         ...memoryWorkflowWaits(state, save),
         ...memoryWorkflowTriggers(state, save),
+        ...memoryWorkflowAppEvents(state, save),
         ...memoryMembers(state, save),
         ...memoryDrive(state, save),
         ...memoryDriveShares(state, save),

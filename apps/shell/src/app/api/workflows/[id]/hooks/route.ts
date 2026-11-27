@@ -1,5 +1,7 @@
 import { kernelForRow, receiveWorkflowHook } from "@os-playground/kernel";
 
+import { readSignedBody } from "../../../_lib/signedBody";
+
 /**
  * 워크플로로 들어오는 웹훅(2026-11-27). 코드에 `webhook()` 을 둔 워크플로만 받는다. Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` ·
  * `webhook-signature`)을 그 워크플로의 비밀로 확인하고, 맞으면 본문을 입력의 `body` 로 실행을 연다(`receiveWorkflowHook`).
@@ -18,30 +20,20 @@ import { kernelForRow, receiveWorkflowHook } from "@os-playground/kernel";
  */
 const MAX_BYTES = 1024 * 1024;
 
-const TOO_LARGE = { error: "본문이 너무 커요. 1MB까지 보낼 수 있어요." };
-
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
-    if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES)
-    {
-        return Response.json(TOO_LARGE, { status: 413 });
-    }
+    const signed = await readSignedBody(request, MAX_BYTES);
 
-    const body = await request.text();
-
-    if (Buffer.byteLength(body, "utf8") > MAX_BYTES)
+    if (signed instanceof Response)
     {
-        return Response.json(TOO_LARGE, { status: 413 });
+        return signed;
     }
 
     const { id } = await params;
     const kernel = await kernelForRow({ kind: "workflow", id }, "hook");
     const result = kernel === undefined
         ? { kind: "rejected" as const }
-        : await receiveWorkflowHook(id, {
-            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-            body,
-        }, kernel);
+        : await receiveWorkflowHook(id, signed, kernel);
 
     switch (result.kind)
     {

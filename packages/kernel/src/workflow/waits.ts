@@ -65,9 +65,26 @@ const nodeWait = (index: number, node: WaitingNode): Pick<WorkflowWait, "index" 
 const waitMsOf = (node: WaitingNode): number =>
     node.kind === "approve" ? LIMITS.waitMs : node.kind === "agent" ? LIMITS.agentMs : Math.min(node.timeoutMs, LIMITS.waitMs);
 
-/** 기다림에 적을 자세한 값. 승인의 자세한 글이나 에이전트에게 넘긴 입력이고, 없으면(`null`) 적지 않는다 */
+/** 밖에서 서명해 넣는 신호를 받는 자리의 표시. 신호 기다리기가 `external: true` 일 때만 기다림의 자세한 값에 적는다 */
+const EXTERNAL = { external: true } as const;
+
+/** 기다림에 적을 자세한 값. 승인의 자세한 글, 에이전트에게 넘긴 입력, 밖의 신호를 받는 자리의 표시이고, 없으면(`null`) 적지 않는다 */
 const detailOf = (node: WaitingNode): Json | undefined =>
-    node.kind === "approve" ? (node.detail ?? undefined) : node.kind === "agent" ? (node.input ?? undefined) : undefined;
+{
+    switch (node.kind)
+    {
+        case "approve":
+            return node.detail ?? undefined;
+        case "agent":
+            return node.input ?? undefined;
+        default:
+            return node.external === true ? EXTERNAL : undefined;
+    }
+};
+
+/** 밖에서 서명해 넣는 신호를 받는 자리인가 */
+const takesExternal = (wait: WorkflowWait): boolean =>
+    typeof wait.detail === "object" && wait.detail !== null && !Array.isArray(wait.detail) && "external" in wait.detail && wait.detail.external === true;
 
 const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
 
@@ -301,9 +318,10 @@ export const answerWorkflowApproval = async (
 
 /**
  * 신호를 넣는다. 그 이름으로 기다리는 가장 앞의 자리에만 들어가고, 기다리는 자리가 없으면 `missing` 이다(승인 자리에는 넣지 않는다).
- * ⚠ 신호의 값은 코드가 받는 값이다. 사람의 답이 아니므로 답한 사람을 적지 않는다
+ * ⚠ 신호의 값은 코드가 받는 값이다. 사람의 답이 아니므로 답한 사람을 적지 않는다. 밖에서 서명해 넣은 신호(`delivery`)는 `external: true` 로 연 자리에만 들어가고,
+ *    그 배달 번호(`webhook:<webhook-id>`)를 적어 같은 배달이 다시 와도 다음 자리에 들어가지 않게 한다(DB 가 한 실행에 한 자리로 묶는다, `hook-signals.ts`)
  */
-export const signalWorkflowRun = async (runId: string, signal: string, payload: Json, config: KernelConfig, now: Date = new Date()): Promise<WaitAnswer> =>
+export const signalWorkflowRun = async (runId: string, signal: string, payload: Json, config: KernelConfig, now: Date = new Date(), delivery?: string): Promise<WaitAnswer> =>
 {
     const waits = await runWaits(runId, config);
     if ("kind" in waits)
@@ -311,7 +329,9 @@ export const signalWorkflowRun = async (runId: string, signal: string, payload: 
         return waits;
     }
 
-    const target = waits.filter((wait) => wait.kind === "signal" && wait.name === signal && waitOpen(wait)).sort((a, b) => a.index - b.index)[0];
+    const target = waits
+        .filter((wait) => wait.kind === "signal" && wait.name === signal && waitOpen(wait) && (delivery === undefined || takesExternal(wait)))
+        .sort((a, b) => a.index - b.index)[0];
 
-    return target === undefined ? { kind: "missing" } : close(runId, target, payload, undefined, config, now);
+    return target === undefined ? { kind: "missing" } : close(runId, target, payload, delivery, config, now);
 };

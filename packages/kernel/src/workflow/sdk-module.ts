@@ -114,7 +114,7 @@ export const PRELUDE_SOURCE = `
         approve: (request) => call({ kind: "approve", title: request && request.title, detail: request && request.detail }),
         sleep: (duration) => call({ kind: "sleep", duration }),
         sleepUntil: (at) => call({ kind: "sleep_until", at }),
-        waitFor: (signal, options) => call({ kind: "wait", signal, timeout: options && options.timeout }),
+        waitFor: (signal, options) => call({ kind: "wait", signal, timeout: options && options.timeout, external: options && options.external }),
         each,
         parallel,
     });
