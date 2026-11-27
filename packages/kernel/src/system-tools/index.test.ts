@@ -61,6 +61,7 @@ describe("시스템 도구 모두", () =>
             "mcp__os__workflow_resume",
             "mcp__os__workflow_approve",
             "mcp__os__workflow_signal",
+            "mcp__os__workflow_webhook",
         ]);
     });
 });

@@ -9,6 +9,7 @@ import { deployProjectWorkflow, readWorkflowSource, startProjectWorkflow, switch
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
 import { NO_PROJECT, NO_WORKFLOW, sessionProject, workflowIn, workflowRef, writable } from "./workflow-gate";
+import { WORKFLOW_HOOK_TOOLS } from "./workflow-hooks";
 import { WORKFLOW_WAIT_TOOLS } from "./workflow-waits";
 
 /**
@@ -19,6 +20,7 @@ import { WORKFLOW_WAIT_TOOLS } from "./workflow-waits";
  * - `workflow.list` · `workflow.get` · `workflow.runs`(읽기): 프로젝트의 워크플로 · 지금 버전의 코드 · 실행과 단계.
  * - `workflow.run` · `workflow.pause` · `workflow.resume`: 실행을 열고, 끄고 켠다.
  * - `workflow.approve` · `workflow.signal`: 기다리는 실행에 승인의 답과 신호를 넣는다(`workflow-waits.ts`).
+ * - `workflow.webhook`: `webhook()` 을 둔 워크플로의 웹훅 주소와 비밀을 알려 준다(`workflow-hooks.ts`).
  *
  * ⚠ 워크플로는 프로젝트에 둔다(2026-11-26, 사람의 결정). 모든 도구는 세션이 선 프로젝트의 것만 다루고, 프로젝트 밖의 세션이면 거절한다.
  * ⚠ 쓰는 도구는 프로젝트를 다루는 사람(만든 사람, `isProjectMaker`)이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 다른 조직원이 시작한 턴은 보기만 한다.
@@ -288,4 +290,4 @@ export const workflowPause = switchTool(false);
 
 export const workflowResume = switchTool(true);
 
-export const WORKFLOW_TOOLS: ReadonlyArray<SystemTool> = [workflowCheck, workflowDeploy, workflowList, workflowGet, workflowRun, workflowRuns, workflowPause, workflowResume, ...WORKFLOW_WAIT_TOOLS];
+export const WORKFLOW_TOOLS: ReadonlyArray<SystemTool> = [workflowCheck, workflowDeploy, workflowList, workflowGet, workflowRun, workflowRuns, workflowPause, workflowResume, ...WORKFLOW_WAIT_TOOLS, ...WORKFLOW_HOOK_TOOLS];
