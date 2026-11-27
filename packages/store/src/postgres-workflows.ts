@@ -44,6 +44,7 @@ interface RunRow
     version: number;
     started_by: WorkflowRunStarter;
     input: Json;
+    trigger_key: string | null;
     status: WorkflowRunStatus;
     started_at: Date;
     ended_at: Date | null;
@@ -61,7 +62,7 @@ interface StepRow
 
 const WORKFLOW_COLUMNS = "id, tenant_id, project_id, name, version, enabled, created_at, updated_at";
 const VERSION_COLUMNS = "workflow_id, tenant_id, version, source, triggers, apps, deployed_by, created_at";
-const RUN_COLUMNS = "id, tenant_id, workflow_id, version, started_by, input, status, started_at, ended_at, result, error";
+const RUN_COLUMNS = "id, tenant_id, workflow_id, version, started_by, input, trigger_key, status, started_at, ended_at, result, error";
 
 const toWorkflow = (row: WorkflowRow): Workflow => ({
     id: row.id,
@@ -92,6 +93,7 @@ const toRun = (row: RunRow): WorkflowRun => ({
     version: row.version,
     startedBy: row.started_by,
     input: row.input,
+    ...(row.trigger_key === null ? {} : { triggerKey: row.trigger_key }),
     status: row.status,
     startedAt: iso(row.started_at),
     ...(row.ended_at === null ? {} : { endedAt: iso(row.ended_at) }),
@@ -101,6 +103,8 @@ const toRun = (row: RunRow): WorkflowRun => ({
 });
 
 const toStep = (row: StepRow): WorkflowStep => ({ index: row.idx, node: row.node, outcome: row.outcome, at: iso(row.at) });
+
+export { RUN_COLUMNS, toRun, type RunRow };
 
 export const postgresWorkflows = ({ rows, transaction }: Database): WorkflowStore => ({
     listWorkflows: async (tenantId, projectId) =>
