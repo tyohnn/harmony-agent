@@ -26,7 +26,8 @@ const exampleHost = () => fakeHost({
         "erp.listInvoices": () => ({ ok: true, value: [{ id: "inv-1" }] }),
         "crm.listCustomers": () => ({ ok: true, value: [{ id: "c-1" }, { id: "c-2" }] }),
     },
-    agent: (name) => ({ ok: true, value: name === "회계 검토" ? [] : "요약" }),
+    // 에이전트 노드는 마지막 답의 글과 스레드를 돌려준다(`agent-node.ts`)
+    agent: (name) => ({ ok: true, value: { text: name === "회계 검토" ? "없음" : "요약", thread: "m-1" } }),
 });
 
 describe("기본 스킬 workflow", () =>

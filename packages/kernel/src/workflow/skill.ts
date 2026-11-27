@@ -46,10 +46,10 @@ export default defineWorkflow({
     async run(ctx)
     {
         const invoices = await ctx.tools.erp.listInvoices({ month: "last" });
-        const odd = await ctx.agent("회계 검토", { invoices });
-        if (odd.length > 0)
+        const review = await ctx.agent("회계 검토", { invoices, 지시: "이상한 송장만 고르고, 없으면 없음이라고만 답해 주세요" });
+        if (review.text.trim() !== "없음")
         {
-            const answer = await ctx.approve({ title: "이상 송장 확인", detail: odd });
+            const answer = await ctx.approve({ title: "이상 송장 확인", detail: review.text });
             if (!answer.approved)
             {
                 return { closed: false, reason: answer.reason };
@@ -78,7 +78,7 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 | 노드 | 쓰는 법 | 돌려주는 값 |
 |---|---|---|
 | 앱의 도구 | \`ctx.tools.<앱>.<도구>(입력)\` | 도구의 결과 |
-| 에이전트 | \`ctx.agent("이름", 입력)\` | 에이전트가 돌려준 값. 셸 · 파일 · 판단이 필요한 일을 맡깁니다 |
+| 에이전트 | \`ctx.agent("이름", 입력)\` | \`{ text, thread }\`. 에이전트가 마지막 답에 적은 글과 그 스레드의 번호입니다. 셸 · 파일 · 판단이 필요한 일을 맡기고, 1시간 안에 끝나지 않으면 timeout 입니다 |
 | HTTP | \`ctx.http({ url, method, headers, body })\` | \`{ status, body }\`. https 주소만 받고 method 는 GET · POST · PUT · PATCH · DELETE, 머리말은 50개까지이며 Cookie · Host · Proxy-Authorization 은 실을 수 없습니다 |
 | 승인 | \`ctx.approve({ title, detail })\` | \`{ approved: true }\` 또는 \`{ approved: false, reason: "rejected" \\| "timeout" }\`. 7일 안에 답이 없으면 timeout 입니다 |
 | 잠들기 | \`ctx.sleep("3d")\` | \`null\`. \`"30s"\` · \`"10m"\` · \`"2h"\` · \`"3d"\` 처럼 정수 하나에 단위 하나, 최대 7일 |
@@ -87,6 +87,9 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 
 승인이 열리면 프로젝트를 만든 사람의 받은편지함에 알림이 갑니다. 그 사람이 프로젝트에서 승인하거나 거절한다고 말하면 \`workflow.approve\` 로 답을 넣습니다.
 그 사람이 직접 말한 턴에서만 넣을 수 있고, 스스로 판단해 승인하지 않습니다. 신호는 \`workflow.signal\` 로 넣고, 기다리는 자리는 \`workflow.runs\` 의 \`waiting\` 에 보입니다.
+
+\`ctx.agent\` 의 이름은 이 프로젝트에 있는 에이전트의 이름 그대로입니다(코디네이터는 맡지 않습니다). 그 에이전트의 이름으로 프로젝트에 스레드가 하나 열리고, 사람이 없는 턴으로 일합니다. 입력은 말이 아니라 \`workflow-input.json\` 파일로 붙습니다. 한 실행에서 동시에 맡겨 둘 수 있는 일은 5개까지라 \`ctx.each\` 로 맡길 때는 \`concurrency\` 를 5 이하로 둡니다. 맡긴 턴 안에서는 워크플로를 올리거나 실행하지 못합니다.
+입력은 글이면 그대로, 아니면 JSON 으로 그 에이전트에게 갑니다. 코드가 받을 값이 필요하면 입력에 답의 모양을 적어 두고 \`text\` 를 읽습니다.
 
 ## 노드를 묶는 함수
 
@@ -136,6 +139,10 @@ export const WORKFLOW_SKILL_RULES = `# 검사와 실행의 오류
 | \`stuck\` | 아무 단계도 시작하지 않고 멈춰 있어요 | 기다리려면 \`ctx.sleep()\` · \`ctx.waitFor()\` · \`ctx.approve()\` 를 씁니다 |
 | \`app_not_declared\` | 올릴 때 읽지 못한 앱을 불렀어요 | 앱 이름을 그대로 적고 다시 올립니다 |
 | \`refused\` | 조직에서 막은 도구예요 | 다른 도구를 쓰거나 조직 관리자에게 요청합니다 |
+| \`agent_missing\` | \`ctx.agent\` 의 이름이 이 프로젝트의 구성원 에이전트가 아니에요 | 문구에 적힌 맡길 수 있는 에이전트의 이름을 씁니다 |
+| \`inactive\` | 그 에이전트가 보관됐거나 지금은 맡을 수 없어요 | 다른 에이전트로 바꾸거나 잠시 뒤 다시 실행합니다 |
+| \`busy\` | 한 실행에서 동시에 맡긴 일이 5개를 넘었어요 | \`ctx.each\` 의 \`concurrency\` 를 5 이하로 줄입니다 |
+| \`agent_failed\` | 맡긴 턴이 실패하거나 멈췄어요 | 그 스레드를 보고 입력을 고치거나 다시 실행합니다. 1시간을 넘기면 \`timeout\` 이고 일을 작게 나눠 맡깁니다 |
 | \`thrown\` | 코드가 오류를 던졌어요 | 문구를 보고 고칩니다 |
 `;
 
@@ -150,10 +157,10 @@ export default defineWorkflow({
     async run(ctx)
     {
         const invoices = await ctx.tools.erp.listInvoices({ month: "last" });
-        const odd = await ctx.agent("회계 검토", { invoices });
-        if (odd.length > 0)
+        const review = await ctx.agent("회계 검토", { invoices, 지시: "이상한 송장만 고르고, 없으면 없음이라고만 답해 주세요" });
+        if (review.text.trim() !== "없음")
         {
-            const answer = await ctx.approve({ title: "이상 송장 확인", detail: odd });
+            const answer = await ctx.approve({ title: "이상 송장 확인", detail: review.text });
             if (!answer.approved)
             {
                 return { closed: false, reason: answer.reason };
@@ -214,7 +221,7 @@ export default defineWorkflow({
         {
             try
             {
-                return { id: customer.id, summary: await ctx.agent("고객 요약", { customer }) };
+                return { id: customer.id, summary: (await ctx.agent("고객 요약", { customer })).text };
             }
             catch (error)
             {
