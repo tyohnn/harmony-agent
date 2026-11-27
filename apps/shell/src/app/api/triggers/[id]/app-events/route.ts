@@ -1,5 +1,7 @@
 import { kernelForRow, receiveTriggerAppEvent } from "@os-playground/kernel";
 
+import { readSignedBody } from "../../../_lib/signedBody";
+
 /**
  * 프로젝트의 앱 이벤트 트리거의 콜백(2026-11-18). 앱이 MCP Events 로 서명해 보낸 확인 요청과 이벤트를 받는다(`receiveTriggerAppEvent`).
  * 서명의 비밀은 그 줄을 켤 때 우리가 앱에 넘긴 것이다. 이벤트는 그 줄의 에이전트를 그 줄의 말로 실행하고, 세션은 그 프로젝트의 스레드 세션으로 선다.
@@ -11,7 +13,7 @@ import { kernelForRow, receiveTriggerAppEvent } from "@os-playground/kernel";
  * | 401 | 서명이 틀렸거나 오래되었거나, 없는 줄이거나 앱 이벤트 줄이 아니다. 어느 것인지 밝히지 않는다 |
  * | 409 | 꺼 둔 줄이거나 그 에이전트를 보관했다 |
  * | 410 | 앱을 삭제했거나 에이전트를 실행하는 권한을 거두었다. 앱이 더 보내지 않게 한다 |
- * | 413 | 본문이 256KiB 를 넘는다(MCP Events 의 한도) |
+ * | 413 | 본문이 256KB 를 넘는다(MCP Events 의 한도) |
  * | 422 | 서명은 맞지만 본문을 읽지 못했다 |
  * | 500 | 실행 한 줄은 잡았지만 스레드를 열지 못했다 |
  *
@@ -20,30 +22,20 @@ import { kernelForRow, receiveTriggerAppEvent } from "@os-playground/kernel";
  */
 const MAX_BYTES = 256 * 1024;
 
-const TOO_LARGE = { error: "본문이 너무 커요. 256KiB까지 보낼 수 있어요." };
-
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
-    if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES)
-    {
-        return Response.json(TOO_LARGE, { status: 413 });
-    }
+    const signed = await readSignedBody(request, MAX_BYTES);
 
-    const body = await request.text();
-
-    if (Buffer.byteLength(body, "utf8") > MAX_BYTES)
+    if (signed instanceof Response)
     {
-        return Response.json(TOO_LARGE, { status: 413 });
+        return signed;
     }
 
     const { id } = await params;
     const kernel = await kernelForRow({ kind: "project_trigger", id }, "app-event");
     const result = kernel === undefined
         ? { kind: "rejected" as const }
-        : await receiveTriggerAppEvent(id, {
-            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-            body,
-        }, kernel);
+        : await receiveTriggerAppEvent(id, signed, kernel);
 
     switch (result.kind)
     {
