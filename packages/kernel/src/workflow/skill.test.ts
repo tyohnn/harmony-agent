@@ -65,7 +65,7 @@ describe("기본 스킬 workflow", () =>
     it("예시는 가짜 앱으로 끝까지 돌아 결과를 돌려준다", async () =>
     {
         const inputs: Readonly<Record<string, Json>> = {
-            "examples/webhook-to-slack.ts": { id: "o-1", amount: 2000000 },
+            "examples/webhook-to-slack.ts": { trigger: "webhook", body: { id: "o-1", amount: 2000000 } },
             "examples/follow-up.ts": { to: "a@example.com", body: "견적" },
         };
 

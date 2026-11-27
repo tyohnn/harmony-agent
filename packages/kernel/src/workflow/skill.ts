@@ -32,6 +32,7 @@ description: 하모니의 워크플로를 코드로 짜고 올리고 고친다. 
 3. \`workflow.check\` 로 검사합니다. 오류마다 줄 번호와 고칠 길이 나옵니다. 고치는 법은 \`reference/rules.md\` 에 모아 두었습니다.
 4. 검사를 지나면 이 프로젝트에 올립니다(\`workflow.deploy\`). 같은 이름으로 다시 올리면 다음 버전이 됩니다. 올린 워크플로는 프로젝트를 만든 사람의 연결로 앱의 도구를 부릅니다. 그 사람이 추가하지 않은 앱을 쓰면 올리지 못합니다.
 5. 한 번 실행해 보고(\`workflow.run\`) 실행 기록(\`workflow.runs\`)에서 단계마다의 결과를 읽어 고칩니다.
+6. \`webhook()\` 을 뒀으면 \`workflow.webhook\` 으로 주소를 받아 사람에게 알립니다. 서명 비밀은 대화에 싣지 않습니다. 프로젝트를 만든 사람이 워크플로 화면에서 직접 보거나 바꾼다고 안내합니다.
 
 워크플로는 프로젝트에 둡니다. 올린 것은 \`workflow.list\` · \`workflow.get\` 으로 읽고, \`workflow.pause\` · \`workflow.resume\` 으로 끄고 켭니다. 올리기 · 실행 · 끄고 켜기는 프로젝트를 만든 사람이 시작한 턴에서만 됩니다. 프로젝트 밖의 세션이면 검사를 지난 코드를 사람에게 보여 주고 프로젝트에서 올리자고 알립니다.
 
@@ -102,9 +103,13 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 
 | 트리거 | 쓰는 법 | \`ctx.input\` |
 |---|---|---|
-| 일정 | \`schedule("0 9 * * 1", "Asia/Seoul")\` | 정한 시각. cron 은 다섯 칸(분 시 일 월 요일) |
-| 웹훅 | \`webhook()\` | 받은 요청의 본문 |
+| 일정 | \`schedule("0 9 * * 1", "Asia/Seoul")\` | \`{ trigger: "schedule", scheduledAt }\`. cron 은 다섯 칸(분 시 일 월 요일)이고 시간대는 IANA 이름입니다 |
+| 웹훅 | \`webhook()\` | \`{ trigger: "webhook", body }\`. body 는 받은 본문이 JSON 이면 읽은 값, 아니면 글입니다 |
 | 앱 이벤트 | \`appEvent("gmail", "message.received")\` | 이벤트의 값. 앱은 실행 주체가 추가한 앱이어야 합니다 |
+
+- 일정은 켜진 워크플로의 지금 버전에만 걸립니다. 올리거나 다시 켠 뒤의 시각부터 짚고, 지난 시각을 몰아서 실행하지 않습니다.
+- 웹훅은 Standard Webhooks 서명(\`webhook-id\` · \`webhook-timestamp\` · \`webhook-signature\`)을 그 워크플로의 비밀로 확인합니다. 같은 \`webhook-id\` 로 다시 오면 새로 실행하지 않습니다.
+- 한 워크플로에서 도는 실행이 10개면 일정과 웹훅은 새 실행을 열지 않습니다.
 `;
 
 export const WORKFLOW_SKILL_RULES = `# 검사와 실행의 오류
@@ -131,6 +136,7 @@ export const WORKFLOW_SKILL_RULES = `# 검사와 실행의 오류
 | \`dynamic_app\` | 앱 이름을 숨겼어요 | \`ctx.tools.<앱>\` 으로 이름을 그대로 적습니다 |
 | \`too_large\` | 코드가 64KB 를 넘었어요 | 워크플로를 나누거나 계산을 에이전트에게 맡깁니다 |
 | \`syntax\` · \`load\` | 코드를 읽지 못했어요 | 문구의 줄과 원문을 보고 문법을 고칩니다 |
+| \`bad_schedule\` | 일정의 cron 값이 범위를 벗어났거나 시간대를 찾을 수 없어요 | 분 0–59, 시 0–23, 일 1–31, 월 1–12, 요일 0–6 안의 값과 \`"Asia/Seoul"\` 같은 시간대를 씁니다 |
 | \`definition\` | \`export default defineWorkflow({ name, triggers, async run(ctx) {} })\` 모양이 아니에요 | 뼈대를 따릅니다 |
 | \`bad_call\` · \`bad_duration\` · \`too_long\` | 노드의 입력이 틀렸어요 | \`reference/nodes.md\` 의 쓰는 법을 봅니다 |
 | \`diverged\` | 다시 돈 코드가 이전 실행과 다른 단계를 냈어요 | 시각 · 난수 · 바깥 값에 따라 노드가 달라지지 않게 합니다 |
@@ -179,7 +185,7 @@ export default defineWorkflow({
     triggers: [webhook()],
     async run(ctx)
     {
-        const order = ctx.input;
+        const order = ctx.input.body;
         await ctx.tools.slack.postMessage({ channel: "#orders", text: "새 주문 " + order.id });
         if (order.amount >= 1000000)
         {
