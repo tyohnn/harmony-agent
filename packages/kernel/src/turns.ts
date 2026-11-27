@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TriggerOrigin, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TriggerOrigin, type TurnOptions, type WorkflowOrigin } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -16,6 +16,7 @@ import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { noteStoppedTurn } from "./task-watch";
 import { recordCommentTurn } from "./widget-comment-calls";
+import { settleAgentTurn } from "./workflow/agent-node";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import { sessionSetting } from "./session-spec";
@@ -75,6 +76,8 @@ export interface OutgoingMessage
     readonly wake?: true;
     /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18, `trigger-fire.ts`). 그 말로 시작한 턴은 사람이 없는 턴이다 */
     readonly trigger?: TriggerOrigin;
+    /** 워크플로의 에이전트 노드가 맡긴 말이면 그 실행과 자리(2026-11-27, `workflow/agent-node.ts`). 그 말로 시작한 턴은 사람이 없는 턴이다 */
+    readonly workflow?: WorkflowOrigin;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 메시지에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 턴은 사람이 시작하지 않았다) */
@@ -97,6 +100,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(message.comment === undefined ? {} : { comment: message.comment }),
         ...(message.wake === true ? { wake: true as const } : {}),
         ...(message.trigger === undefined ? {} : { trigger: message.trigger }),
+        ...(message.workflow === undefined ? {} : { workflow: message.workflow }),
     };
 };
 
@@ -242,6 +246,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
             // ⚠ 담당한 작업 스레드의 턴이 실패하거나 멈췄으면 작업 감시자가 그 작업의 담당을 놓게 한다(2026-11-23, 3단계)
             void noteStoppedTurn(session.id, session.events.slice(start).map((timed) => timed.event), config).catch((error: unknown) => console.error(`[kernel] 멈춘 턴을 작업 감시자에게 알리지 못했어요(${session.id})`, error));
+
+            // ⚠ 워크플로가 맡긴 말로 시작한 턴이면 마지막 답이나 실패를 그 실행의 자리에 넘긴다(2026-11-27). 멈춘 턴도 넘겨 코드가 기한까지 기다리지 않는다
+            void settleAgentTurn(session.id, session.events.slice(start).map((timed) => timed.event), config).catch((error: unknown) => console.error(`[kernel] 워크플로에 에이전트의 결과를 넘기지 못했어요(${session.id})`, error));
 
             session.turn = undefined;
 
@@ -456,6 +463,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.comment === undefined ? {} : { comment: item.comment }),
         ...(item.wake === true ? { wake: true as const } : {}),
         ...(item.trigger === undefined ? {} : { trigger: item.trigger }),
+        ...(item.workflow === undefined ? {} : { workflow: item.workflow }),
     } as const;
 
     // ⚠ 워크플로가 실행되는 턴의 대기열은 DB 에 있다. 끝난 턴의 정리(`settleTurn`)가 꺼낸다

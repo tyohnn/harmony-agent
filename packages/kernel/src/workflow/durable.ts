@@ -29,7 +29,7 @@ export type DurableTick = TickResult & { readonly cpuMs: number };
  */
 export const workflowToken = (runId: string, index: number, kind: string): string => `workflow:${runId}:${index}:${kind}`;
 
-/** 실행의 바로 끝나는 노드를 실행할 쪽을 짓는다. 창이 뜰 때 커널의 앱 · HTTP · 에이전트로 채운 것을 넣는다 */
+/** 실행의 바로 끝나는 노드를 실행할 쪽을 짓는다. 창이 뜰 때 커널의 앱 · HTTP 로 채운 것을 넣는다 */
 export type ActHostFactory = (run: WorkflowRun) => Promise<ActHost>;
 
 const holder = globalThis as typeof globalThis & { osPlaygroundWorkflowHost?: ActHostFactory };

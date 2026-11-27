@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, LOGGED_SESSION_EVENTS, sessionTopics, type AgentConfig, type AgentInstance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TriggerOrigin, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TriggerOrigin, type TurnOptions, type WorkflowOrigin } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
 import { logEvent } from "./changes";
@@ -50,6 +50,8 @@ export interface PreparedMessage
     readonly wake?: true;
     /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 그 말로 시작한 턴은 사람이 없는 턴이다(`unattendedTurn`) */
     readonly trigger?: TriggerOrigin;
+    /** 워크플로의 에이전트 노드가 맡긴 말이면 그 실행과 자리(2026-11-27). 그 말로 시작한 턴이 끝나면 결과가 그 자리로 간다 */
+    readonly workflow?: WorkflowOrigin;
 }
 
 export interface QueuedItem extends PreparedMessage

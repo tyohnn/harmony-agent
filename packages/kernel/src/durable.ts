@@ -4,6 +4,7 @@ import { fold, type Decision, type SessionEvent } from "@os-playground/session";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { noteStoppedTurn } from "./task-watch";
+import { settleAgentTurn } from "./workflow/agent-node";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { approvalToken, durablePort, type DurablePort, type DurableTurn } from "./durable-port";
 import { captureTurn } from "./memory-capture";
@@ -81,6 +82,7 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.comment === undefined ? {} : { comment: message.comment }),
     ...(message.wake === true ? { wake: true as const } : {}),
     ...(message.trigger === undefined ? {} : { trigger: message.trigger }),
+    ...(message.workflow === undefined ? {} : { workflow: message.workflow }),
 });
 
 /** 턴을 실행하지 않는 인스턴스가 이벤트 하나를 DB 에 바로 덧붙이고 이어 읽는다 */
@@ -139,6 +141,7 @@ const nextQueued = (events: ReadonlyArray<SessionEvent>): QueuedItem | undefined
         ...(queued.comment === undefined ? {} : { comment: queued.comment }),
         ...(queued.wake === true ? { wake: true as const } : {}),
         ...(queued.trigger === undefined ? {} : { trigger: queued.trigger }),
+        ...(queued.workflow === undefined ? {} : { workflow: queued.workflow }),
     };
 };
 
@@ -384,6 +387,9 @@ export const settleTurn = async (turn: DurableTurn): Promise<DurableTurn | undef
 
     // ⚠ 담당한 작업 스레드의 턴이 실패하거나 멈췄으면 작업 감시자가 그 작업의 담당을 놓게 한다(2026-11-23, 3단계)
     await noteStoppedTurn(session.id, events, config).catch((error: unknown) => console.error(`[kernel] 멈춘 턴을 작업 감시자에게 알리지 못했어요(${session.id})`, error));
+
+    // ⚠ 워크플로가 맡긴 말로 시작한 턴이면 결과를 그 실행의 자리에 넘긴다(2026-11-27, `turns.ts` 와 같다)
+    await settleAgentTurn(session.id, events, config).catch((error: unknown) => console.error(`[kernel] 워크플로에 에이전트의 결과를 넘기지 못했어요(${session.id})`, error));
 
     const next = nextQueued(eventsOf(session));
 

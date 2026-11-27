@@ -2,20 +2,24 @@ import { createHook, sleep } from "workflow";
 
 import type { WorkflowRun, WorkflowRunError } from "@os-playground/kernel";
 import type { Json, Outcome, Step, WorkflowNode } from "@os-playground/workflows";
+// ⚠ 몸에는 의존 없는 두 파일(결과 읽기 · 한도)만 들인다. 패키지 입구는 effect 를 끌고 온다
+import { agentOutcome } from "@os-playground/workflows/agent";
+import { LIMITS } from "@os-playground/workflows/limits";
 
 import { actStep, expireWaitStep, finishStep, openWaitStep, recordStep, tickStep } from "./workflow-steps";
 
 /**
  * 코드로 짠 워크플로의 실행 하나(2026-11-26). 에이전트의 턴과 별개로, 올린 코드를 격리된 해석기로 다시 돌리며 노드마다 Workflow SDK 의 단계로 잇는다.
  *
- * - 바로 끝나는 노드(앱 · 에이전트 · HTTP)는 단계 하나(`actStep`)다. 한 번에 낸 노드들은 함께 실행하고 낸 차례대로 기록한다.
- * - 잠들기는 Workflow 의 `sleep`, 승인과 신호는 훅(`createHook`)과 기한 `sleep` 의 경주다. 서버가 내려가도 기다림은 이어진다.
- *   훅을 만든 뒤 DB 에 기다림을 열고(`openWaitStep`, 승인이면 받은편지함에 알린다), 기한이 먼저 오면 DB 에서 닫는다(`expireWaitStep`).
+ * - 바로 끝나는 노드(앱 · HTTP)는 단계 하나(`actStep`)다. 한 번에 낸 노드들은 함께 실행하고 낸 차례대로 기록한다.
+ * - 잠들기는 Workflow 의 `sleep`, 승인 · 신호 · 에이전트는 훅(`createHook`)과 기한 `sleep` 의 경주다. 서버가 내려가도 기다림은 이어진다.
+ *   훅을 만든 뒤 DB 에 기다림을 열고(`openWaitStep`, 승인이면 받은편지함에 알리고 에이전트면 스레드를 열어 맡긴다), 기한이 먼저 오면 DB 에서 닫는다(`expireWaitStep`).
+ *   에이전트의 답은 커널이 그 턴이 끝날 때 넘기는 결과(`{ ok, value }` 나 `{ ok: false, error }`)다.
  *   답은 커널이 DB 의 기다림을 닫은 뒤 훅으로 넘긴다. 훅으로 넘기지 못한 답은 기한에 DB 에서 받는다.
  *
  * ⚠ **기록은 이 몸이 들고 있다.** 단계의 결과는 Workflow 가 남기므로 다시 시작하면 같은 기록이 다시 선다. 다시 돌리기(`tickStep`)는 그 기록을 받는다.
  *    DB 의 단계 줄(`recordStep`)과 끝(`finishStep`)은 사람과 도구가 읽는 거울이다. 기록에 더한 차례대로 남기고, 끝은 돌려주기 전에 남긴다.
- * ⚠ **워크플로의 몸에는 Node 모듈을 들이지 않는다.** 도메인 · 커널은 타입만 가져오고, 해석기와 실행은 단계 안에서 커널을 불러 한다.
+ * ⚠ **워크플로의 몸에는 Node 모듈을 들이지 않는다.** 커널은 타입만 가져오고, 도메인은 의존 없는 결과 읽기 · 한도만 들인다. 해석기와 실행은 단계 안에서 커널을 불러 한다.
  * ⚠ 다시 돌리기에 쓴 해석기 시간을 모아 60초를 넘으면 닫는다(커널의 `LIMITS.runCpuMs` 와 같은 값). 단계 수의 상한은 해석기가 지킨다.
  */
 export type RunEnd = { readonly kind: "done"; readonly output: Json } | { readonly kind: "failed"; readonly error: WorkflowRunError };
@@ -33,9 +37,13 @@ const ok = (value: Json): Outcome => ({ ok: true, value });
 /** 훅의 토큰. 커널의 `workflowToken` 과 같은 모양이고 시험이 둘을 견준다. 종류를 실어 승인 자리에 신호를 넣지 못하게 한다 */
 const token = (run: WorkflowRun, index: number, kind: string): string => `workflow:${run.runId}:${index}:${kind}`;
 
-const waitFor = async (run: WorkflowRun, index: number, node: Extract<WorkflowNode, { kind: "approve" | "wait" }>, ms: number): Promise<Json | undefined> =>
+type Waiting = Extract<WorkflowNode, { kind: "approve" | "wait" | "agent" }>;
+
+const kindOf = (node: Waiting): string => (node.kind === "wait" ? `signal:${node.signal}` : node.kind);
+
+const waitFor = async (run: WorkflowRun, index: number, node: Waiting, ms: number): Promise<Json | undefined> =>
 {
-    const hook = createHook<Json>({ token: token(run, index, node.kind === "approve" ? "approve" : `signal:${node.signal}`) });
+    const hook = createHook<Json>({ token: token(run, index, kindOf(node)) });
 
     try
     {
@@ -63,9 +71,10 @@ const perform = async (run: WorkflowRun, node: WorkflowNode, index: number): Pro
     switch (node.kind)
     {
         case "tool":
-        case "agent":
         case "http":
             return actStep(run, node);
+        case "agent":
+            return agentOutcome(await waitFor(run, index, node, LIMITS.agentMs));
         case "approve":
         {
             const answer = await waitFor(run, index, node, APPROVAL_WAIT_MS);

@@ -13,11 +13,14 @@ import { tick, type Limits, type RunError } from "./interpreter";
 
 type NodeOf<K extends WorkflowNode["kind"]> = Extract<WorkflowNode, { kind: K }>;
 
-/** 바로 끝나는 노드(앱 · 에이전트 · HTTP). durable 실행에서는 Workflow SDK 의 단계 하나가 이것 하나를 실행한다 */
-export type ActNode = NodeOf<"tool"> | NodeOf<"agent"> | NodeOf<"http">;
+/** 바로 끝나는 노드(앱 · HTTP). durable 실행에서는 Workflow SDK 의 단계 하나가 이것 하나를 실행한다 */
+export type ActNode = NodeOf<"tool"> | NodeOf<"http">;
 
-/** 기다리는 노드(승인 · 잠들기 · 신호). durable 실행에서는 Workflow SDK 의 `sleep` 과 훅이 기다린다 */
-export type WaitNode = NodeOf<"approve"> | NodeOf<"sleep"> | NodeOf<"sleep_until"> | NodeOf<"wait">;
+/**
+ * 기다리는 노드(승인 · 잠들기 · 신호 · 에이전트). durable 실행에서는 Workflow SDK 의 `sleep` 과 훅이 기다린다.
+ * 에이전트 노드는 스레드를 열어 일을 맡기고 그 턴이 끝나기를 기다린다(2026-11-27, `agent-node.ts`). 턴은 단계 하나보다 길 수 있다
+ */
+export type WaitNode = NodeOf<"approve"> | NodeOf<"sleep"> | NodeOf<"sleep_until"> | NodeOf<"wait"> | NodeOf<"agent">;
 
 /** 사람에게 물은 승인의 지금. 답이 없으면 `answer` 는 undefined 이고, 그때는 7일을 기다린 뒤에 돌려준다 */
 export interface ApprovalWait
@@ -41,7 +44,8 @@ export interface WorkflowHost
     /** 도구 하나의 판정. 조직의 도구 권한을 도메인의 `workflowToolGate` 로 접어 돌려준다 */
     gate(node: NodeOf<"tool">): Promise<ToolGate>;
     tool(node: NodeOf<"tool">): Promise<Outcome>;
-    agent(node: NodeOf<"agent">): Promise<Outcome>;
+    /** `index` 는 기록에서 이 노드의 자리다. 맡긴 일의 기다림이 그 자리로 열린다 */
+    agent(node: NodeOf<"agent">, index: number): Promise<Outcome>;
     /** ⚠ 커널의 `createGuardedFetch`(egress.ts)를 지나 보낸다. 내부 주소 · 사설망으로 가는 요청은 여기서 막는다 */
     http(node: NodeOf<"http">): Promise<Outcome>;
     /** `index` 는 기록에서 이 노드의 자리다. 기다림은 그 자리로 열리고 답한다 */
@@ -51,7 +55,7 @@ export interface WorkflowHost
 }
 
 /** 바로 끝나는 노드를 실행하는 쪽. durable 실행의 단계는 이것만 쓴다 */
-export type ActHost = Pick<WorkflowHost, "gate" | "tool" | "agent" | "http">;
+export type ActHost = Pick<WorkflowHost, "gate" | "tool" | "http">;
 
 /** 실행 하나의 기록. 끝난 단계를 차례대로 더하기만 한다 */
 export interface Journal
@@ -77,7 +81,7 @@ export interface RunOptions
 
 const failure = (code: string, message: string): Outcome => ({ ok: false, error: { code, message } });
 
-export const isActNode = (node: WorkflowNode): node is ActNode => node.kind === "tool" || node.kind === "agent" || node.kind === "http";
+export const isActNode = (node: WorkflowNode): node is ActNode => node.kind === "tool" || node.kind === "http";
 
 /** 승인 노드가 코드에 돌려주는 값 */
 export const approvalValue = (result: ApprovalResult): Outcome =>
@@ -105,8 +109,6 @@ export const actNode = async (node: ActNode, apps: ReadonlyArray<string>, host: 
 
             return await host.gate(node) === "refuse" ? failure("refused", `${node.app}.${node.tool} 은 조직에서 쓰지 않도록 막은 도구예요. 다른 도구를 쓰거나 조직 관리자에게 풀어 달라고 요청해 주세요`) : host.tool(node);
         }
-        case "agent":
-            return host.agent(node);
         case "http":
             return host.http(node);
     }
@@ -134,6 +136,8 @@ const waitNode = async (node: WaitNode, index: number, host: WorkflowHost): Prom
             return { ok: true, value: null };
         case "wait":
             return signalValue(await host.wait(node, index));
+        case "agent":
+            return host.agent(node, index);
     }
 };
 

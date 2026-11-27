@@ -3,7 +3,7 @@ import { createHook, sleep } from "workflow";
 
 import { workflowToken } from "@os-playground/kernel";
 import type { DurableTick, WorkflowRun } from "@os-playground/kernel";
-import { LIMITS, type Step } from "@os-playground/workflows";
+import { LIMITS, type Json, type Step } from "@os-playground/workflows";
 
 import { APPROVAL_WAIT_MS, RUN_CPU_MS, workflowRun } from "./workflow-run";
 import { actStep, expireWaitStep, finishStep, openWaitStep, recordStep, tickStep } from "./workflow-steps";
@@ -57,8 +57,8 @@ describe("워크플로 실행", () =>
 
     it("한 번에 낸 노드는 함께 실행하고 낸 차례대로 기록한다", async () =>
     {
-        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "agent", agent: "하나", input: {} }, { kind: "agent", agent: "둘", input: {} })).mockResolvedValueOnce(done);
-        vi.mocked(actStep).mockImplementation(async (_, node) => ({ ok: true, value: node.kind === "agent" ? node.agent : null }));
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "tool", app: "erp", tool: "하나", input: {} }, { kind: "tool", app: "erp", tool: "둘", input: {} })).mockResolvedValueOnce(done);
+        vi.mocked(actStep).mockImplementation(async (_, node) => ({ ok: true, value: node.kind === "tool" ? node.tool : null }));
 
         await workflowRun(run);
 
@@ -69,12 +69,12 @@ describe("워크플로 실행", () =>
     it("노드가 끝나면 기록과 같은 자리로 DB 에 남기고, 끝을 돌려주기 전에 실행을 DB 에 닫는다", async () =>
     {
         vi.mocked(tickStep)
-            .mockResolvedValueOnce(nodes({ kind: "agent", agent: "하나", input: {} }, { kind: "agent", agent: "둘", input: {} }))
+            .mockResolvedValueOnce(nodes({ kind: "http", method: "GET", url: "https://a.example.com", headers: {}, body: null }, { kind: "http", method: "GET", url: "https://b.example.com", headers: {}, body: null }))
             .mockResolvedValueOnce(nodes({ kind: "tool", app: "erp", tool: "close", input: {} }))
             .mockResolvedValueOnce(done);
 
         expect(await workflowRun(run)).toEqual({ kind: "done", output: "끝" });
-        expect(vi.mocked(recordStep).mock.calls.map(([, index, step]) => [index, step.node.kind])).toEqual([[0, "agent"], [1, "agent"], [2, "tool"]]);
+        expect(vi.mocked(recordStep).mock.calls.map(([, index, step]) => [index, step.node.kind])).toEqual([[0, "http"], [1, "http"], [2, "tool"]]);
         expect(finishStep).toHaveBeenCalledWith(run, { kind: "done", output: "끝" });
     });
 
@@ -163,6 +163,38 @@ describe("워크플로 실행", () =>
 
         const journal: ReadonlyArray<Step> = vi.mocked(tickStep).mock.calls[2]?.[1] ?? [];
         expect(journal.map((step) => step.outcome)).toEqual([{ ok: true, value: { received: true, payload: { amount: 3 } } }, { ok: true, value: { received: false } }]);
+    });
+
+    it("에이전트 노드는 단계로 실행하지 않고 그 자리의 훅으로 턴의 결과를 기다리며, 1시간 안에 오지 않으면 timeout 으로 넘긴다", async () =>
+    {
+        const agent = { kind: "agent", agent: "리서처", input: { 주제: "경쟁사" } } as const;
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes(agent)).mockResolvedValueOnce(done);
+        answers.set(workflowToken("run-1", 0, "agent"), { ok: true, value: { text: "세 곳이에요", thread: "m-1" } });
+
+        await workflowRun(run);
+
+        expect(openWaitStep).toHaveBeenCalledWith(run, 0, agent);
+        expect(actStep).not.toHaveBeenCalled();
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: true, value: { text: "세 곳이에요", thread: "m-1" } });
+
+        vi.mocked(tickStep).mockReset().mockResolvedValueOnce(nodes(agent)).mockResolvedValueOnce(done);
+        answers.clear();
+
+        await workflowRun(run);
+
+        expect(sleep).toHaveBeenCalledWith(60 * 60 * 1000);
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toMatchObject({ ok: false, error: { code: "timeout" } });
+    });
+
+    it("에이전트에게 맡기지 못해 이미 닫힌 자리면 기다리지 않고 그 실패를 코드에 넘긴다", async () =>
+    {
+        vi.mocked(tickStep).mockResolvedValueOnce(nodes({ kind: "agent", agent: "없는 이", input: null })).mockResolvedValueOnce(done);
+        vi.mocked(openWaitStep).mockResolvedValue({ open: false, answer: { ok: false, error: { code: "agent_missing", message: "없어요" } } });
+
+        await workflowRun(run);
+
+        expect(sleep).not.toHaveBeenCalled();
+        expect(vi.mocked(tickStep).mock.calls[1]?.[1][0]?.outcome).toEqual({ ok: false, error: { code: "agent_missing", message: "없어요" } });
     });
 
     it("해석기가 실행을 실패로 닫으면 그 오류로 끝난다", async () =>

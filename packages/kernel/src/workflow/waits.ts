@@ -10,18 +10,18 @@ import { loggedAs } from "../failure";
 import { workflowToken, type WorkflowRun } from "./durable";
 
 /**
- * 워크플로 실행의 기다림(2026-11-26): 승인(`ctx.approve`)과 신호(`ctx.waitFor`).
+ * 워크플로 실행의 기다림(2026-11-26): 승인(`ctx.approve`) · 신호(`ctx.waitFor`) · 에이전트에게 맡긴 일(`ctx.agent`, 2026-11-27, 스레드를 여는 쪽은 `agent-node.ts`).
  *
  * - 노드가 기다리기 시작하면 DB 에 기다림을 연다(`openWorkflowWait`). 승인이면 처음 열 때 한 번, 프로젝트를 만든 사람의 받은편지함에 알린다.
  * - 답(`answerWorkflowApproval`)과 신호(`signalWorkflowRun`)는 먼저 DB 의 기다림을 닫고, 그다음 기다리던 노드를 깨운다.
  *   창이 Workflow SDK 를 넣었으면 훅으로 넘기고(`installWorkflowResumer`), 넣지 않았으면 이 프로세스에서 기다리던 노드를 부른다.
- * - 기한까지 답이 없으면 노드가 답 없이 닫는다(`expireWorkflowWait`). 승인은 늘 7일, 신호는 노드가 정한 시간(7일까지)이다.
+ * - 기한까지 답이 없으면 노드가 답 없이 닫는다(`expireWorkflowWait`). 승인은 늘 7일, 신호는 노드가 정한 시간(7일까지), 에이전트는 1시간(`LIMITS.agentMs`)이다.
  *
  * ⚠ **답의 정본은 DB 다.** 기다림은 한 번만 닫히므로 답과 기한이 겹쳐도 하나만 선다. 기한으로 닫으려다 이미 답이 닫았으면 그 답을 돌려준다.
  *    훅으로 넘기지 못해도 답은 DB 에 남아, 노드는 기한에 그 답을 받는다(늦게라도 잃지 않는다).
  * ⚠ 누가 답할 수 있는지는 여기서 보지 않는다. 시스템 도구(`system-tools/workflow-waits.ts`)가 먼저 판정한다.
  */
-type WaitingNode = Extract<WorkflowNode, { kind: "approve" | "wait" }>;
+export type WaitingNode = Extract<WorkflowNode, { kind: "approve" | "wait" | "agent" }>;
 
 /** 훅으로 답을 넘기는 길. 기다리는 훅이 없으면 `false` 다 */
 export type WorkflowResumer = (token: string, payload: Json) => Promise<boolean>;
@@ -44,12 +44,30 @@ const waiters = (): Map<string, (payload: Json) => void> =>
     return holder.osPlaygroundWorkflowWaiters;
 };
 
-/** 기다림의 훅 토큰. 승인이면 `approve`, 신호면 `signal:<이름>` 을 실어 승인 자리에 신호를 넣지 못하게 한다 */
+/** 기다림의 훅 토큰. 승인이면 `approve`, 신호면 `signal:<이름>`, 에이전트면 `agent` 를 실어 한 종류의 자리에 다른 종류의 답을 넣지 못하게 한다 */
 export const waitToken = (runId: string, wait: Pick<WorkflowWait, "index" | "kind" | "name">): string =>
-    workflowToken(runId, wait.index, wait.kind === "approve" ? "approve" : `signal:${wait.name}`);
+    workflowToken(runId, wait.index, wait.kind === "signal" ? `signal:${wait.name}` : wait.kind);
 
 const nodeWait = (index: number, node: WaitingNode): Pick<WorkflowWait, "index" | "kind" | "name"> =>
-    ({ index, kind: node.kind === "approve" ? "approve" : "signal", name: node.kind === "approve" ? node.title : node.signal });
+{
+    switch (node.kind)
+    {
+        case "approve":
+            return { index, kind: "approve", name: node.title };
+        case "wait":
+            return { index, kind: "signal", name: node.signal };
+        case "agent":
+            return { index, kind: "agent", name: node.agent };
+    }
+};
+
+/** 노드가 기다리는 가장 긴 시간 */
+const waitMsOf = (node: WaitingNode): number =>
+    node.kind === "approve" ? LIMITS.waitMs : node.kind === "agent" ? LIMITS.agentMs : Math.min(node.timeoutMs, LIMITS.waitMs);
+
+/** 기다림에 적을 자세한 값. 승인의 자세한 글이나 에이전트에게 넘긴 입력이고, 없으면(`null`) 적지 않는다 */
+const detailOf = (node: WaitingNode): Json | undefined =>
+    node.kind === "approve" ? (node.detail ?? undefined) : node.kind === "agent" ? (node.input ?? undefined) : undefined;
 
 const clip = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
 
@@ -77,25 +95,42 @@ const noticeApproval = async (run: WorkflowRun, wait: WorkflowWait, env: KernelE
 };
 
 /**
- * 노드가 기다리기 시작할 때 기다림을 연다. 같은 자리가 이미 열렸거나 닫혔으면 그 줄을 돌려주고(다시 돌리기), 끝난 실행이면 `undefined` 다.
+ * 열린 기다림에 할 일. 승인이면 처음 열렸을 때(`created`) 알리고, 에이전트면 스레드를 열어 일을 맡긴다(`agent-node.ts` 가 넣는다).
+ * ⚠ 이미 있던 열린 줄에도 부른다(`created: false`). 줄을 연 뒤 할 일을 마치기 전에 멈춘 단계를 재시도가 이어 받게 하려는 것이다. 할 일은 다시 해도 같아야 한다
+ */
+export type WaitOpened = (run: WorkflowRun, wait: WorkflowWait, node: WaitingNode, env: KernelEnv, now: Date, created: boolean) => Promise<void>;
+
+const noticeIfApproval: WaitOpened = async (run, wait, _node, env, now, created) =>
+{
+    if (created && wait.kind === "approve")
+    {
+        await noticeApproval(run, wait, env, now).catch(loggedAs(`워크플로의 승인을 알리지 못했어요(${run.runId})`, undefined));
+    }
+};
+
+/**
+ * 노드가 기다리기 시작할 때 기다림을 연다. 같은 자리가 이미 닫혔으면 그 줄을 돌려주고(다시 돌리기), 끝난 실행이면 `undefined` 다.
+ * 줄이 열려 있으면(처음이든 다시든) `opened` 를 부르고, 그 뒤의 줄을 다시 읽어 돌려준다(여는 일이 곧바로 닫았을 수 있다).
  * ⚠ 알림이 실패해도 기다림은 그대로 연다. 서버 기록에 남긴다
  */
-export const openWorkflowWait = async (run: WorkflowRun, index: number, node: WaitingNode, env: KernelEnv = kernelEnv(), now: Date = new Date()): Promise<WorkflowWait | undefined> =>
+export const openWorkflowWait = async (run: WorkflowRun, index: number, node: WaitingNode, env: KernelEnv = kernelEnv(), now: Date = new Date(), opened: WaitOpened = noticeIfApproval): Promise<WorkflowWait | undefined> =>
 {
-    const ms = node.kind === "approve" ? LIMITS.waitMs : Math.min(node.timeoutMs, LIMITS.waitMs);
-    const opened = await env.store.openWorkflowWait(run.tenantId, run.runId, {
+    const detail = detailOf(node);
+    const result = await env.store.openWorkflowWait(run.tenantId, run.runId, {
         ...nodeWait(index, node),
-        ...(node.kind === "approve" && node.detail !== null ? { detail: node.detail } : {}),
+        ...(detail === undefined ? {} : { detail }),
         now: now.toISOString(),
-        deadline: new Date(now.getTime() + ms).toISOString(),
+        deadline: new Date(now.getTime() + waitMsOf(node)).toISOString(),
     });
 
-    if (opened?.created === true && opened.wait.kind === "approve")
+    if (result === undefined || !waitOpen(result.wait))
     {
-        await noticeApproval(run, opened.wait, env, now).catch(loggedAs(`워크플로의 승인을 알리지 못했어요(${run.runId})`, undefined));
+        return result?.wait;
     }
 
-    return opened?.wait;
+    await opened(run, result.wait, node, env, now, result.created);
+
+    return (await env.store.listWorkflowWaits(run.tenantId, run.runId)).find((wait) => wait.index === index) ?? result.wait;
 };
 
 /** 기한이 지나 답 없이 닫는다. 그 사이 답이 먼저 닫았으면 그 답을 돌려준다 */
@@ -122,7 +157,7 @@ const realTimer: WaitTimer = async (ms, signal) =>
  * 이 프로세스에서 기다림 하나를 기다린다(Workflow 를 넣지 않은 서버). 답이면 그 값, 기한이면 `undefined` 다.
  * ⚠ 깨울 자리를 DB 에 열기 전에 세운다. 열자마자 온 답도 놓치지 않는다
  */
-export const awaitWorkflowWait = async (run: WorkflowRun, index: number, node: WaitingNode, env: KernelEnv = kernelEnv(), timer: WaitTimer = realTimer): Promise<Json | undefined> =>
+export const awaitWorkflowWait = async (run: WorkflowRun, index: number, node: WaitingNode, env: KernelEnv = kernelEnv(), timer: WaitTimer = realTimer, opened: WaitOpened = noticeIfApproval): Promise<Json | undefined> =>
 {
     const token = waitToken(run.runId, nodeWait(index, node));
     const stop = new AbortController();
@@ -130,7 +165,7 @@ export const awaitWorkflowWait = async (run: WorkflowRun, index: number, node: W
 
     try
     {
-        const wait = await openWorkflowWait(run, index, node, env);
+        const wait = await openWorkflowWait(run, index, node, env, new Date(), opened);
         if (wait === undefined || !waitOpen(wait))
         {
             return wait?.answer;
@@ -195,6 +230,27 @@ const close = async (runId: string, wait: WorkflowWait, answer: Json, answeredBy
     await deliver(waitToken(runId, closed), answer);
 
     return { kind: "ok", wait: closed };
+};
+
+/**
+ * 에이전트의 기다림을 그 결과로 닫고 기다리던 노드를 깨운다(`agent-node.ts`). 열린 에이전트 자리가 아니면 아무것도 하지 않는다.
+ * ⚠ 결과는 사람의 답이 아니라 답한 사람을 적지 않는다
+ */
+export const settleAgentWait = async (runId: string, index: number, answer: Json, config: KernelConfig, now: Date = new Date()): Promise<WaitAnswer> =>
+{
+    const waits = await runWaits(runId, config);
+    if ("kind" in waits)
+    {
+        return waits;
+    }
+
+    const target = waits.find((wait) => wait.index === index && wait.kind === "agent");
+    if (target === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    return waitOpen(target) ? close(runId, target, answer, undefined, config, now) : { kind: "closed", wait: target };
 };
 
 /** 도는 실행의 기다림들. 없는 실행이면 `missing`, 끝난 실행이면 `ended` 다 */
