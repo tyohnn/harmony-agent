@@ -40,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     switch (result.kind)
     {
         case "rejected":
-            return Response.json({ error: "서명을 확인하지 못했어요. 구독할 때 받은 비밀로 다시 서명해 주세요." }, { status: 401 });
+            return Response.json({ error: "서명이 맞지 않거나 오래됐어요. 구독할 때 받은 비밀로 지금 시각에 다시 서명해 주세요." }, { status: 401 });
         case "challenge":
             return Response.json(result.reply);
         case "malformed":
@@ -48,11 +48,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         case "ignored":
             return Response.json({ ignored: true }, { status: 202 });
         case "gone":
-            return Response.json({ error: "이 구독은 더 받지 않아요." }, { status: 410 });
+            return Response.json({ error: "앱을 삭제했거나 실행 권한을 거둔 뒤라 더 받지 않아요. 앱에서 구독을 끊어 주세요." }, { status: 410 });
         case "disabled":
             return Response.json({ error: "꺼 둔 워크플로예요. 켠 뒤 다시 보내 주세요." }, { status: 409 });
         case "busy":
-            return Response.json({ error: "이 워크플로의 실행이 많이 밀려 있어요. 잠시 뒤 다시 보내 주세요." }, { status: 429, headers: { "retry-after": "60" } });
+            return Response.json({ error: "이 워크플로가 실행 중인 것이 많아요. 잠시 뒤 다시 보내 주세요." }, { status: 429, headers: { "retry-after": "60" } });
         case "duplicate":
             return Response.json({ duplicate: true });
         case "ran":
