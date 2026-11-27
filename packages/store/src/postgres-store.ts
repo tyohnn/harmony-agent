@@ -41,6 +41,7 @@ import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresProjectTriggers } from "./postgres-project-triggers";
+import { postgresWorkflowAppEvents } from "./postgres-workflow-app-events";
 import { postgresWorkflowTriggers } from "./postgres-workflow-triggers";
 import { postgresWorkflowWaits } from "./postgres-workflow-waits";
 import { postgresWorkflows } from "./postgres-workflows";
@@ -260,6 +261,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresWorkflows(db),
         ...postgresWorkflowWaits(db),
         ...postgresWorkflowTriggers(db),
+        ...postgresWorkflowAppEvents(db),
         ...postgresMembers(db),
         ...postgresDrive(db),
         ...postgresDriveShares(db),
