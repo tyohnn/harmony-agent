@@ -63,6 +63,13 @@ describe("노드 읽기", () =>
         expect(parseNode({ kind: "wait", signal: "paid", timeout: "8d" })).toMatchObject({ issue: { code: "too_long" } });
         expect(parseNode({ kind: "wait", signal: "../paid" })).toMatchObject({ issue: { code: "bad_call" } });
     });
+
+    it("밖에서 서명해 넣는 신호는 external: true 로 밝힌 신호 기다리기만 받는다", () =>
+    {
+        expect(parseNode({ kind: "wait", signal: "paid", external: true })).toEqual({ node: { kind: "wait", signal: "paid", timeoutMs: LIMITS.waitMs, external: true } });
+        expect(parseNode({ kind: "wait", signal: "paid", external: false })).toEqual({ node: { kind: "wait", signal: "paid", timeoutMs: LIMITS.waitMs } });
+        expect(parseNode({ kind: "wait", signal: "paid", external: "yes" })).toMatchObject({ issue: { code: "bad_call" } });
+    });
 });
 
 describe("잠들기의 시간", () =>

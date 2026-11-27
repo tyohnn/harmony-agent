@@ -13,7 +13,7 @@ import { LIMITS } from "./limits";
  * - `http`: HTTP 요청 하나(`ctx.http({ url, method, headers, body })`).
  * - `approve`: 사람의 승인을 기다린다(`ctx.approve({ title, detail })`). 워크플로에서 승인은 이 노드뿐이다.
  * - `sleep`: 정한 시간만큼(`ctx.sleep("3d")`), 또는 정한 시각까지(`ctx.sleepUntil("2026-12-01T09:00:00+09:00")`) 멈춘다.
- * - `wait`: 이름 붙인 신호(웹훅 · 앱 이벤트)가 올 때까지 멈춘다(`ctx.waitFor(이름, { timeout })`).
+ * - `wait`: 이름 붙인 신호가 올 때까지 멈춘다(`ctx.waitFor(이름, { timeout, external })`). 밖에서 서명해 넣는 신호는 `external: true` 인 자리에만 들어간다.
  *
  * 루프(`ctx.each`)와 갈래(`ctx.parallel`)는 노드가 아니라 노드를 묶는 SDK 함수라 여기 없다.
  */
@@ -24,7 +24,7 @@ export type WorkflowNode =
     | { readonly kind: "approve"; readonly title: string; readonly detail: Json }
     | { readonly kind: "sleep"; readonly ms: number }
     | { readonly kind: "sleep_until"; readonly at: string }
-    | { readonly kind: "wait"; readonly signal: string; readonly timeoutMs: number };
+    | { readonly kind: "wait"; readonly signal: string; readonly timeoutMs: number; readonly external?: true };
 
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -61,7 +61,7 @@ const Raw = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("approve"), title: Schema.String, detail: Schema.optionalKey(Schema.Unknown) }),
     Schema.Struct({ kind: Schema.Literal("sleep"), duration: Schema.Unknown }),
     Schema.Struct({ kind: Schema.Literal("sleep_until"), at: Schema.Unknown }),
-    Schema.Struct({ kind: Schema.Literal("wait"), signal: Schema.String, timeout: Schema.optionalKey(Schema.Unknown) }),
+    Schema.Struct({ kind: Schema.Literal("wait"), signal: Schema.String, timeout: Schema.optionalKey(Schema.Unknown), external: Schema.optionalKey(Schema.Unknown) }),
 ]);
 
 type RawNode = typeof Raw.Type;
@@ -174,9 +174,14 @@ const readNode = (raw: RawNode): NodeRead =>
                 return bad("ctx.waitFor 의 신호 이름은 글자 · 숫자 · _ · - 로 된 100자 이내여야 해요");
             }
 
+            if (raw.external !== undefined && typeof raw.external !== "boolean")
+            {
+                return bad("ctx.waitFor 의 external 은 true 나 false 여야 해요. 밖에서 서명해 넣는 신호를 받으려면 { external: true } 로 써 주세요");
+            }
+
             const timeout = raw.timeout === undefined ? { ms: LIMITS.waitMs } : readDuration(raw.timeout, "ctx.waitFor 의 timeout");
 
-            return "issue" in timeout ? timeout : { node: { kind: "wait", signal: raw.signal, timeoutMs: timeout.ms } };
+            return "issue" in timeout ? timeout : { node: { kind: "wait", signal: raw.signal, timeoutMs: timeout.ms, ...(raw.external === true ? { external: true as const } : {}) } };
         }
     }
 };
