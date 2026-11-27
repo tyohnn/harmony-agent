@@ -56,9 +56,19 @@ const stepLine = (step: WorkflowStep): Readonly<Record<string, unknown>> => ({
     at: step.at,
 });
 
-/** 실행이 지금 기다리는 자리. 승인은 제목, 신호는 이름과 그때까지 기다리는지를 싣는다 */
+/** 실행이 지금 기다리는 자리. 승인은 제목, 신호는 이름, 에이전트는 맡은 에이전트의 이름과 그때까지 기다리는지를 싣는다 */
 const waitLine = (wait: WorkflowWait): Readonly<Record<string, unknown>> =>
-    (wait.kind === "approve" ? { index: wait.index, kind: "approve", title: wait.name, until: wait.deadline } : { index: wait.index, kind: "signal", signal: wait.name, until: wait.deadline });
+{
+    switch (wait.kind)
+    {
+        case "approve":
+            return { index: wait.index, kind: "approve", title: wait.name, until: wait.deadline };
+        case "signal":
+            return { index: wait.index, kind: "signal", signal: wait.name, until: wait.deadline };
+        case "agent":
+            return { index: wait.index, kind: "agent", agent: wait.name, until: wait.deadline };
+    }
+};
 
 const runLine = (run: WorkflowRun, steps: ReadonlyArray<WorkflowStep>, waits: ReadonlyArray<WorkflowWait>): Readonly<Record<string, unknown>> => ({
     id: run.id,
@@ -214,7 +224,7 @@ export const workflowRun = defineTool({
 export const workflowRuns = defineTool({
     name: "workflow.runs",
     // ux-writing: 모델이 읽는 도구 설명
-    description: `이 세션의 프로젝트의 워크플로 하나의 실행을 최근 것부터 읽는다. 실행마다 상태(running · done · failed) · 버전 · 연 것 · 시작과 끝의 때 · 입력 · 결과나 오류 · 단계(자리 · 노드 · 결과 · 시각)가 있고, 도는 실행이면 지금 기다리는 자리(waiting: 승인의 제목이나 신호의 이름 · 언제까지)도 있다. run 을 주면 그 실행 하나만 읽는다. ${VALUE_PREVIEW}자를 넘는 값은 앞부분과 전체 길이만 싣는다. 많아야 ${RUNS_LIMIT}개다.`,
+    description: `이 세션의 프로젝트의 워크플로 하나의 실행을 최근 것부터 읽는다. 실행마다 상태(running · done · failed) · 버전 · 연 것 · 시작과 끝의 때 · 입력 · 결과나 오류 · 단계(자리 · 노드 · 결과 · 시각)가 있고, 도는 실행이면 지금 기다리는 자리(waiting: 승인의 제목 · 신호의 이름 · 맡은 에이전트의 이름과 언제까지)도 있다. run 을 주면 그 실행 하나만 읽는다. ${VALUE_PREVIEW}자를 넘는 값은 앞부분과 전체 길이만 싣는다. 많아야 ${RUNS_LIMIT}개다.`,
     input: Schema.Struct({
         workflow: workflowRef,
         run: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "실행 번호(workflow_run 의 답). 비우면 최근 실행들" })),

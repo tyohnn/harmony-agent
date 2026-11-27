@@ -347,11 +347,11 @@ describe("워크플로 실행기", () =>
         expect(sent).toEqual(["https://hooks.example.com/in"]);
     });
 
-    it("agent 노드는 아직 실행할 수 없어 unavailable로 남긴다", async () =>
+    it("agent 노드에 프로젝트에 없는 에이전트를 적으면 코드가 agent_missing 을 받고, 실행은 이어 간다", async () =>
     {
         const { run, steps } = await finished("맡김", "try { await ctx.agent(\"회계\", { 할일: \"정리\" }); } catch (error) { return error.code; }");
 
-        expect(steps).toMatchObject([{ node: { kind: "agent" }, outcome: { ok: false, error: { code: "unavailable" } } }]);
-        expect(run).toMatchObject({ status: "done", result: "unavailable" });
+        expect(steps).toMatchObject([{ node: { kind: "agent" }, outcome: { ok: false, error: { code: "agent_missing" } } }]);
+        expect(run).toMatchObject({ status: "done", result: "agent_missing" });
     });
 });

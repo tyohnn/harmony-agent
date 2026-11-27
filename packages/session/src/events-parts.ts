@@ -136,6 +136,11 @@ export const TriggerOrigin = Schema.Struct({ id: Schema.String });
 
 export type TriggerOrigin = typeof TriggerOrigin.Type;
 
+/** 워크플로의 에이전트 노드(`ctx.agent`)가 맡긴 말의 출처(2026-11-27). 그 실행과 기록의 자리다. 그 말로 시작한 턴이 끝나면 커널이 결과를 그 자리에 넘긴다 */
+export const WorkflowOrigin = Schema.Struct({ runId: Schema.String, index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) });
+
+export type WorkflowOrigin = typeof WorkflowOrigin.Type;
+
 /**
  * 그 말로 시작한 턴이 사람이 없는 턴인가(2026-11-18, 2026-11-19 에 넓혔다, 사람의 결정). 그 말을 한 사람(`speakerOf`)이 없으면 그렇다.
  * 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트) · 에이전트가 전한 말(`relay`) · 스레드 끝 알림(`wake`) · 앱이 청한 재실행 · 세션의 재실행(`wake.schedule`)이
@@ -192,6 +197,8 @@ export const MessageParts = {
     wake: Schema.optionalKey(Schema.Literal(true)),
     /** 프로젝트의 트리거가 실행한 말이면 그 줄(2026-11-18). 사람이 한 말이 아니다 */
     trigger: Schema.optionalKey(TriggerOrigin),
+    /** 워크플로의 에이전트 노드가 맡긴 말이면 그 실행과 자리(2026-11-27). 사람이 한 말이 아니다 */
+    workflow: Schema.optionalKey(WorkflowOrigin),
 } as const;
 
 export const ChangedFile = Schema.Struct({

@@ -38,11 +38,13 @@ export const workflowWaitContract = (ready: () => Promise<Store>, a: string, b: 
         const first = await store.openWorkflowWait(a, runId, approval(2));
         const again = await store.openWorkflowWait(a, runId, approval(2, { name: "다른 제목", now: at(5) }));
         const signal = await store.openWorkflowWait(a, runId, { index: 0, kind: "signal", name: "입금", now: at(3), deadline: at(30) });
+        const agent = await store.openWorkflowWait(a, runId, { index: 1, kind: "agent", name: "리서처", detail: { 주제: "경쟁사" }, now: at(4), deadline: at(40) });
 
         expect(first).toEqual({ created: true, wait: { runId, tenantId: a, index: 2, kind: "approve", name: "송장을 보낼까요", detail: { 건수: 3 }, openedAt: at(2), deadline: "2026-12-03T02:02:00.000Z" } });
         expect(again).toEqual({ created: false, wait: first?.wait });
         expect(Object.keys(signal?.wait ?? {})).not.toContain("detail");
-        expect((await store.listWorkflowWaits(a, runId)).map((wait) => [wait.index, wait.kind])).toEqual([[0, "signal"], [2, "approve"]]);
+        expect(agent?.wait).toMatchObject({ kind: "agent", name: "리서처", detail: { 주제: "경쟁사" } });
+        expect((await store.listWorkflowWaits(a, runId)).map((wait) => [wait.index, wait.kind])).toEqual([[0, "signal"], [1, "agent"], [2, "approve"]]);
         expect(await store.openWorkflowWait(a, id(), approval(0))).toBeUndefined();
     });
 

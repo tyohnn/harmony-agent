@@ -107,6 +107,20 @@ describe("워크플로 도구", () =>
         expect(dataOf(await call("list", {}, colleague))).toEqual({ workflows: [] });
     });
 
+    it("워크플로가 맡긴 턴(ctx.agent)에서는 deploy·run·pause·resume 을 거절하고 읽기만 한다", async () =>
+    {
+        const channel = await board("되먹임");
+        expect(dataOf(await call("deploy", { source: SOURCE }, channel))).toMatchObject({ workflow: { version: 1 } });
+        await me.store.appendEvent(channel.sessionId, { kind: "event", at: 1, event: { kind: "user.said", text: "맡긴 일", workflow: { runId: "run", index: 0 } } }, new Date().toISOString());
+
+        for (const [name, input] of [["deploy", { source: SOURCE }], ["run", { workflow: "본보기" }], ["pause", { workflow: "본보기" }], ["resume", { workflow: "본보기" }]] as const)
+        {
+            expect(messageOf(await call(name, input, channel))).toContain("워크플로가 맡긴 일 안에서는 워크플로를 올리거나 실행할 수 없어요");
+        }
+
+        expect(dataOf(await call("list", {}, channel))).toMatchObject({ workflows: [{ name: "본보기" }] });
+    });
+
     it("모든 도구는 세션이 선 프로젝트의 워크플로만 다루고, 프로젝트 밖의 세션이면 거절한다", async () =>
     {
         const mine = await board("하나", ME);

@@ -35,3 +35,7 @@ export const directSpeakerOf = async (caller: ToolCaller, config: KernelConfig):
 
     return (said?.by ?? said?.inbound?.person)?.userId;
 };
+
+/** 도구를 부른 턴이 워크플로가 맡긴 말(`ctx.agent`)로 시작했는가. 그 턴에서는 워크플로를 쓰지 못한다(`workflow-gate.ts`) */
+export const workflowTurn = async (caller: ToolCaller, config: KernelConfig): Promise<boolean> =>
+    (await lastSaid(caller, config))?.workflow !== undefined;

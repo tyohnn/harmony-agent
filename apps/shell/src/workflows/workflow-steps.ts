@@ -19,7 +19,7 @@ export async function tickStep(run: WorkflowRun, journal: ReadonlyArray<Step>): 
     return tickWorkflowRun(run, journal);
 }
 
-export async function actStep(run: WorkflowRun, node: Extract<WorkflowNode, { kind: "tool" | "agent" | "http" }>): Promise<Outcome>
+export async function actStep(run: WorkflowRun, node: Extract<WorkflowNode, { kind: "tool" | "http" }>): Promise<Outcome>
 {
     "use step";
 
@@ -54,15 +54,17 @@ export async function finishStep(run: WorkflowRun, end: WorkflowRunResult): Prom
 export type WaitState = { readonly open: true } | { readonly open: false; readonly answer?: Json };
 
 /**
- * 승인 · 신호의 기다림을 DB 에 연다. 승인이면 처음 열 때 프로젝트를 만든 사람에게 알린다. 끝난 실행이면 닫힌 것으로 돌려준다.
+ * 승인 · 신호 · 에이전트의 기다림을 DB 에 연다. 처음 열 때 승인이면 프로젝트를 만든 사람에게 알리고, 에이전트면 그 에이전트의 스레드를 열어 일을 맡긴다.
+ * 끝난 실행이면 닫힌 것으로 돌려준다. 에이전트에게 맡기지 못했으면 그 실패로 이미 닫힌 것을 돌려준다.
  * ⚠ 훅을 만든 뒤에 연다. 기다림이 DB 에 서야 답이 들어오고, 그 답은 이미 선 훅으로 간다
+ * ⚠ 다시 해도 같다. 같은 자리는 한 번만 열리고, 스레드는 처음 열릴 때만 연다
  */
-export async function openWaitStep(run: WorkflowRun, index: number, node: Extract<WorkflowNode, { kind: "approve" | "wait" }>): Promise<WaitState>
+export async function openWaitStep(run: WorkflowRun, index: number, node: Extract<WorkflowNode, { kind: "approve" | "wait" | "agent" }>): Promise<WaitState>
 {
     "use step";
 
-    const { openWorkflowWait } = await import("@os-playground/kernel");
-    const wait = await openWorkflowWait(run, index, node);
+    const { openAgentWait, openWorkflowWait } = await import("@os-playground/kernel");
+    const wait = node.kind === "agent" ? await openAgentWait(run, index, node) : await openWorkflowWait(run, index, node);
 
     if (wait === undefined)
     {
