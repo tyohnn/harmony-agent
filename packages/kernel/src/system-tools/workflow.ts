@@ -4,7 +4,7 @@ import { Schema } from "effect";
 
 import type { KernelConfig } from "../config";
 import { withSessionRunner } from "../runner";
-import type { UnsubscribedEvent } from "../workflow/app-events";
+import type { UnsubscribedEvent, WorkflowSubscribeFailure } from "../workflow/app-events";
 import { deployProjectWorkflow, readWorkflowSource, startProjectWorkflow, switchProjectWorkflow, type SourceIssue } from "../workflow/projects";
 
 import { fail, ok } from "./channel";
@@ -52,9 +52,22 @@ export const previewOf = (value: Json): Json =>
 const workflowLine = (workflow: Workflow): Readonly<Record<string, unknown>> =>
     ({ id: workflow.id, name: workflow.name, version: workflow.version, enabled: workflow.enabled, updatedAt: workflow.updatedAt });
 
-/** 앱에 신청하지 못한 구독. 없으면 칸을 싣지 않는다 */
+// ux-writing: 에이전트가 사람에게 그대로 옮기는 글. 무엇을 고치면 다시 신청되는지까지 적는다
+const UNSUBSCRIBED_TEXT: Readonly<Record<WorkflowSubscribeFailure, string>> = {
+    "missing-app": "프로젝트를 만든 사람이 추가한 앱이 아니에요. 앱을 추가한 뒤 다시 올리거나 켜 주세요.",
+    permission: "앱에 에이전트 실행 권한이 없어요. 앱의 권한에서 허용한 뒤 다시 올리거나 켜 주세요.",
+    unsupported: "이벤트를 보내지 않는 앱이에요.",
+    "unknown-event": "앱이 보내지 않는 이벤트예요. appEvent() 의 이벤트 이름을 확인해 주세요.",
+    unreachable: "앱에 연결하지 못했어요. 잠시 뒤 다시 올리거나 켜 주세요.",
+    callback: "앱이 이 워크플로의 주소를 확인하지 못했어요. 앱에서 닿는 주소인지 확인해 주세요.",
+    invalid: "앱이 구독 요청을 받지 않았어요.",
+    forbidden: "앱이 구독을 허락하지 않았어요.",
+    rejected: "앱이 구독을 거절했어요. 잠시 뒤 다시 올리거나 켜 주세요.",
+};
+
+/** 앱에 신청하지 못한 구독. 까닭의 코드(`reason`)와 사람에게 옮길 글(`message`)을 함께 싣고, 없으면 칸을 싣지 않는다 */
 const unsubscribedLine = (unsubscribed: ReadonlyArray<UnsubscribedEvent>): Readonly<Record<string, unknown>> =>
-    (unsubscribed.length === 0 ? {} : { unsubscribed: unsubscribed.map((item) => ({ app: item.app, event: item.event, reason: item.reason })) });
+    (unsubscribed.length === 0 ? {} : { unsubscribed: unsubscribed.map((item) => ({ app: item.app, event: item.event, reason: item.reason, message: UNSUBSCRIBED_TEXT[item.reason] })) });
 
 const stepLine = (step: WorkflowStep): Readonly<Record<string, unknown>> => ({
     index: step.index,
@@ -112,7 +125,7 @@ export const workflowCheck = defineTool({
 export const workflowDeploy = defineTool({
     name: "workflow.deploy",
     // ux-writing: 모델이 읽는 도구 설명
-    description: "검사를 지난 워크플로 코드를 이 세션의 프로젝트에 올린다. 같은 프로젝트에 같은 이름(defineWorkflow 의 name)이 있으면 새 워크플로가 아니라 다음 버전이 되고, 이미 도는 실행은 처음 버전으로 끝까지 돈다. 올리면 바로 켜지고 appEvent 마다 앱에 구독을 신청한다. 신청하지 못한 것은 unsubscribed 에 앱 · 이벤트 · 까닭으로 알리고, 그 이벤트로는 실행이 열리지 않는다. 코드가 부르는 앱과 appEvent 트리거의 앱은 프로젝트를 만든 사람이 추가한 앱이어야 하고, 아니면 그 앱들을 알리며 올리지 않는다. 먼저 workflow_check 로 검사한다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 워크플로 · 버전 · 트리거 · 앱을 돌려준다.",
+    description: "검사를 지난 워크플로 코드를 이 세션의 프로젝트에 올린다. 같은 프로젝트에 같은 이름(defineWorkflow 의 name)이 있으면 새 워크플로가 아니라 다음 버전이 되고, 이미 도는 실행은 처음 버전으로 끝까지 돈다. 올리면 바로 켜지고 appEvent 마다 앱에 구독을 신청한다. 신청하지 못한 것은 unsubscribed 에 앱 · 이벤트 · 까닭(message 는 사람에게 그대로 옮길 글)으로 알리고, 그 이벤트로는 실행이 열리지 않는다. 코드가 부르는 앱과 appEvent 트리거의 앱은 프로젝트를 만든 사람이 추가한 앱이어야 하고, 아니면 그 앱들을 알리며 올리지 않는다. 먼저 workflow_check 로 검사한다. 프로젝트를 만든 사람이 시작한 턴이나 사람이 시작하지 않은 턴에서만 한다. 워크플로 · 버전 · 트리거 · 앱을 돌려준다.",
     input: Schema.Struct({
         source: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(LIMITS.codeBytes + 1)).annotate({ description: "workflow_check 를 지난 워크플로 코드 전체" }),
     }),
