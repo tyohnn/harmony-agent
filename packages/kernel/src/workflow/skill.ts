@@ -85,6 +85,9 @@ export const WORKFLOW_SKILL_NODES = `# ctx 의 노드
 | 정한 시각까지 | \`ctx.sleepUntil("2026-12-01T09:00:00+09:00")\` | \`null\`. 시간대를 적은 ISO 시각만 받습니다 |
 | 신호 기다리기 | \`ctx.waitFor("이름", { timeout: "1d" })\` | \`{ received: true, payload }\` 또는 \`{ received: false }\`. timeout 을 비우면 7일 |
 
+승인이 열리면 프로젝트를 만든 사람의 받은편지함에 알림이 갑니다. 그 사람이 프로젝트에서 승인하거나 거절한다고 말하면 \`workflow.approve\` 로 답을 넣습니다.
+그 사람이 직접 말한 턴에서만 넣을 수 있고, 스스로 판단해 승인하지 않습니다. 신호는 \`workflow.signal\` 로 넣고, 기다리는 자리는 \`workflow.runs\` 의 \`waiting\` 에 보입니다.
+
 ## 노드를 묶는 함수
 
 - \`ctx.each(목록, async (항목, 순번) => ..., { concurrency })\`: 목록마다 함수를 돌리고 결과를 같은 차례의 목록으로 돌려줍니다. concurrency 는 기본 1(하나씩 차례로)이고 100까지입니다.

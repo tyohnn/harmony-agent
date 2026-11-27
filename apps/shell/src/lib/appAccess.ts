@@ -46,6 +46,8 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
             return "메모리 정리";
         case "channel_mention":
             return undefined;
+        case "workflow_approval":
+            return source.workflowName;
     }
 };
 
@@ -66,6 +68,11 @@ export const noticeLink = (source: NoticeSource): { readonly href: string; reado
     if (source.type === "channel_mention")
     {
         return { href: paths.channel(source.channel, source.messageId), label: "스레드 보기" };
+    }
+
+    if (source.type === "workflow_approval")
+    {
+        return { href: paths.channel(source.channel), label: "프로젝트 보기" };
     }
 
     return source.type === "session_actor" && source.channel !== undefined

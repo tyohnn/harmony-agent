@@ -10,6 +10,7 @@ const Source = Schema.Union([
     Schema.Struct({ type: Schema.Literal("session_actor"), sessionId: Schema.String, instanceId: Schema.String, channel: Schema.optionalKey(ChannelScope), threadId: Schema.optionalKey(Schema.String) }),
     Schema.Struct({ type: Schema.Literal("memory_compiler"), space: SpaceScope, path: Schema.String }),
     Schema.Struct({ type: Schema.Literal("channel_mention"), channel: ChannelScope, messageId: Schema.String, by: Schema.Struct({ userId: Schema.String, name: Schema.String }) }),
+    Schema.Struct({ type: Schema.Literal("workflow_approval"), channel: ChannelScope, runId: Schema.String, index: Schema.Number, workflowName: Schema.String }),
 ]);
 
 export const Notice = Schema.Struct({ id: Schema.String, title: Schema.String, body: Schema.optionalKey(Schema.String), source: Source, createdAt: Schema.String, readAt: Schema.optionalKey(Schema.String) });

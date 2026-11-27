@@ -44,9 +44,10 @@ export interface WorkflowHost
     agent(node: NodeOf<"agent">): Promise<Outcome>;
     /** ⚠ 커널의 `createGuardedFetch`(egress.ts)를 지나 보낸다. 내부 주소 · 사설망으로 가는 요청은 여기서 막는다 */
     http(node: NodeOf<"http">): Promise<Outcome>;
-    approve(node: NodeOf<"approve">): Promise<ApprovalWait>;
+    /** `index` 는 기록에서 이 노드의 자리다. 기다림은 그 자리로 열리고 답한다 */
+    approve(node: NodeOf<"approve">, index: number): Promise<ApprovalWait>;
     sleep(node: NodeOf<"sleep"> | NodeOf<"sleep_until">): Promise<void>;
-    wait(node: NodeOf<"wait">): Promise<SignalWait>;
+    wait(node: NodeOf<"wait">, index: number): Promise<SignalWait>;
 }
 
 /** 바로 끝나는 노드를 실행하는 쪽. durable 실행의 단계는 이것만 쓴다 */
@@ -111,13 +112,13 @@ export const actNode = async (node: ActNode, apps: ReadonlyArray<string>, host: 
     }
 };
 
-const waitNode = async (node: WaitNode, host: WorkflowHost): Promise<Outcome> =>
+const waitNode = async (node: WaitNode, index: number, host: WorkflowHost): Promise<Outcome> =>
 {
     switch (node.kind)
     {
         case "approve":
         {
-            const wait = await host.approve(node);
+            const wait = await host.approve(node, index);
             const result = approvalOutcome(wait.answer, wait.waitedMs);
             if (result === undefined)
             {
@@ -132,7 +133,7 @@ const waitNode = async (node: WaitNode, host: WorkflowHost): Promise<Outcome> =>
 
             return { ok: true, value: null };
         case "wait":
-            return signalValue(await host.wait(node));
+            return signalValue(await host.wait(node, index));
     }
 };
 
@@ -161,7 +162,7 @@ export const runWorkflow = async (options: RunOptions): Promise<RunResult> =>
             return result;
         }
 
-        const outcomes = await Promise.all(result.nodes.map((node) => isActNode(node) ? actNode(node, options.apps, options.host) : waitNode(node, options.host)));
+        const outcomes = await Promise.all(result.nodes.map((node, offset) => isActNode(node) ? actNode(node, options.apps, options.host) : waitNode(node, journal.length + offset, options.host)));
         for (const [index, node] of result.nodes.entries())
         {
             const outcome = outcomes[index];

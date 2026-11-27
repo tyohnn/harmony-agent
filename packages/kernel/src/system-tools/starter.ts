@@ -9,11 +9,29 @@ import type { ToolCaller } from "./registry";
  *
  * ⚠ 실행되는 턴의 이벤트는 아직 DB 에 다 오르지 않았을 수 있어 메모리의 세션을 먼저 본다.
  */
-export const turnStarterOf = async (caller: ToolCaller, config: KernelConfig): Promise<string | undefined> =>
+const lastSaid = async (caller: ToolCaller, config: KernelConfig) =>
 {
     const live = await liveIn(config, caller.sessionId);
     const events = live === undefined ? (await config.store.readEvents(caller.sessionId)).map((entry) => entry.event) : live.events.map((timed) => timed.event);
     const said = [...events].reverse().find((event) => event.kind === "user.said");
 
-    return said?.kind === "user.said" ? speakerOf(said)?.userId : undefined;
+    return said?.kind === "user.said" ? said : undefined;
+};
+
+export const turnStarterOf = async (caller: ToolCaller, config: KernelConfig): Promise<string | undefined> =>
+{
+    const said = await lastSaid(caller, config);
+
+    return said === undefined ? undefined : speakerOf(said)?.userId;
+};
+
+/**
+ * 도구를 부른 턴의 말을 사람이 직접 했는가. 사람이 보낸 말(`by`)이나 채널에 남긴 말(`inbound.person`)이면 그 사람이고,
+ * 코디네이터가 사람 대신 맡긴 말(`relay.onBehalfOf`)은 사람이 그 자리에서 한 말이 아니라 `undefined` 다. 워크플로의 승인이 쓴다
+ */
+export const directSpeakerOf = async (caller: ToolCaller, config: KernelConfig): Promise<string | undefined> =>
+{
+    const said = await lastSaid(caller, config);
+
+    return (said?.by ?? said?.inbound?.person)?.userId;
 };
