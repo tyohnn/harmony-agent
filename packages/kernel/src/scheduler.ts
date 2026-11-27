@@ -3,6 +3,7 @@ import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories } from "./memory-compile";
 import { tickProjectTriggers } from "./project-triggers";
+import { tickProjectWorkflows } from "./workflow/triggers";
 import type { Compiler } from "./memory-compiler";
 import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
 import { reviewSkills, type SkillReviewer } from "./skill-reviews";
@@ -34,6 +35,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         jobs: [
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectTriggers(config)),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tickProjectWorkflows(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
             () => eachTenant(kernelEnv(), "channel", async (config) => deliverThreadNotes(config)),
             () => eachTenant(kernelEnv(), "channel", async (config) => watchTasks(config)),
@@ -120,7 +122,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
 
     if (dispatch === undefined)
     {
-        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length)).reduce((sum, count) => sum + count, 0);
+        deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length + (await tickProjectTriggers(config, now)).length + (await tickProjectWorkflows(config, now)).length)).reduce((sum, count) => sum + count, 0);
         sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
         notes = (await eachTenant(env, "channel", async (config) => (await deliverThreadNotes(config)).length)).reduce((sum, count) => sum + count, 0);
         tasks = (await eachTenant(env, "channel", async (config) => (await watchTasks(config)).length)).reduce((sum, count) => sum + count, 0);
