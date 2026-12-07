@@ -52,18 +52,20 @@ const summary = (over: Partial<SessionSummary>): SessionSummary => ({
 
 describe("프로젝트", () =>
 {
-    it("새 프로젝트는 고정된 채로 서고 목록은 늦게 만든 것부터다", async () =>
+    it("새 프로젝트는 고정되지 않은 채로 서고 목록은 늦게 만든 것부터다", async () =>
     {
+        // ⚠ 고정은 사람이 「고정하기」로 고른 것이다. 사이드바가 고정한 것을 「고정됨」 묶음에 따로 세운다(2026-12-07)
         await projectInLedger("첫째", config, { now: new Date("2026-11-04T00:00:00Z") });
         await projectInLedger("둘째", config, { now: new Date("2026-11-04T01:00:00Z") });
 
-        expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", true], ["첫째", true]]);
+        expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", false], ["첫째", false]]);
     });
 
-    it("이름을 바꾸고 고정을 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
+    it("이름을 바꾸고 고정하거나 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
     {
         const project = await projectInLedger("셋째", config);
 
+        expect(await updateProject(project.id, { pinned: true }, config)).toMatchObject({ pinned: true });
         expect(await updateProject(project.id, { name: " 넷째 ", pinned: false }, config)).toMatchObject({ name: "넷째", pinned: false });
         expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });

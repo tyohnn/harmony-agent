@@ -111,7 +111,8 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         name: spec.name.trim(),
         createdAt: now.toISOString(),
         createdBy: maker.userId,
-        pinned: true,
+        // ⚠ 고정은 사람이 고른 것만이다(2026-12-07). 사이드바가 고정한 것을 「고정됨」 묶음에 따로 세운다. 기본 프로젝트는 고정한 채로 선다(`default-projects.ts`)
+        pinned: false,
         visibility: spec.visibility ?? "public",
         purpose: purpose.purpose,
         coordinator: plan.coordinator,
