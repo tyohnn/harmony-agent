@@ -14,7 +14,7 @@ const markDocument = (page: Page): Promise<void> => page.evaluate(() => { (windo
 
 const documentKept = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { shellLiveMark?: boolean }).shellLiveMark === true);
 
-test("열어 둔 화면에서 다른 길로 프로젝트가 생기면 새로고침 없이 사이드바에 카드로 선다", async ({ page }) =>
+test("열어 둔 화면에서 다른 길로 프로젝트가 생기면 새로고침 없이 사이드바에 줄로 선다", async ({ page }) =>
 {
     const name = `신호 프로젝트 ${crypto.randomUUID().slice(0, 8)}`;
 

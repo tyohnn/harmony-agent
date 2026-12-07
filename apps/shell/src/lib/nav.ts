@@ -90,7 +90,7 @@ export interface SessionLite
     /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
     readonly status?: string;
-    /** 마지막으로 움직인 때(ISO). 프로젝트 카드의 차례를 정한다 */
+    /** 마지막으로 움직인 때(ISO). 프로젝트 줄의 차례를 정한다 */
     readonly updatedAt?: string;
 }
 
@@ -100,22 +100,16 @@ export interface DeploymentLite extends Named
     readonly harmony?: boolean;
 }
 
-/** 사이드바 프로젝트 카드의 색 갈래 수. 카드는 이 가운데 하나(`tone`)를 쓰고, 색 값은 화면이 시스템의 신호색으로 고른다 */
+/** 사이드바 프로젝트 줄의 색 갈래 수. 줄은 이 가운데 하나(`tone`)를 쓰고, 색 값은 화면이 시스템의 신호색으로 고른다 */
 export const PROJECT_TONES = 5;
 
-/** 사이드바의 프로젝트 카드 한 장(2026-11-17). 사이드바에는 프로젝트만 선다 */
+/** 사이드바의 프로젝트 줄 하나(2026-12-07, 카드는 2026-11-17). 사이드바에는 프로젝트만 선다 */
 export interface ProjectCard extends Named
 {
     readonly pinned: boolean;
-    /** 비공개 프로젝트다(12b). 구성원만 본다 */
-    readonly closed: boolean;
-    /** 이름 아래 한 줄. 비공개 프로젝트만 「비공개」이고 공개 프로젝트는 비운다(빈 줄은 그리지 않는다, 참여한 팀은 2026-11-20 에 걷었다) */
-    readonly subtitle: string;
-    /** 그 프로젝트의 세션 가운데 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 모든 것의 수 */
+    /** 그 프로젝트의 세션 가운데 답을 기다리는 것의 수. 줄 끝에 서는 수는 이것 하나다 */
     readonly waiting: number;
-    readonly running: number;
-    readonly sessions: number;
-    /** 카드 타일의 색 갈래(0 ~ PROJECT_TONES - 1). 번호로 정해져 같은 프로젝트는 늘 같은 색이다 */
+    /** 줄 타일의 색 갈래(0 ~ PROJECT_TONES - 1). 번호로 정해져 같은 프로젝트는 늘 같은 색이다 */
     readonly tone: number;
 }
 
@@ -123,14 +117,12 @@ const byName = (left: Named, right: Named): number => left.name.localeCompare(ri
 
 const toneOf = (id: string): number => [...id].reduce((sum, char) => (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973, 7) % PROJECT_TONES;
 
-const RUNNING = new Set(["running", "starting"]);
-
 /**
- * 사이드바의 프로젝트 카드(2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었고 사이드바에는 프로젝트만 카드로 선다.
+ * 사이드바의 프로젝트 줄(2026-12-07, 카드는 2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었고 사이드바에는 프로젝트만 선다.
  * 고정한 것이 먼저, 그다음 그 프로젝트 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다.
  *
- * ⚠ 수는 그 프로젝트의 세션(`projectId`)만 센다. DM 과 프로젝트 없는 세션은 어느 카드에도 들지 않는다.
- * ⚠ 부제는 공개 범위다(참여한 팀은 2026-11-20 에 걷었다). 받은 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b).
+ * ⚠ 수는 그 프로젝트의 세션(`projectId`)만 센다. DM 과 프로젝트 없는 세션은 어느 줄에도 들지 않는다.
+ * ⚠ 줄에는 공개 범위를 달지 않는다(2026-12-07). 받은 프로젝트는 서버가 이미 호출한 사람이 볼 수 있는 것만 준다(12b).
  */
 export const projectCards = (input: {
     readonly projects: ReadonlyArray<ProjectLite>;
@@ -140,7 +132,6 @@ export const projectCards = (input: {
     const cards = input.projects.map((project) =>
     {
         const own = input.sessions.filter((session) => session.projectId === project.id);
-        const closed = project.visibility === "private";
         const latest = own.reduce((max, session) => (session.updatedAt !== undefined && session.updatedAt > max ? session.updatedAt : max), "");
 
         return {
@@ -148,11 +139,7 @@ export const projectCards = (input: {
                 id: project.id,
                 name: project.name,
                 pinned: project.pinned,
-                closed,
-                subtitle: closed ? "비공개" : "",
                 waiting: own.filter((session) => session.status === "waiting").length,
-                running: own.filter((session) => session.status !== undefined && RUNNING.has(session.status)).length,
-                sessions: own.length,
                 tone: toneOf(project.id),
             },
             latest,

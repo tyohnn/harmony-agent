@@ -98,7 +98,8 @@ function Header({ id, feed, header, tab, waiting, total, open, agentCount, onTab
                 <Button variant="ghost" size="icon-sm" aria-label="설정" title="설정" aria-pressed={tab === "settings"} className="aria-pressed:bg-secondary" onClick={() => onTab("settings")}>
                     <Settings aria-hidden />
                 </Button>
-                {header === undefined
+                {/* ⚠ 고정은 프로젝트의 값이라 모두의 사이드바를 바꾼다. 만든 사람에게만 메뉴를 세운다(2026-12-07, 커널 `updateProject` 가 지킨다) */}
+                {header === undefined || !feed.member
                     ? null
                     : (
                         <DropdownMenu>
