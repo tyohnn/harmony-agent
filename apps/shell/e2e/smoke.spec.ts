@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { composer, expectCurrentOrg, openProjectPage, openProject } from "./helpers";
 
 /**
- * 스모크. 창이 뜨고 배치(아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 프로젝트 카드, 2026-11-17)와 실물 앱과 같은 입력칸이
+ * 스모크. 창이 뜨고 배치(아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 프로젝트 줄, 2026-12-07)와 실물 앱과 같은 입력칸이
  * 서는지를 잰다. 조직 선택는 `orgs.spec.ts` 가 잰다.
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 마지막 프로젝트로 가고, 사이드바 머리의 조직 이름 아래 프로젝트 카드만 서며 입력칸이 서고, 아이콘 줄의 「홈」이 다시 그리로 간다", async ({ page }) =>
+    test("뿌리 주소로 오면 마지막 프로젝트로 가고, 사이드바 머리의 조직 이름 아래 프로젝트 줄만 서며 입력칸이 서고, 아이콘 줄의 「홈」이 다시 그리로 간다", async ({ page }) =>
     {
         // ⚠ 「홈」은 세션이 가장 최근에 움직인 프로젝트, 세션이 있는 프로젝트가 없으면 목록의 첫 프로젝트다(`homeLanding`). 프로젝트를 하나 세워 두고 간다
         const landed = /\/projects\/[0-9a-f-]{36}$/;
@@ -22,7 +22,7 @@ test.describe("창", () =>
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "찾기", exact: true })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱", "사용자 지정"]);
-        // 사이드바에는 프로젝트 카드만 선다. 다이렉트 메시지 · 팀 묶음은 걷었다(2026-11-17). 「템플릿으로 새 프로젝트」는 팀 템플릿과 함께 걷었다(2026-11-20)
+        // 사이드바의 목록은 프로젝트 줄뿐이다(2026-12-07, 카드는 2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다(2026-11-17). 「템플릿으로 새 프로젝트」는 팀 템플릿과 함께 걷었다(2026-11-20)
         await expect(page.getByRole("list", { name: "프로젝트", exact: true })).toBeAttached();
         await expect(page.getByRole("link", { name: "템플릿으로 새 프로젝트" })).toHaveCount(0);
 
