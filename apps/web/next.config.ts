@@ -59,6 +59,8 @@ const nextConfig: NextConfig =
         // `turbo.json` 은 커널이 저장소의 뿌리를 찾는 표지다(`config.ts` 의 `findRoot`)
         // Higgs 의 엔진(WASM)은 `wasm/higgs_wasm.js` 가 제 옆의 파일을 읽는다(`@os-playground/higgs`)
         "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json", "../../packages/higgs/wasm/**"],
+        // 개발자 문서의 본문(`content/docs/*.md`)은 `use cache` 가 다시 읽을 때 디스크에서 읽는다(`app/docs/_lib/load.ts`)
+        "/docs/**": ["./content/docs/**"],
     },
 
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.
