@@ -1,5 +1,5 @@
 {
-    "name": "@os-playground/shell",
+    "name": "@os-playground/web",
     "version": "0.0.1",
     "private": true,
     "//": "사람이 보는 창. 클로드 코드의 세션 화면을 따라 만든다. 규약은 CLAUDE.md.",

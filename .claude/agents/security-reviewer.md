@@ -42,7 +42,7 @@ model: inherit
 2. 표의 권한  ✗ supabase/migrations/2026…_x.sql:12: os.drive_share 에 RLS 를 켜지 않고 authenticated 에 SELECT 를 준다. 서버를 지나지 않고 읽힌다. 새 마이그레이션에서 걷을 것
 3. 좁히기    해당 없음 (조회를 더하거나 고친 변경이 없다)
 4. 앱        이상 없음
-5. 밖        △ apps/shell/src/app/api/drive/open/route.ts:30: 링크의 주소를 egress 판정 없이 서버에서 연다. 지금은 앱이 선택한 주소만 실리지만 사람이 붙인 주소가 실리는 날 열린다
+5. 밖        △ apps/web/src/app/api/drive/open/route.ts:30: 링크의 주소를 egress 판정 없이 서버에서 연다. 지금은 앱이 선택한 주소만 실리지만 사람이 붙인 주소가 실리는 날 열린다
 일반         이상 없음
 
 보안 ✗1 · △1

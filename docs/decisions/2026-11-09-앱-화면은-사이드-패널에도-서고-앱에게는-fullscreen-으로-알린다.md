@@ -5,7 +5,7 @@
 ## 결정
 
 - 앱 화면이 서는 자리는 넷이다. 대화 안 · 사이드 패널 · 크게 보기 · 작은 창이다. 자리는 보여 주는 방식이 다를 뿐이고, 화면을 감싸는 프레임의 도구(「뒤로」 · 「앱에서 열기」 · 다른 자리로 옮기기)는
-  어느 자리에서나 같다(`apps/shell/src/components/apps/AppWidget.tsx` 의 `FrameTools`).
+  어느 자리에서나 같다(`apps/web/src/components/apps/AppWidget.tsx` 의 `FrameTools`).
 - 사람이 보는 자리(`WidgetPlace`)와 앱에게 알리는 표시 방식(`DisplayMode`)을 나눈다. 사이드 패널은 앱에게 `fullscreen` 으로 알린다(`packages/apps/src/place.ts`).
 - 사이드 패널은 화면이 `fullscreen` 을 받는다고 적었을 때만 선택할 수 있다.
 - 사이드 패널에 선 화면이 `fullscreen` 을 요청하면 자리를 옮기지 않고 `fullscreen` 을 돌려준다. `inline` 을 요청하면 대화로, `pip` 를 요청하면 작은 창으로 간다.

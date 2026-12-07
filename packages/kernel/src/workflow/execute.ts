@@ -12,7 +12,7 @@ import { workflowHost, type HostOptions } from "./host";
  * 워크플로 실행 하나를 실제로 돌리는 길(2026-11-26). `workflow.run` 과 다음 PR 의 트리거가 실행 줄을 연 뒤 부른다(`projects.ts` 의 `startProjectWorkflow`).
  *
  * - 창이 Workflow SDK 를 넣었으면(`installWorkflowLauncher`) 실행을 Workflow 로 넘기고 곧바로 돌아온다. 단계마다 그 몸이 `recordWorkflowStep` 과
- *   `endWorkflowRun` 을 불러 DB 에 남긴다(`apps/shell/src/workflows/workflow-run.ts`).
+ *   `endWorkflowRun` 을 불러 DB 에 남긴다(`apps/web/src/workflows/workflow-run.ts`).
  * - 넣지 않았으면 이 프로세스에서 끝까지 돌린다(`executeWorkflowRun`). 기록은 DB 의 단계 줄이고 끝도 DB 에 적는다. 로컬 개발의 길이다.
  *
  * ⚠ **Workflow 에 실어 보내는 값은 DB 의 줄에서 짓는다**(`durableRunOf`): 그 실행이 고정한 버전의 코드 · 앱, 실행 주체는 프로젝트를 만든 사람이다.

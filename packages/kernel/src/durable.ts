@@ -17,7 +17,7 @@ import { briefTurn, realTurn } from "./turn-real";
 import { turnOptionsFor } from "./turn-options";
 
 /**
- * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(2026-11-07, PR 3). 워크플로(`apps/shell/src/workflows/session-turn.ts`)는 이 함수들을 단계로 호출한다.
+ * 턴을 Workflow 의 단계로 나눠 실행하는 커널 쪽 몸통(2026-11-07, PR 3). 워크플로(`apps/web/src/workflows/session-turn.ts`)는 이 함수들을 단계로 호출한다.
  *
  * ⚠ **턴을 연 인스턴스는 턴을 실행하지 않는다.** `user.said` 를 내고 실행을 연 뒤 돌아온다(`handOff`). 그 세션의 메모리에는 실행되는 턴이 없으므로
  *    `whenIdle` 이 곧바로 돌아오고, 큐 소비 함수가 턴을 기다리지 않는다.

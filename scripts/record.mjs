@@ -108,7 +108,7 @@ const launch = (command, args, cwd, env) =>
 };
 
 const children = [
-    launch("npx", ["next", "dev", "-p", String(port)], join(root, "apps", "shell"), { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${callsFile}`, KERNEL_RECORD: "off", KERNEL_SCHEDULER: "off", OS_PUBLIC_URL: base, PORT: String(port) }),
+    launch("npx", ["next", "dev", "-p", String(port)], join(root, "apps", "web"), { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${callsFile}`, KERNEL_RECORD: "off", KERNEL_SCHEDULER: "off", OS_PUBLIC_URL: base, PORT: String(port) }),
     ...((scenario.apps ?? []).includes("sample-todo") ? [launch("node", [join(root, "examples", "sample-app", "server.mjs")], root, { SAMPLE_APP_PORT: String(appPort), OS_PUBLIC_URL: base })] : []),
 ];
 

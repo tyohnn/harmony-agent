@@ -1,7 +1,7 @@
 /**
  * 콘솔의 주소. 화면과 창구의 주소는 이 파일 한 곳에서 만든다.
  *
- * ⚠ 스토어의 화면(앱 상세 · 커넥터 상세)은 창(`apps/shell`)에 있다. 창의 주소는 `NEXT_PUBLIC_SHELL_URL`(기본 `http://localhost:3800`)이고
+ * ⚠ 스토어의 화면(앱 상세 · 커넥터 상세)은 창(`apps/web`)에 있다. 창의 주소는 `NEXT_PUBLIC_SHELL_URL`(기본 `http://localhost:3800`)이고
  *    빌드할 때 읽힌다.
  */
 const enc = encodeURIComponent;

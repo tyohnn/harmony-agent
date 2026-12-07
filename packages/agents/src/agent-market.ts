@@ -22,7 +22,7 @@ export const MARKET_REVIEWS: ReadonlyArray<MarketReview> = ["in_review", "approv
 
 export type MarketCategory = "engineering" | "docs" | "operations" | "research";
 
-/** 갈래. `agent_market_listing_categories_check` 와 짝이다. 탐색 화면의 칩(`apps/shell/src/lib/agentExplore.ts`)이 이 차례로 선다 */
+/** 갈래. `agent_market_listing_categories_check` 와 짝이다. 탐색 화면의 칩(`apps/web/src/lib/agentExplore.ts`)이 이 차례로 선다 */
 export const MARKET_CATEGORIES: ReadonlyArray<MarketCategory> = ["engineering", "docs", "operations", "research"];
 
 /** 올린 쪽. 사람이면 그 조직 · 사람 · 원본 정의(지워지면 빈다), 운영이면 코드의 열쇠다 */

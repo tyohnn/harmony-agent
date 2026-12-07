@@ -1,7 +1,7 @@
 # workflows
 
 코드로 짠 워크플로의 도메인입니다(2026-11-26, `docs/decisions/2026-11-26-워크플로는-노드-SDK-로-짠-코드를-격리해-돌리고-Workflow-SDK-로-잇는다.md`).
-순수 규칙만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다. 해석기와 실행은 커널(`packages/kernel/src/workflow`), durable 실행은 창(`apps/shell/src/workflows/workflow-run.ts`)이 맡습니다.
+순수 규칙만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다. 해석기와 실행은 커널(`packages/kernel/src/workflow`), durable 실행은 창(`apps/web/src/workflows/workflow-run.ts`)이 맡습니다.
 
 | 파일 | 맡는 것 |
 |---|---|

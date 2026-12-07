@@ -100,7 +100,7 @@ const ORIGIN = /^(https?|wss?):\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d+)?$/i;
  * 화면이 적어도 열지 않는 출처. 창의 출처(`origins`)와 화면 출처들의 꼬리(`hostSuffix`)다.
  *
  * ⚠ 창의 API 는 로그인이 없는 로컬 테넌트의 것이라, 화면이 창의 출처나 다른 화면의 출처로 요청을 보내면 막을 길이 이 CSP 뿐이다.
- *    화면의 출처로 온 요청은 창의 라우트에 닿지 못하게 막아 두지만(`apps/shell/next.config.ts` 의 rewrites) 여기서도 한 번 더 거른다.
+ *    화면의 출처로 온 요청은 창의 라우트에 닿지 못하게 막아 두지만(`apps/web/next.config.ts` 의 rewrites) 여기서도 한 번 더 거른다.
  */
 export interface CspGuard
 {

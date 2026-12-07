@@ -15,7 +15,7 @@ const LIMIT_MS = 10 * 60 * 1000;
 
 /**
  * 프로젝트 채널의 고용한 에이전트는 셸과 웹을 끈다(2026-11-10). 셸은 자리의 디스크(드라이브 거울)에 기대어 재생에서 다르게 실행되고, 웹은 재생이 바깥 주소를 호출하게 한다.
- * 채널 · 드라이브는 시스템 도구로 본다. e2e 도 같은 에이전트 정의로 세운다(`apps/shell/e2e/helpers.ts` 의 `CHANNEL_AGENT`)
+ * 채널 · 드라이브는 시스템 도구로 본다. e2e 도 같은 에이전트 정의로 세운다(`apps/web/e2e/helpers.ts` 의 `CHANNEL_AGENT`)
  */
 const BLANK_TOOLS = [{
     type: "agent_toolset_20260401",

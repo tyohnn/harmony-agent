@@ -5,7 +5,7 @@
   에이전트 실행과 별개인 환경에서 돈다」 · 「올리면 바로 켜진다」 · 「워크플로에서 늘 묻기는 묻지 않고 막기만 지킨다, 승인이 필요하면 작성자가 `ctx.approve()` 를 넣는다」 ·
   「이름은 그냥 워크플로, 밖으로 빼게 되면 그때 붙인다」. 해석기와 다시 돌리기는 별도 저장소로 시험하던 초안(Photon)에서 옮겼다.
 - 자리: `packages/workflows`(노드 · 다시 돌리기 · 코드 검사 · 정의 · 도구 권한 · 한도), `packages/kernel/src/workflow`(격리된 해석기 · 메모리 실행 · 단계의 몸통),
-  `apps/shell/src/workflows/workflow-run.ts` · `workflow-steps.ts`(durable 실행)
+  `apps/web/src/workflows/workflow-run.ts` · `workflow-steps.ts`(durable 실행)
 
 ## 무엇이 문제였나
 

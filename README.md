@@ -16,5 +16,5 @@ npm run dev
 
 ```
 npx turbo typecheck lint test
-PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
+PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/web
 ```

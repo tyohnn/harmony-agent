@@ -1,6 +1,6 @@
 ---
 paths:
-  - "apps/shell/src/**/*.{ts,tsx}"
+  - "apps/web/src/**/*.{ts,tsx}"
   - "apps/console/src/**/*.{ts,tsx}"
 ---
 

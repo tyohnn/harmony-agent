@@ -55,14 +55,14 @@ model: sonnet
 화면마다 표 하나. 고칠 것이 없는 화면은 한 줄로 「고칠 것 없음」만 적는다.
 
 ```
-### /agents · apps/shell/src/app/(app)/agents/page.tsx
+### /agents · apps/web/src/app/(app)/agents/page.tsx
 
 | 위치 | 지금 | 제안 | 이유 |
 |---|---|---|---|
 | _components/AgentsList.tsx:21 | 에이전트는 정의를 고용해 인스턴스로 실행하는 단위입니다. … | (지움) | 기능 소개. 제목과 목록이 이미 말한다 |
 | _components/AgentsList.tsx:45 | 아직 에이전트가 없습니다 | 아직 에이전트가 없어요 | 해요체 |
 
-e2e: apps/shell/e2e/agents.spec.ts:39 가 「아직 에이전트가 없습니다」를 찾는다
+e2e: apps/web/e2e/agents.spec.ts:39 가 「아직 에이전트가 없습니다」를 찾는다
 ```
 
 마지막에 세 줄로 모은다.

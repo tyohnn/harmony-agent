@@ -15,7 +15,7 @@ import { answerProxy } from "../turn-proxy";
  * 진짜로 실행된다(`docs/decisions/2026-11-09-녹화는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-실행한다.md`).
  *
  * ⚠ **모델을 호출하지 않는다.** 테이프로 묶인 세션의 모델 길은 위로 보내지 않고, 키는 자리 키(`tape-replay`)라 묶음을 잃어도 위에서 닫힌다.
- * ⚠ 창의 라우트 `apps/shell/src/app/api/sessions/[id]/proxy/[...path]/route.ts` 자리에 이 파일의 작은 HTTP 서버가 선다. 주소는 `OS_PUBLIC_URL` 로 싣는다.
+ * ⚠ 창의 라우트 `apps/web/src/app/api/sessions/[id]/proxy/[...path]/route.ts` 자리에 이 파일의 작은 HTTP 서버가 선다. 주소는 `OS_PUBLIC_URL` 로 싣는다.
  * ⚠ 테이프를 찾는 뿌리는 저장소다(`recordings/`). 작업 폴더 · 홈 · 금고의 키는 시험마다 임시로 둔다. DB 는 커널의 메모리 DB 다.
  */
 export interface TapeReplay

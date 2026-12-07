@@ -28,7 +28,7 @@ import { DEMO_FILES, DEMO_MESSAGES, DEMO_PEOPLE, MARKETING_AGENTS } from "./camp
  * ⚠ **세션을 하나도 열지 않는다.** 모델을 호출하지 않으므로 띄우는 것만으로 토큰이 나가지 않는다.
  * ⚠ **한 번만 채운다.** Playground 에 「가을 캠페인」이 있으면 아무것도 하지 않는다. 다시 채우려면 `.sessions` 를 삭제하고 띄운다.
  * ⚠ 팀 템플릿으로 세우던 「마케팅」 팀과 「고객 경험」 · 「경영」 팀은 팀과 함께 걷었다(2026-11-20).
- * ⚠ 이 함수를 호출할지는 창이 정한다(개발 서버 · 로컬 어댑터일 때만, `apps/shell/src/instrumentation.ts`).
+ * ⚠ 이 함수를 호출할지는 창이 정한다(개발 서버 · 로컬 어댑터일 때만, `apps/web/src/instrumentation.ts`).
  */
 export const DEMO_PROJECT_NAME = "가을 캠페인";
 

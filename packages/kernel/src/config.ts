@@ -79,7 +79,7 @@ const DEFAULT_MODEL: Readonly<Record<KeyRoute, string>> = {
 // ⚠ `CLAUDE_API_KEY` 도 이 무늬에 걸려 걷힌다. 키는 `keyEnv` 가 `ANTHROPIC_API_KEY` 로 다시 싣는다
 const INHERITED = /^(CLAUDE|ANTHROPIC_|AI_GATEWAY_)/;
 
-/** `turbo.json` 이 있는 첫 조상 폴더. 창은 `apps/shell` 에서 뜨므로 거기서부터 올라간다 */
+/** `turbo.json` 이 있는 첫 조상 폴더. 창은 `apps/web` 에서 뜨므로 거기서부터 올라간다 */
 export const findRoot = (from: string): string =>
 {
     let dir = from;
@@ -146,7 +146,7 @@ export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, r
 const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore; osPlaygroundHiggs?: HiggsInstall };
 
 /**
- * 커널이 쓸 DB 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
+ * 커널이 쓸 DB 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/web/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
  * ⚠ 넣지 않으면 메모리 DB 로 실행된다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
  */
@@ -171,7 +171,7 @@ const ledger = (): Store =>
 };
 
 /**
- * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 선택하기는 `@os-playground/store` 의
+ * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/web/src/instrumentation.ts`, 선택하기는 `@os-playground/store` 의
  * `chooseByteStore`). 넣지 않으면 메모리 저장소로 실행된다.
  */
 export const installByteStore = (bytes: ByteStore): void =>
@@ -180,7 +180,7 @@ export const installByteStore = (bytes: ByteStore): void =>
 };
 
 /**
- * 커널이 쓸 Higgs 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/shell/src/instrumentation.ts`, 짓기는 `@os-playground/higgs` 의 `higgsFromEnv`). `undefined` 면 걷는다.
+ * 커널이 쓸 Higgs 를 넣는다. 창은 서버가 뜰 때 한 번 호출한다(`apps/web/src/instrumentation.ts`, 짓기는 `@os-playground/higgs` 의 `higgsFromEnv`). `undefined` 면 걷는다.
  *
  * ⚠ 걷어도 이미 Higgs 에 선 프로젝트는 native 로 내려가지 않는다(`higgs-drive.ts`). 그 공간의 쓰기는 맞추지 못했다고 알린다.
  */

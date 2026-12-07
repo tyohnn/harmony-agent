@@ -65,7 +65,7 @@ npm run pr:check -- --fresh               # 앞선 실행을 이어 쓰지 않�
 
 ```
 △ 셋을 정해 주세요.
-1. apps/shell/src/lib/x.ts:30 표가 커지면 질의가 두 번 실행된다 → 추천: 고친다(질의 하나로 합침, 10줄)
+1. apps/web/src/lib/x.ts:30 표가 커지면 질의가 두 번 실행된다 → 추천: 고친다(질의 하나로 합침, 10줄)
 2. packages/agents/src/store.ts:10 save 하나가 생성과 수정을 받는다 → 추천: 둔다(이 PR 범위 밖, 따로 올림)
 3. …
 ```

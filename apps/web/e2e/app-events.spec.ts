@@ -15,7 +15,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 줄의 말은 README 테이프(`recordings/readme-fix`)의 첫 메시지이다. 앱 이벤트가 연 세션은 그 테이프로 실행되고 첫 승인에서 기다린다.
  * ⚠ 줄은 테스트의 끝에서 끈다. DB(`.sessions/ledger`)는 실행마다 남으므로 끄지 않으면 다음 실행의 카드가 이 에이전트도 실행한다.
  * ⚠ 구독 신청 · 실패의 이유 · 꺼 둔 줄 · 권한을 거둔 앱 · 같은 번호 · 이벤트 목록을 못 읽는 이유는 커널 테스트(`packages/kernel/src/trigger-app-events.test.ts`)가,
- *    목록을 못 읽었거나 비었을 때 직접 적는 칸은 규칙 테스트(`apps/shell/src/lib/appEvents.test.ts`)가 잰다.
+ *    목록을 못 읽었거나 비었을 때 직접 적는 칸은 규칙 테스트(`apps/web/src/lib/appEvents.test.ts`)가 잰다.
  */
 const MANIFEST = {
     id: "todo-events",
