@@ -108,7 +108,7 @@ test.describe("창", () =>
 
         const before = await trigger.boundingBox();
 
-        // 새 프로젝트가 사이드바에 카드로 서면 셸이 서버를 다시 그린 것이다(2026-11-17, 사이드바에는 프로젝트만 선다)
+        // 새 프로젝트가 사이드바에 줄로 서면 셸이 서버를 다시 그린 것이다(2026-11-17, 사이드바에는 프로젝트만 선다)
         await openProject(page.request, { name });
         await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveCount(0);
