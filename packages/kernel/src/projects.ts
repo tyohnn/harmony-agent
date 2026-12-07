@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canEditPurpose, canJoinProject, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canControlProject, canEditPurpose, canJoinProject, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type AgentActor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listApps } from "./apps";
@@ -233,13 +233,29 @@ export const setProjectCoordinator = async (id: string, _coordinator: Actor, con
     (await getProject(id, config)) === undefined ? undefined : "fixed";
 
 /**
- * 프로젝트의 이름 · 고정을 고친다. 없거나 호출하는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재).
+ * 프로젝트의 이름 · 고정을 고친다. 없거나 호출하는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재), 만든 사람이 아니면 `view-only` 다.
  *
  * ⚠ **호출하는 쪽이 그 프로젝트를 보는지 먼저 판정한다**(12b). 비공개 프로젝트의 번호만 알면 이름을 바꾸고, 답으로 목적 · 초대한 이 · 코디네이터의
  *    말까지 읽게 된다.
+ * ⚠ **이름과 고정은 만든 사람만 바꾼다**(2026-12-07, `canControlProject`). 고정은 프로젝트의 값이라 그 프로젝트를 보는 모두의 사이드바 「고정됨」을 바꾼다.
+ *    볼 수 있는 사람에게만 닿는 판정이라 `view-only` 가 프로젝트가 있다는 것을 새로 알리지 않는다.
  */
-export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
-    (await getProject(id, config)) === undefined ? undefined : config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
+export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | "view-only" | undefined> =>
+{
+    const project = await getProject(id, config);
+
+    if (project === undefined)
+    {
+        return undefined;
+    }
+
+    if (!canControlProject(project, config.principal))
+    {
+        return "view-only";
+    }
+
+    return config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
+};
 
 /**
  * 코디네이터에게 말한다. 호출한 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다

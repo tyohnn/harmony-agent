@@ -173,6 +173,21 @@ describe("프로젝트를 만든 사람(2026-11-17 · 2026-11-18)", () =>
         expect(await tellCoordinator(project.id, { text: "내 말도 들어 줘" }, colleague)).toBeUndefined();
     });
 
+    it("만든 사람이 아니면 이름과 고정을 바꾸지 못한다", async () =>
+    {
+        const colleagueId = "00000000-0000-4000-8000-0000000000c9";
+
+        await config.store.ensureMember(config.tenantId, { userId: colleagueId, role: "member", name: "동료 셋" });
+
+        const colleague: KernelConfig = { ...config, principal: { kind: "person", userId: colleagueId, role: "member", name: "동료 셋" } };
+        const project = await projectInLedger("남이 못 바꾸는 일", config);
+
+        expect(await updateProject(project.id, { pinned: true }, colleague)).toBe("view-only");
+        expect(await updateProject(project.id, { name: "바꾼 이름" }, colleague)).toBe("view-only");
+        expect(await getProject(project.id, config)).toMatchObject({ name: "남이 못 바꾸는 일", pinned: false });
+        expect(await updateProject(project.id, { pinned: true }, config)).toMatchObject({ pinned: true });
+    });
+
     it("사람을 프로젝트에 초대하는 길은 없다. 사람을 초대하면 person 으로 거절하고, 에이전트는 그대로 더한다", async () =>
     {
         const colleagueId = "00000000-0000-4000-8000-0000000000c8";
