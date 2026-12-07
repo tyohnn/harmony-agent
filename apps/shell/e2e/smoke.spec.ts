@@ -44,6 +44,28 @@ test.describe("창", () =>
         await expect(composer(page)).toBeVisible();
     });
 
+    test("새 프로젝트는 사이드바의 「프로젝트」에 서고, 프로젝트 화면 ⋯ 의 「고정하기」로 「고정됨」에 올라가며 「고정 풀기」로 돌아온다", async ({ page }) =>
+    {
+        const name = `고정 ${crypto.randomUUID().slice(0, 8)}`;
+        const { id } = await openProject(page.request, { name });
+        const pinned = page.getByRole("list", { name: "고정됨", exact: true }).getByRole("link", { name });
+        const rest = page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name });
+
+        await page.goto(`/projects/${id}`);
+        await expect(rest).toBeVisible();
+        await expect(pinned).toHaveCount(0);
+
+        await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "고정하기" }).click();
+        await expect(pinned).toBeVisible();
+        await expect(rest).toHaveCount(0);
+
+        await page.getByRole("button", { name: "프로젝트 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "고정 풀기" }).click();
+        await expect(rest).toBeVisible();
+        await expect(pinned).toHaveCount(0);
+    });
+
     test("예약됨의 옛 주소는 에이전트 화면으로 간다", async ({ page }) =>
     {
         await page.goto("/scheduled");

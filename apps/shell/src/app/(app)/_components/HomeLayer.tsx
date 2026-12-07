@@ -12,11 +12,11 @@ import { NavPendingRows, NavSection } from "./NavSection";
 
 /**
  * 맨 위 겹. 클로드 앱의 사이드바를 따라 줄로만 선다(2026-12-07, 화면 사진): 위에 할 일 줄(「프로젝트 만들기」 · 찾기),
- * 아래에 프로젝트가 「프로젝트」 묶음으로 한 줄씩 선다. 프로젝트 카드(2026-11-17)를 줄로 줄였다. 홈 · 내 활동 · 루트 메뉴는 그대로 아이콘 줄에 있다.
+ * 아래에 프로젝트가 「고정됨」 → 「프로젝트」 묶음으로 한 줄씩 선다. 프로젝트 카드(2026-11-17)를 줄로 줄였다. 홈 · 내 활동 · 루트 메뉴는 그대로 아이콘 줄에 있다.
  *
- * ⚠ 줄의 차례는 `projectCards` 가 정한다(고정한 것 → 최근에 움직인 것).
- * ⚠ 「고정됨」 묶음을 따로 세우지 않는다. 커널이 새 프로젝트를 고정한 채로 만들어(`projects.ts`) 나누면 모두 「고정됨」에 선다.
- * ⚠ 「프로젝트」 묶음은 비어도 선다. 새 프로젝트가 그 목록에 들어오는 자리다.
+ * ⚠ 고정한 것은 「고정됨」, 나머지는 「프로젝트」 묶음에 선다. 묶음 안의 차례는 `projectCards` 가 정한다(최근에 움직인 것부터).
+ *    새 프로젝트는 고정하지 않은 채로 서고(커널의 `projects.ts`), 사람이 프로젝트 화면 ⋯ 의 「고정하기」로 올린다. 기본 프로젝트는 고정한 채로 선다.
+ * ⚠ 「고정됨」은 고정한 것이 없으면 서지 않는다. 「프로젝트」 묶음은 비어도 선다. 새 프로젝트가 그 목록에 들어오는 자리다.
  * ⚠ 프로젝트 줄의 수는 답을 기다리는 세션의 수 하나다. 없으면 서지 않는다.
  * ⚠ 카드의 색은 시스템의 차트 색 다섯(`--chart-1` ~ `--chart-5`) 가운데 하나다. Tailwind 가 읽도록 클래스를 글자 그대로 둔다(`TONES`).
  * ⚠ 목록이 오기 전(`cards` 가 없을 때)에는 할 일 줄은 그대로 서고 프로젝트 자리에 막대 줄이 선다. 만들기 · 찾기는 받을 곳이 없어 막힌다.
@@ -51,6 +51,8 @@ export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
 })
 {
     const isActive = (card: ProjectCard): boolean => current?.kind === "project" && current.id === card.id;
+    const pinned = (cards ?? []).filter((card) => card.pinned);
+    const rest = (cards ?? []).filter((card) => !card.pinned);
 
     return (
         <div data-slot="home-layer" className="flex flex-col">
@@ -70,10 +72,11 @@ export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
                 </SidebarMenuItem>
             </SidebarMenu>
 
+            {pinned.length === 0 ? null : <NavSection label="고정됨">{pinned.map((card) => <ProjectRow key={card.id} card={card} active={isActive(card)} />)}</NavSection>}
             <NavSection label="프로젝트">
                 {cards === undefined
                     ? <NavPendingRows />
-                    : cards.map((card) => <ProjectRow key={card.id} card={card} active={isActive(card)} />)}
+                    : rest.map((card) => <ProjectRow key={card.id} card={card} active={isActive(card)} />)}
             </NavSection>
             {cards !== undefined && cards.length === 0 ? <p className="px-2 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</p> : null}
         </div>
