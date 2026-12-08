@@ -33,7 +33,7 @@ export function DocArticleView({ doc }: { readonly doc?: Doc })
                         ? (
                             <>
                                 <span className="h-5 w-24 rounded bg-muted" />
-                                <span className="h-10 w-64 max-w-full rounded bg-muted" />
+                                <span className="h-9 w-64 max-w-full rounded bg-muted sm:h-10" />
                                 <span className="h-7 w-96 max-w-full rounded bg-muted" />
                             </>
                         )

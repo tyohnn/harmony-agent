@@ -6,6 +6,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 import type { TocEntry } from "../_lib/headings";
 
+/** 본문을 기다리는 표시. 빈 목차와 가르려고 참조로 견준다(`entries === PENDING`) */
 const PENDING: ReadonlyArray<TocEntry> = [];
 
 /**
