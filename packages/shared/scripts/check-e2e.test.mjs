@@ -115,6 +115,15 @@ describe("기준 브랜치와 견준 늘린 줄", () =>
         assert.deepEqual(raisedWithoutWhy(before, now), []);
     });
 
+    it("옮긴 스펙은 옛 경로의 수와 견주고 수가 같으면 답하지 않는다", () =>
+    {
+        const before = { "apps/old/e2e/a.spec.ts": { tests: 3 }, "apps/old/e2e/b.spec.ts": { tests: 2 } };
+        const now = { "apps/new/e2e/a.spec.ts": { tests: 3 }, "apps/new/e2e/b.spec.ts": { tests: 3 } };
+        const renamed = new Map([["apps/new/e2e/a.spec.ts", "apps/old/e2e/a.spec.ts"], ["apps/new/e2e/b.spec.ts", "apps/old/e2e/b.spec.ts"]]);
+
+        assert.deepEqual(raisedWithoutWhy(before, now, renamed), ["apps/new/e2e/b.spec.ts"]);
+    });
+
     it("기준 브랜치에 예외 목록이 없으면 견주지 않는다", () =>
     {
         assert.deepEqual(raisedWithoutWhy(undefined, { "a.spec.ts": { tests: 3 } }), []);
