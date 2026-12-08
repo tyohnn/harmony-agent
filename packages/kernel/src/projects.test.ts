@@ -52,18 +52,20 @@ const summary = (over: Partial<SessionSummary>): SessionSummary => ({
 
 describe("프로젝트", () =>
 {
-    it("새 프로젝트는 고정된 채로 서고 목록은 늦게 만든 것부터다", async () =>
+    it("새 프로젝트는 고정되지 않은 채로 서고 목록은 늦게 만든 것부터다", async () =>
     {
+        // ⚠ 고정은 사람이 「고정하기」로 고른 것이다. 사이드바가 고정한 것을 「고정됨」 묶음에 따로 세운다(2026-12-07)
         await projectInLedger("첫째", config, { now: new Date("2026-11-04T00:00:00Z") });
         await projectInLedger("둘째", config, { now: new Date("2026-11-04T01:00:00Z") });
 
-        expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", true], ["첫째", true]]);
+        expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", false], ["첫째", false]]);
     });
 
-    it("이름을 바꾸고 고정을 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
+    it("이름을 바꾸고 고정하거나 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
     {
         const project = await projectInLedger("셋째", config);
 
+        expect(await updateProject(project.id, { pinned: true }, config)).toMatchObject({ pinned: true });
         expect(await updateProject(project.id, { name: " 넷째 ", pinned: false }, config)).toMatchObject({ name: "넷째", pinned: false });
         expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });
@@ -169,6 +171,21 @@ describe("프로젝트를 만든 사람(2026-11-17 · 2026-11-18)", () =>
         expect((await listProjects(colleague)).map((each) => each.id)).toContain(project.id);
         expect(await getProject(project.id, colleague)).toBeDefined();
         expect(await tellCoordinator(project.id, { text: "내 말도 들어 줘" }, colleague)).toBeUndefined();
+    });
+
+    it("만든 사람이 아니면 이름과 고정을 바꾸지 못한다", async () =>
+    {
+        const colleagueId = "00000000-0000-4000-8000-0000000000c9";
+
+        await config.store.ensureMember(config.tenantId, { userId: colleagueId, role: "member", name: "동료 셋" });
+
+        const colleague: KernelConfig = { ...config, principal: { kind: "person", userId: colleagueId, role: "member", name: "동료 셋" } };
+        const project = await projectInLedger("남이 못 바꾸는 일", config);
+
+        expect(await updateProject(project.id, { pinned: true }, colleague)).toBe("view-only");
+        expect(await updateProject(project.id, { name: "바꾼 이름" }, colleague)).toBe("view-only");
+        expect(await getProject(project.id, config)).toMatchObject({ name: "남이 못 바꾸는 일", pinned: false });
+        expect(await updateProject(project.id, { pinned: true }, config)).toMatchObject({ pinned: true });
     });
 
     it("사람을 프로젝트에 초대하는 길은 없다. 사람을 초대하면 person 으로 거절하고, 에이전트는 그대로 더한다", async () =>

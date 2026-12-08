@@ -2,22 +2,24 @@
 
 import Link from "next/link";
 
-import { PendingText } from "@os-playground/blocks/pending";
-import { Button } from "@os-playground/ui/components/button";
-import { Lock, Pin, Plus, Search } from "@os-playground/ui/icons";
+import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
+import { Plus, Search } from "@os-playground/ui/icons";
 
 import { type ChannelRef, type ProjectCard } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
+import { NavPendingRows, NavSection } from "./NavSection";
+
 /**
- * 맨 위 겹. 조직의 사이드바이고 프로젝트만 카드로 선다(2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다. 팀과 템플릿은 2026-11-20 에 걷었고,
- * 하모니와 이야기하는 자리는 사람마다의 기본 프로젝트다. 아이콘 줄의 「홈」(`/sessions`)은 마지막에 연 프로젝트(없으면 기본 프로젝트)로 간다.
+ * 맨 위 겹. 클로드 앱의 사이드바를 따라 줄로만 선다(2026-12-07, 화면 사진): 위에 할 일 줄(「프로젝트 만들기」 · 찾기),
+ * 아래에 프로젝트가 「고정됨」 → 「프로젝트」 묶음으로 한 줄씩 선다. 프로젝트 카드(2026-11-17)를 줄로 줄였다. 홈 · 내 활동 · 루트 메뉴는 그대로 아이콘 줄에 있다.
  *
- * 머리는 「프로젝트 · 수」와 찾기(⌘K 와 같은 창) · 만들기이고, 그 아래 카드가 고정한 것 → 최근에 움직인 것 차례로 선다(`projectCards`).
- * 카드는 색 타일 · 이름 · 부제(공개 범위) · 그 프로젝트 세션의 「답 기다림」 · 「진행 중」 수다.
- *
- * ⚠ 카드의 색은 시스템의 차트 색 다섯(`--chart-1` ~ `--chart-5`) 가운데 하나다. Tailwind 가 읽도록 클래스를 글자 그대로 둔다(`TONES`).
- * ⚠ 목록이 오기 전(`cards` 가 없을 때)에는 같은 크기의 카드 두 장이 막대로 서서 값이 와도 자리가 밀리지 않는다.
+ * ⚠ 고정한 것은 「고정됨」, 나머지는 「프로젝트」 묶음에 선다. 묶음 안의 차례는 `projectCards` 가 정한다(최근에 움직인 것부터).
+ *    새 프로젝트는 고정하지 않은 채로 서고(커널의 `projects.ts`), 사람이 프로젝트 화면 ⋯ 의 「고정하기」로 올린다. 기본 프로젝트는 고정한 채로 선다.
+ * ⚠ 「고정됨」은 고정한 것이 없으면 서지 않는다. 「프로젝트」 묶음은 비어도 서고 안내 한 줄을 둔다. 새 프로젝트가 그 목록에 들어오는 자리다.
+ * ⚠ 프로젝트 줄의 수는 답을 기다리는 세션의 수 하나다. 없으면 서지 않고, 숫자만 보이므로 툴팁에 「답 기다림 N」을 둔다. 공개 범위는 줄에 달지 않는다.
+ * ⚠ 줄 타일의 색은 시스템의 차트 색 다섯(`--chart-1` ~ `--chart-5`) 가운데 하나다. Tailwind 가 읽도록 클래스를 글자 그대로 둔다(`TONES`).
+ * ⚠ 목록이 오기 전(`cards` 가 없을 때)에는 할 일 줄은 그대로 서고 프로젝트 자리에 막대 줄이 선다. 만들기 · 찾기는 받을 곳이 없어 막힌다.
  */
 const TONES = [
     "bg-[color-mix(in_srgb,var(--chart-1)_16%,transparent)] text-[var(--chart-1)]",
@@ -27,64 +29,16 @@ const TONES = [
     "bg-[color-mix(in_srgb,var(--chart-5)_16%,transparent)] text-[var(--chart-5)]",
 ] as const;
 
-const CARD = "block rounded-[var(--card-radius)] border border-sidebar-border bg-card p-3 text-sidebar-foreground outline-offset-2 transition-colors hover:bg-popover";
-
-function Counts({ card }: { readonly card: ProjectCard })
-{
-    if (card.waiting === 0 && card.running === 0)
-    {
-        return <span>{card.sessions === 0 ? "아직 세션이 없어요" : `세션 ${card.sessions}개`}</span>;
-    }
-
-    return (
-        <>
-        {card.waiting === 0 ? null : <span className="flex items-center gap-1.5 text-[var(--chart-3)]"><span aria-hidden className="size-1.5 rounded-full bg-current" />답 기다림 {card.waiting}</span>}
-        {card.running === 0 ? null : <span className="flex items-center gap-1.5 text-[var(--chart-1)]"><span aria-hidden className="size-1.5 rounded-full bg-current" />진행 중 {card.running}</span>}
-        </>
-    );
-}
-
-function Card({ card, active }: { readonly card: ProjectCard; readonly active: boolean })
+function ProjectRow({ card, active }: { readonly card: ProjectCard; readonly active: boolean })
 {
     return (
-        <li>
-            <Link
-                href={paths.project(card.id)}
-                aria-current={active ? "page" : undefined}
-                data-active={active}
-                className={`${CARD} data-[active=true]:border-input data-[active=true]:bg-popover data-[active=true]:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--ring)_40%,transparent)]`}
-            >
-                <span className="flex items-center gap-2.5">
-                    <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${TONES[card.tone] ?? TONES[0]}`}>{card.name.slice(0, 1)}</span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-card-foreground">{card.name}</span>
-                        {card.subtitle === "" ? null : <span className="block truncate text-xs text-muted-foreground">{card.subtitle}</span>}
-                    </span>
-                    {card.pinned ? <Pin aria-label="고정됨" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
-                    {!card.pinned && card.closed ? <Lock aria-label="비공개" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
-                </span>
-                <span className="mt-3 flex items-center gap-2.5 text-xs text-muted-foreground"><Counts card={card} /></span>
-            </Link>
-        </li>
-    );
-}
-
-const PENDING_LENGTHS = [6, 4] as const;
-
-function PendingCards()
-{
-    return (
-        <>
-            {PENDING_LENGTHS.map((length) => (
-                <li key={length} aria-hidden className={`${CARD} pointer-events-none`}>
-                    <span className="flex items-center gap-2.5">
-                        <span data-slot="skeleton" className="cn-skeleton size-8 shrink-0 animate-pulse rounded-[10px]" />
-                        <span className="min-w-0 flex-1 text-sm"><PendingText length={length} /></span>
-                    </span>
-                    <span className="mt-3 block text-xs"><PendingText length={5} /></span>
-                </li>
-            ))}
-        </>
+        <SidebarMenuItem>
+            <SidebarMenuButton render={<Link href={paths.project(card.id)} aria-current={active ? "page" : undefined} />} isActive={active}>
+                <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded-[5px] text-[10px] font-semibold ${TONES[card.tone] ?? TONES[0]}`}>{card.name.slice(0, 1)}</span>
+                <span className="truncate">{card.name}</span>
+            </SidebarMenuButton>
+            {card.waiting === 0 ? null : <SidebarMenuBadge aria-label={`답 기다림 ${card.waiting}`} title={`답 기다림 ${card.waiting}`} className="text-[var(--chart-3)]">{card.waiting}</SidebarMenuBadge>}
+        </SidebarMenuItem>
     );
 }
 
@@ -96,20 +50,37 @@ export function HomeLayer({ current, cards, onSearch, onCreateProject }: {
     readonly onCreateProject?: () => void;
 })
 {
-    return (
-        <div data-slot="home-layer" className="flex flex-col gap-2.5 px-0.5 pt-1.5">
-            <div className="flex h-7 items-center gap-0.5 px-1">
-                <span className="flex-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{cards === undefined ? "프로젝트" : `프로젝트 · ${cards.length}`}</span>
-                <Button variant="ghost" size="icon-xs" aria-label="찾기" onClick={onSearch} disabled={onSearch === undefined}><Search aria-hidden /></Button>
-                <Button variant="ghost" size="icon-xs" aria-label="프로젝트 만들기" onClick={onCreateProject} disabled={onCreateProject === undefined}><Plus aria-hidden /></Button>
-            </div>
+    const isActive = (card: ProjectCard): boolean => current?.kind === "project" && current.id === card.id;
+    const pinned = (cards ?? []).filter((card) => card.pinned);
+    const rest = (cards ?? []).filter((card) => !card.pinned);
 
-            <ul aria-label="프로젝트" className="flex flex-col gap-2.5">
+    return (
+        <div data-slot="home-layer" className="flex flex-col">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={onCreateProject} disabled={onCreateProject === undefined}>
+                        <Plus aria-hidden />
+                        <span>프로젝트 만들기</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined}>
+                        <Search aria-hidden />
+                        <span className="flex-1">찾기</span>
+                        <kbd aria-hidden className="text-[length:var(--ui-text-xs)] text-muted-foreground">⌘K</kbd>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+
+            {pinned.length === 0 ? null : <NavSection label="고정됨">{pinned.map((card) => <ProjectRow key={card.id} card={card} active={isActive(card)} />)}</NavSection>}
+            <NavSection label="프로젝트">
                 {cards === undefined
-                    ? <PendingCards />
-                    : cards.map((card) => <Card key={card.id} card={card} active={current?.kind === "project" && current.id === card.id} />)}
-            </ul>
-            {cards !== undefined && cards.length === 0 ? <p className="px-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</p> : null}
+                    ? <NavPendingRows />
+                    : rest.map((card) => <ProjectRow key={card.id} card={card} active={isActive(card)} />)}
+                {cards !== undefined && rest.length === 0
+                    ? <SidebarMenuItem className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">{cards.length === 0 ? "아직 프로젝트가 없어요." : "고정하지 않은 프로젝트가 없어요."}</SidebarMenuItem>
+                    : null}
+            </NavSection>
         </div>
     );
 }

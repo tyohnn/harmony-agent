@@ -63,31 +63,21 @@ describe("사이드바의 프로젝트 카드", () =>
     ];
     const cards = projectCards({ projects, sessions });
 
-    it("사이드바에는 프로젝트 카드만 서고, 고정한 것이 먼저, 그다음 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다", () =>
+    it("사이드바에는 프로젝트 줄만 서고, 고정한 것이 먼저, 그다음 세션이 가장 최근에 움직인 차례, 세션이 없으면 이름 차례다", () =>
     {
         expect(cards.map((card) => card.name)).toEqual(["옛 프로젝트", "가을 캠페인", "나중 캠페인", "고요한 프로젝트"]);
     });
 
-    it("카드는 그 프로젝트 세션만 센다: 답을 기다리는 수 · 실행 중인 수(시작하는 중 포함) · 모든 세션 수. DM 과 프로젝트 없는 세션은 세지 않는다", () =>
+    it("줄의 수는 그 프로젝트 세션 가운데 답을 기다리는 것만 센다. DM 과 프로젝트 없는 세션은 세지 않는다", () =>
     {
         const byId = new Map(cards.map((card) => [card.id, card]));
 
-        expect(byId.get("p-1")).toMatchObject({ waiting: 1, running: 1, sessions: 3 });
-        expect(byId.get("p-2")).toMatchObject({ waiting: 0, running: 1, sessions: 1 });
-        expect(byId.get("p-3")).toMatchObject({ waiting: 0, running: 0, sessions: 0 });
+        expect(byId.get("p-1")).toMatchObject({ waiting: 1 });
+        expect(byId.get("p-2")).toMatchObject({ waiting: 0 });
+        expect(byId.get("p-3")).toMatchObject({ waiting: 0 });
     });
 
-    it("부제는 비공개 프로젝트에만 「비공개」이고, 공개 프로젝트와 공개 여부가 없는 옛 프로젝트는 비워 둔다", () =>
-    {
-        expect(cards.map((card) => [card.id, card.subtitle, card.closed])).toEqual([
-            ["p-3", "", false],
-            ["p-1", "", false],
-            ["p-2", "비공개", true],
-            ["p-4", "", false],
-        ]);
-    });
-
-    it("카드의 색은 프로젝트 번호로 정해져 같은 프로젝트는 늘 같은 색이고, 다섯 가지 안에 있다", () =>
+    it("줄의 색은 프로젝트 번호로 정해져 같은 프로젝트는 늘 같은 색이고, 다섯 가지 안에 있다", () =>
     {
         const again = projectCards({ projects: [...projects].reverse(), sessions });
 

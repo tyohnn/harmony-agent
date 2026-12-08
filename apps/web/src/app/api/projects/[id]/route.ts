@@ -4,6 +4,7 @@ import { Option, Schema } from "effect";
 import { coordinatorLines, getProject, projectThreads, updateProject } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
+import { viewOnlyResponse } from "../../_lib/viewOnly";
 
 /** 프로젝트 하나. 스레드 목록과 코디네이터의 대화를 함께 돌려준다 */
 const Patch = Schema.Struct({ name: Schema.optionalKey(Schema.String), pinned: Schema.optionalKey(Schema.Boolean) });
@@ -36,6 +37,11 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
     }
 
     const project = await updateProject((await params).id, body.value, kernel);
+
+    if (project === "view-only")
+    {
+        return viewOnlyResponse("이름을 바꾸거나 고정할");
+    }
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);
 });
