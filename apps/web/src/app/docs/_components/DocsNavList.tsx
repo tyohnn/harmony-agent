@@ -11,7 +11,7 @@ import { DOC_GROUPS, docHref } from "../_lib/nav";
 export function DocsNavList({ active, onNavigate }: { readonly active?: string; readonly onNavigate?: () => void })
 {
     return (
-        <nav aria-label="문서 차례" className="flex flex-col gap-6 text-sm">
+        <nav aria-label="문서 목록" className="flex flex-col gap-6 text-sm">
             {DOC_GROUPS.map((group) => (
                 <div key={group.title} className="flex flex-col gap-1">
                     <h2 className="px-3 pb-1 text-xs font-semibold text-foreground">{group.title}</h2>

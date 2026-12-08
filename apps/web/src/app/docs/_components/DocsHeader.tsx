@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { BookOpen, ExternalLink } from "@os-playground/ui/icons";
+import { ArrowRight, BookOpen } from "@os-playground/ui/icons";
 
 import type { SearchEntry } from "../_lib/load";
 import { DocSearch, DocSearchButton } from "./DocSearch";
@@ -19,7 +19,7 @@ export function DocsHeader({ index }: { readonly index: Promise<ReadonlyArray<Se
                         <BookOpen aria-hidden className="size-4" />
                     </span>
                     <span>harmonybot</span>
-                    <span className="rounded-md border border-border px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Docs</span>
+                    <span className="rounded-md border border-border px-1.5 py-0.5 text-xs font-medium text-muted-foreground">문서</span>
                 </Link>
                 <div className="flex flex-1 justify-center">
                     <Suspense fallback={<DocSearchButton />}>
@@ -27,8 +27,8 @@ export function DocsHeader({ index }: { readonly index: Promise<ReadonlyArray<Se
                     </Suspense>
                 </div>
                 <Link href="/" className="hidden shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground sm:flex">
-                    앱으로 가기
-                    <ExternalLink aria-hidden className="size-3.5" />
+                    홈으로 가기
+                    <ArrowRight aria-hidden className="size-3.5" />
                 </Link>
             </div>
         </header>

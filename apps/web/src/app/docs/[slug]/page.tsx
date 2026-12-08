@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { DocArticle, DocArticlePending } from "../_components/DocArticle";
+import { DocArticle, DocArticleView } from "../_components/DocArticle";
 import { DOC_PAGES, HOME_SLUG, pageOf } from "../_lib/nav";
 
 type Params = Promise<{ slug: string }>;
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { readonly params: Params }):
 export default function DocPageRoute({ params }: { readonly params: Params })
 {
     return (
-        <Suspense fallback={<DocArticlePending />}>
+        <Suspense fallback={<DocArticleView />}>
             <DocLoader params={params} />
         </Suspense>
     );

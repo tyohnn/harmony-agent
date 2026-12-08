@@ -8,7 +8,7 @@ import { loadSearchIndex } from "./_lib/load";
 
 export const metadata: Metadata = {
     title: { default: "개발자 문서", template: "%s · 개발자 문서" },
-    description: "Harmony OS · Higgs · Orbital 의 개념과 쓰는 법",
+    description: "Harmony OS · Higgs · Orbital의 개념과 쓰는 법",
 };
 
 /**

@@ -80,5 +80,5 @@ export async function proxy(request: NextRequest): Promise<NextResponse>
 }
 
 export const config = {
-    matcher: ["/((?!api/|_next/|\\.well-known/workflow/|sandbox|oauth/|connector-logos/|login|no-access|welcome|invite/|p/|drive-preview|docs|favicon\\.ico).*)"],
+    matcher: ["/((?!api/|_next/|\\.well-known/workflow/|sandbox|oauth/|connector-logos/|login|no-access|welcome|invite/|p/|drive-preview|docs(?:/|$)|favicon\\.ico).*)"],
 };

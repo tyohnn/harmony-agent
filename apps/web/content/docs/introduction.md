@@ -4,7 +4,7 @@ Harmony 는 세 제품으로 이루어집니다. 사람과 에이전트가 함�
 Harmony OS | 프로젝트 · 보드 · 세션 · 고용한 에이전트가 사는 에이전틱 OS | /docs/concepts
 Higgs | 턴 하나를 commit 하나로 남기는 에이전트의 드라이브 | /docs/higgs
 Orbital | 고객마다의 서버와 Postgres 로 앱을 세우는 배포 레이어 | /docs/orbital
-빠른 시작 | 저장소 셋을 로컬에서 띄우고 첫 테스트를 돌립니다 | /docs/quickstart
+빠른 시작 | 저장소 셋을 로컬에서 띄우고 첫 테스트를 돌리는 법 | /docs/quickstart
 ```
 
 ## 한 문단으로 보는 Harmony

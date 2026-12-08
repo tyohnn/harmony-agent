@@ -81,7 +81,7 @@ function Heading({ level, id, children }: { readonly level: 2 | 3; readonly id: 
                 : "group mt-8 mb-3 flex scroll-mt-24 items-center gap-2 text-lg font-semibold"}
         >
             {children}
-            <a href={`#${id}`} aria-label="이 제목의 링크" className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
+            <a href={`#${id}`} aria-label={`${plainHeading(textOf(children))} 링크`} className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
                 <LinkIcon aria-hidden className="size-4" />
             </a>
         </Tag>

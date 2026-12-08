@@ -1,7 +1,7 @@
 **Higgs** 는 에이전트가 쓰는 공유 드라이브입니다. sandbox 에 폴더로 mount 되고, 읽기는 필요한 만큼만 받아 오며, 쓰기는 turn 이 끝날 때 commit 하나로 남습니다. Harmony 의 제품 가운데 하나이지만 독립 서비스이고, Harmony OS 는 여러 host 가운데 하나로 API 와 SDK 로 붙습니다.
 
 ```cards
-commit 과 합치기 | 턴 하나가 commit 하나로 남는 차례 | /docs/higgs-commits
+commit과 합치기 | 턴 하나가 commit 하나로 남는 과정 | /docs/higgs-commits
 제안과 드라이브 규칙 | 보호 경로를 건드린 변경을 검토하는 법 | /docs/higgs-proposals
 Harmony 안의 Higgs | 엔진을 WASM 으로 묶어 쓰는 법 | /docs/higgs-in-harmony
 빠른 시작 | 로컬 서버를 띄워 혼자 써 보기 | /docs/quickstart

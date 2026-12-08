@@ -42,11 +42,11 @@ export function DocSearch({ index }: { readonly index: Promise<ReadonlyArray<Sea
     return (
         <>
             <DocSearchButton onClick={() => setOpen(true)} />
-            <CommandDialog open={open} onOpenChange={setOpen} title="문서 검색" description="페이지와 제목을 찾습니다">
+            <CommandDialog open={open} onOpenChange={setOpen} title="문서 검색" description="문서와 소제목에서 찾아요">
                 <Command>
-                    <CommandInput placeholder="무엇을 찾고 있나요?" />
+                    <CommandInput placeholder="예: 도구 권한" />
                     <CommandList>
-                        <CommandEmpty>찾는 문서가 없어요.</CommandEmpty>
+                        <CommandEmpty>찾는 내용이 없어요.</CommandEmpty>
                         {groupsOf(entries).map(([group, pages]) => (
                             <CommandGroup key={group} heading={group}>
                                 {pages.map((page) => (

@@ -41,6 +41,12 @@ describe("문서의 차례", () =>
         expect(pageOf(["board"])?.group).toBe("핵심 개념");
     });
 
+    it("퍼센트 인코딩이 깨진 주소는 던지지 않고 페이지가 아니다", () =>
+    {
+        expect(pageOf(["%E0%A4%A"])).toBeUndefined();
+        expect(pageOf(["%"])).toBeUndefined();
+    });
+
     it("앞뒤 페이지는 그룹을 넘어 이어지고 처음과 끝에는 한쪽이 없다", () =>
     {
         const first = DOC_PAGES[0];

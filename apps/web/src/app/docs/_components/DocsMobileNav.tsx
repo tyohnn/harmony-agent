@@ -17,7 +17,7 @@ export function DocsMobileNav()
 
     return (
         <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger render={<Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="문서 차례 열기" />}>
+            <SheetTrigger render={<Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="문서 목록 열기" />}>
                 <Menu aria-hidden />
             </SheetTrigger>
             <SheetContent side="left" className="w-72 overflow-y-auto">

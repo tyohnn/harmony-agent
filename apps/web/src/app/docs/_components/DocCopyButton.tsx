@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Check, Copy } from "@os-playground/ui/icons";
@@ -10,18 +10,26 @@ export function DocCopyButton({ text }: { readonly text: string })
 {
     const [copied, setCopied] = useState(false);
 
+    useEffect(() =>
+    {
+        if (!copied)
+        {
+            return;
+        }
+
+        const timer = setTimeout(() => setCopied(false), 1500);
+
+        return () => clearTimeout(timer);
+    }, [copied]);
+
     return (
         <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={copied ? "복사했어요" : "코드 복사"}
+            aria-label={copied ? "복사했어요" : "코드 복사하기"}
             onClick={() =>
             {
-                void navigator.clipboard?.writeText(text).then(() =>
-                {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                }).catch(() => undefined);
+                void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined);
             }}
         >
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}

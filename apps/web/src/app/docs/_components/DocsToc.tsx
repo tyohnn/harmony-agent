@@ -6,11 +6,14 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 import type { TocEntry } from "../_lib/headings";
 
+const PENDING: ReadonlyArray<TocEntry> = [];
+
 /**
  * 오른쪽 칸의 「이 페이지에서」. 화면 위쪽에 걸린 제목을 따라 강조가 옮겨 간다.
  * 처음 그릴 때는 첫 제목이 강조되고, 굴리기 시작하면 화면이 지나간 마지막 제목이 강조된다.
+ * 본문을 기다리는 동안(`entries` 가 없다)에는 같은 머리 아래 막대가 선다.
  */
-export function DocsToc({ entries }: { readonly entries: ReadonlyArray<TocEntry> })
+export function DocsToc({ entries = PENDING }: { readonly entries?: ReadonlyArray<TocEntry> })
 {
     const [active, setActive] = useState<string | undefined>(entries[0]?.id);
 
@@ -42,6 +45,17 @@ export function DocsToc({ entries }: { readonly entries: ReadonlyArray<TocEntry>
 
         return () => observer.disconnect();
     }, [entries]);
+
+    if (entries === PENDING)
+    {
+        return (
+            <div className="flex flex-col gap-3 text-sm">
+                <p className="text-xs font-semibold text-foreground">이 페이지에서</p>
+                <span className="h-4 w-32 rounded bg-muted" />
+                <span className="h-4 w-40 rounded bg-muted" />
+            </div>
+        );
+    }
 
     if (entries.length === 0)
     {
