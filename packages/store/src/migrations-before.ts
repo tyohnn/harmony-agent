@@ -14,8 +14,12 @@ const ADDITIVE: ReadonlyArray<string> = [
     "20261209000000_session_task_closure.sql",
 ];
 
-/** `name` 앞의 마이그레이션과, 그 뒤라도 칸을 더하기만 하는 마이그레이션을 차례대로 */
+/** `name` 앞의 마이그레이션과, 그 뒤라도 칸을 더하기만 하는 마이그레이션을 차례대로. 뒤로 미는 것은 `name` 뒤에 온 것뿐이다(앞의 것은 제 차례에 붓는다) */
 export const migrationsBefore = (directory: string, name: string): ReadonlyArray<string> =>
-    readdirSync(directory)
+{
+    const late = (each: string): number => (each >= name && ADDITIVE.includes(each) ? 1 : 0);
+
+    return readdirSync(directory)
         .filter((each) => each.endsWith(".sql") && (each < name || ADDITIVE.includes(each)))
-        .sort((a, b) => (ADDITIVE.includes(a) ? 1 : 0) - (ADDITIVE.includes(b) ? 1 : 0) || a.localeCompare(b));
+        .sort((a, b) => late(a) - late(b) || a.localeCompare(b));
+};
