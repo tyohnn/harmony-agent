@@ -4,7 +4,7 @@ import { kernelFor, type KernelConfig, type KernelEnv } from "../config";
 import { nameFromEmail, type Person } from "../organizations";
 import { ORG_COOKIE, type CookieJar, type SetCookie } from "./cookies";
 import { authSecret, localAuth, type LocalAuth } from "./local";
-import { seedLocalAuth } from "./seed";
+import { seedAccounts, seedLocalAuth } from "./seed";
 import { supabaseAuth, type SupabaseAuth } from "./supabase";
 
 /**
@@ -175,14 +175,14 @@ export const signOut = (jar: CookieJar, kernel: KernelEnv, env: NodeJS.ProcessEn
     return [...session, { name: ORG_COOKIE, value: "", maxAge: 0, httpOnly: true, secure: secureOf(env) }];
 };
 
-/** 서버가 뜰 때 한 번 호출한다. 로컬 어댑터면 시드의 조직 · 계정을 세우고, 맞추기 재료의 포트(`upkeep`)로 보아 이미 선 시드는 건너뛴다(`seed.ts`) */
+/** 서버가 뜰 때 한 번 호출한다. 로컬 어댑터면 시드의 조직 · 계정을 세우고(`LOCAL_SEED=solo` 면 김지수 하나), 맞추기 재료의 포트(`upkeep`)로 보아 이미 선 시드는 건너뛴다(`seed.ts`) */
 export const prepareAuth = async (kernel: KernelEnv, upkeep: UpkeepStore, env: NodeJS.ProcessEnv = process.env): Promise<Authenticator["kind"]> =>
 {
     const auth = authenticator(kernel, env);
 
     if (auth.kind === "local")
     {
-        await seedLocalAuth(kernel, upkeep);
+        await seedLocalAuth(kernel, upkeep, new Date(), seedAccounts(env));
     }
 
     return auth.kind;
