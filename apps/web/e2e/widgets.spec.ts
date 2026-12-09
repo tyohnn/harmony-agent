@@ -1,7 +1,7 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { STATE } from "./auth";
-import { appWidgets, composer, debugMode, idle, send, sendWithApp, transcript } from "./helpers";
+import { appWidgets, composer, debugMode, idle, pressInView, send, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -98,7 +98,7 @@ test.describe("앱 화면 7b", () =>
         })).toBe("막힘");
 
         // 화면이 보낸 요청에는 Origin: null 이 아니라 화면의 출처가 실린다
-        await viewOf(board).getByRole("button", { name: "출처 확인" }).click();
+        await pressInView(viewOf(board).getByRole("button", { name: "출처 확인" }));
         await expect(viewOf(board).getByRole("status")).toHaveText(`출처 · ${BOARD_ORIGIN}`);
 
         // 다른 앱 · 다른 프레임의 화면은 저장소를 나눠 쓰지 않는다
@@ -118,16 +118,16 @@ test.describe("앱 화면 7b", () =>
         // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 실행되는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
         const first = (await list.getByRole("listitem").first().getByRole("button").first().textContent()) ?? "";
 
-        await list.getByRole("button", { name: "자세히 보기" }).click();
+        await pressInView(list.getByRole("button", { name: "자세히 보기" }));
         await expect(modal).toBeVisible();
 
         const inside = viewOf(modal);
 
         await expect(inside.getByRole("heading")).toHaveText(`자세히 보는 중이에요 · ${first}`);
-        await inside.getByRole("button", { name: "닫기" }).click();
+        await pressInView(inside.getByRole("button", { name: "닫기" }));
         await expect(modal).toHaveCount(0);
 
-        await list.getByRole("button", { name: "자세히 보기" }).click();
+        await pressInView(list.getByRole("button", { name: "자세히 보기" }));
         await expect(modal).toBeVisible();
         await modal.getByRole("button", { name: "닫기" }).last().click();
         await expect(modal).toHaveCount(0);
@@ -180,7 +180,7 @@ test.describe("앱 화면 7b", () =>
         {
             (window as Window & { e2eMark?: string }).e2eMark = "kept";
         });
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
 
@@ -240,7 +240,7 @@ test.describe("앱 화면 7b", () =>
         // ⚠ 핀은 댓글 모드를 켠 동안만 화면에 보낸다(2a). 두 번째 탭도 대화 안 도구 줄에서 켜 둔다
         await widgets(second).nth(1).getByRole("toolbar").getByRole("button", { name: "댓글", exact: true }).click();
         await page.bringToFront();
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
         const view = viewOf(overlay);
@@ -256,7 +256,7 @@ test.describe("앱 화면 7b", () =>
         // 댓글 모드에서 카드를 누르면 화면 본래의 누름 대신 그 곁에 댓글 칸이 뜬다
         const box = await card.boundingBox();
 
-        await card.click({ position: { x: 20, y: 10 } });
+        await pressInView(card, { position: { x: 20, y: 10 } });
 
         const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
 
@@ -306,7 +306,7 @@ test.describe("앱 화면 7b", () =>
 
         // 댓글을 끄면 카드를 눌러도 칸이 뜨지 않는다
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
-        await card.click({ position: { x: 20, y: 10 } });
+        await pressInView(card, { position: { x: 20, y: 10 } });
         await expect(draft).toHaveCount(0);
     });
 
@@ -318,14 +318,14 @@ test.describe("앱 화면 7b", () =>
         await idle(page);
         await expect(widgets(page)).toHaveCount(2);
 
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
         const card = viewOf(overlay).getByRole("listitem").filter({ hasText: "우유 사기" }).first();
 
         await expect(card).toBeVisible();
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
-        await card.click({ position: { x: 20, y: 10 } });
+        await pressInView(card, { position: { x: 20, y: 10 } });
 
         // 「@하」까지 적으면 이 세션의 에이전트를 채우는 단추가 선다
         const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });

@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, composer, idle, sendWithApp } from "./helpers";
+import { appWidgets, composer, idle, pressInView, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -61,7 +61,7 @@ test.describe("ChatGPT 확장", () =>
         await expect(listStatus).toHaveAttribute("data-widget-session", /^ws_/);
         expect(await boardStatus.getAttribute("data-widget-session")).not.toBe(await listStatus.getAttribute("data-widget-session"));
 
-        await list.getByRole("button", { name: "새로 고침" }).click();
+        await pressInView(list.getByRole("button", { name: "새로 고침" }));
         await expect(listStatus).toHaveText(/^보드를 새로 읽었어요 · 카드 \d+개$/);
         expect(await listStatus.getAttribute("data-call-session")).toBe(await listStatus.getAttribute("data-widget-session"));
 
@@ -84,7 +84,7 @@ test.describe("ChatGPT 확장", () =>
         const sessionUrl = page.url();
         const trusted = page.waitForEvent("popup");
 
-        await list.getByRole("button", { name: "결제 열기" }).click();
+        await pressInView(list.getByRole("button", { name: "결제 열기" }));
 
         const checkout = await trusted;
 
@@ -94,14 +94,14 @@ test.describe("ChatGPT 확장", () =>
 
         const confirm = page.locator('[data-slot="widget-link-confirm"]');
 
-        await list.getByRole("button", { name: "도움말 열기" }).click();
+        await pressInView(list.getByRole("button", { name: "도움말 열기" }));
         await expect(confirm).toBeVisible();
         await expect(confirm.getByRole("heading")).toHaveText("이 링크를 열까요?");
         await expect(confirm).toContainText("https://example.org/help");
         await confirm.getByRole("button", { name: "닫기" }).last().click();
         await expect(confirm).toHaveCount(0);
 
-        await list.getByRole("button", { name: "도움말 열기" }).click();
+        await pressInView(list.getByRole("button", { name: "도움말 열기" }));
 
         const asked = page.waitForEvent("popup");
 
@@ -117,7 +117,7 @@ test.describe("ChatGPT 확장", () =>
     {
         await stubOutside(page);
         await open(page);
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
         const inside = viewOf(overlay);
@@ -135,13 +135,13 @@ test.describe("ChatGPT 확장", () =>
         await app.close();
 
         await expect(overlay.getByRole("button", { name: "뒤로" })).toHaveCount(0);
-        await inside.getByRole("button", { name: "우유 사기" }).click();
+        await pressInView(inside.getByRole("button", { name: "우유 사기" }));
         await expect(inside.getByRole("heading", { name: "카드 · 우유 사기" })).toBeVisible();
         await overlay.getByRole("button", { name: "뒤로" }).click();
         await expect(inside.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
         await expect(overlay.getByRole("button", { name: "뒤로" })).toHaveCount(0);
 
-        await inside.getByRole("button", { name: "우유 사기" }).click();
+        await pressInView(inside.getByRole("button", { name: "우유 사기" }));
         await expect(inside.getByRole("heading", { name: "카드 · 우유 사기" })).toBeVisible();
         // 창이 화면 안의 이동을 기록에 업로드한 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
         await expect(overlay.getByRole("button", { name: "뒤로" })).toBeVisible();
@@ -166,7 +166,7 @@ test.describe("ChatGPT 확장", () =>
         const filesBox = await files.boundingBox();
         const stageBox = await stage.boundingBox();
 
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
         const inside = viewOf(overlay);

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, idle, pressInView, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -117,7 +117,7 @@ test.describe("앱", () =>
         // 화면의 단추가 앱의 도구를 모델 없이 호출하고 그 답을 그린다. 끝낸 카드는 화면 상태로 저장된다
         const saved = page.waitForResponse((response) => response.url().includes("/widgets/") && response.request().postData()?.includes("\"state\"") === true);
 
-        await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+        await pressInView(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
         await expect(boardView.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
         await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝냄" })).toBeDisabled();
         expect((await saved).status()).toBe(204);
@@ -130,7 +130,7 @@ test.describe("앱", () =>
         expect(served.legacy).toBe(eras.legacy);
 
         // 화면만 호출하는 도구(visibility: app)가 창이 실어 준 키로 읽기 API 를 호출해 대화를 읽는다
-        await boardView.getByRole("button", { name: "대화 읽기" }).click();
+        await pressInView(boardView.getByRole("button", { name: "대화 읽기" }));
         await expect(boardView.getByRole("status")).toContainText(`· ${PROMPT}`);
 
         // 저장한 상태가 DB 를 지나 이벤트(app.state)로 돌아와 대화를 다시 접어도 화면은 다시 뜨지 않는다
@@ -142,7 +142,7 @@ test.describe("앱", () =>
         expect(await markOf(listFrame)).toBe("list");
 
         // window.openai 화면의 단추가 사람 대신 말을 보낸다. 새 턴의 이벤트가 와도 두 화면은 다시 뜨지 않는다
-        await listView.getByRole("button", { name: "정리 부탁하기" }).click();
+        await pressInView(listView.getByRole("button", { name: "정리 부탁하기" }));
         await expect(listView.getByRole("status")).toHaveText("정리를 부탁했어요.");
         await expect(transcript(page).getByText(FOLLOW_UP, { exact: true })).toBeVisible();
         await idle(page);
@@ -151,7 +151,7 @@ test.describe("앱", () =>
         await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝냄" })).toBeDisabled();
 
         // 크게 보기는 화면이 받는다고 적은 방식만 단추로 세운다(본보기 앱은 셋 다 적었다)
-        await boardView.getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(boardView.getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
 

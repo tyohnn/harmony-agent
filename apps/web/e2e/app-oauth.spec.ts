@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { appWidgets, idle, sendWithApp } from "./helpers";
+import { appWidgets, idle, pressInView, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -109,7 +109,7 @@ test.describe("앱 연결", () =>
             // 화면의 단추가 호출한 도구(쓰는 도구라 cards.write 가 있어야 한다)가 토큰을 싣고 지켜지는 자리를 지난다
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
-            await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await pressInView(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
             await expect(boardView.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before + 1);
             await page.screenshot({ path: test.info().outputPath("apps-oauth.png") });
@@ -165,7 +165,7 @@ test.describe("앱 연결", () =>
             await expect(connect).toHaveCount(0);
 
             // 도전을 실은 도구(대화 읽기)는 401 과 같은 처리기를 지나 그 화면 아래에 연결을 맺는 길이 선다
-            await boardView.getByRole("button", { name: "대화 읽기" }).click();
+            await pressInView(boardView.getByRole("button", { name: "대화 읽기" }));
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
             await expect(connect).toContainText("미연결");
             await expect(connect.getByRole("button", { name: "커넥터 열기" })).toBeVisible();
@@ -173,7 +173,7 @@ test.describe("앱 연결", () =>
             // oauth2 만 적은 도구(끝내기)는 연결하지 않았으면 앱 서버에 보내지 않는다
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
-            await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await pressInView(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
             await expect(boardView.getByRole("status")).toHaveText("카드를 끝내지 못했어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
             await page.screenshot({ path: test.info().outputPath("apps-mixed-connect.png") });
@@ -183,7 +183,7 @@ test.describe("앱 연결", () =>
 
             const again = viewOf(widgets(page).nth(1));
 
-            await again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await pressInView(again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
             await expect(again.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before + 1);
 
@@ -231,14 +231,14 @@ test.describe("앱 연결", () =>
             const before = (await stats(request)).authorized.complete_card ?? 0;
 
             // cards.write 를 적은 도구(끝내기)는 앱에 보내지 않고, 연결은 연결됨 그대로 권한 더 받기로 가는 길이 선다
-            await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await pressInView(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
             await expect(boardView.getByRole("status")).toHaveText("카드를 끝내지 못했어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
             await expect(connect).toContainText("연결됨");
             await expect(connect).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
 
             // 같은 연결의 다른 도구(대화 읽기)는 그대로 토큰으로 호출된다
-            await boardView.getByRole("button", { name: "대화 읽기" }).click();
+            await pressInView(boardView.getByRole("button", { name: "대화 읽기" }));
             await expect(boardView.getByRole("status")).toContainText("대화에서 메시지");
             await page.screenshot({ path: test.info().outputPath("apps-scope-blocked.png") });
 
@@ -259,7 +259,7 @@ test.describe("앱 연결", () =>
 
             const again = viewOf(widgets(page).last());
 
-            await again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await pressInView(again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }));
             await expect(again.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
             expect((await stats(request)).authorized.complete_card ?? 0).toBe(before + 1);
         }

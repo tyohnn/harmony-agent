@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
-import { appWidgets, sendWithApp, idle } from "./helpers";
+import { appWidgets, idle, pressInView, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -58,7 +58,7 @@ test.describe("앱 화면의 공유", () =>
     {
         // ⚠ 이 화면은 「나」 혼자인 비공개 프로젝트에 섰다. 조직보다 좁은 자리의 화면이라 공유하려면 한 번 더 확인한다
         await open(page);
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await pressInView(viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }));
 
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
 

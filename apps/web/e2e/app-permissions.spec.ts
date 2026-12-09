@@ -1,7 +1,7 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import JSZip from "jszip";
 
-import { appWidgets, idle, openProject } from "./helpers";
+import { appWidgets, idle, openProject, pressInView } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -111,7 +111,7 @@ test.describe("앱에게 더 주기", () =>
         await expect(view.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
         // 3. 메모리: 앱은 에이전트 메모리를 읽기만 한다. 쓰려 하면 해요체로 거절된다(보안 리뷰 2026-11-06, 정리기와 조직 소유자만 고친다)
-        await view.getByRole("button", { name: "취향 기억하기" }).click();
+        await pressInView(view.getByRole("button", { name: "취향 기억하기" }));
         await expect(view.getByRole("status")).toHaveText(AGENT_MEMORY_LOCKED);
 
         const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string }> };
@@ -120,7 +120,7 @@ test.describe("앱에게 더 주기", () =>
 
         // 4. 드라이브: 고용한 에이전트가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 버전의 쓴 이는 앱이다. 「지금 실행」은 고용한 에이전트의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)
-        await view.getByRole("button", { name: "드라이브에 저장" }).click();
+        await pressInView(view.getByRole("button", { name: "드라이브에 저장" }));
         await expect(view.getByRole("status")).toHaveText(`「장보기 ${stamp}」에 카드 목록을 저장했어요.`);
 
         const file = (await (await request.get(`/api/drive/file?space=${encodeURIComponent(`project:${project.id}`)}&path=${encodeURIComponent("할-일-카드.md")}`)).json()) as { readonly content: string; readonly by: string };
@@ -129,11 +129,11 @@ test.describe("앱에게 더 주기", () =>
         expect(file.content).toContain("우유 사기");
 
         // 5. 알림: 받은편지함에 앱의 이름으로 선다
-        await view.getByRole("button", { name: "사람들에게 알리기" }).click();
+        await pressInView(view.getByRole("button", { name: "사람들에게 알리기" }));
         await expect(view.getByRole("status")).toHaveText("사람들에게 알렸어요.");
 
         // 6. 설치할 때 끈 권한은 해요체 거절로 돌아온다
-        await view.getByRole("button", { name: "내일 재실행" }).click();
+        await pressInView(view.getByRole("button", { name: "내일 재실행" }));
         await expect(view.getByRole("status")).toHaveText(SCHEDULE_DENIED);
 
         await page.goto("/inbox");
@@ -161,7 +161,7 @@ test.describe("앱에게 더 주기", () =>
 
         await page.goto(`/sessions/${started.id}`);
         await idle(page);
-        await viewOf(board(page)).getByRole("button", { name: "취향 기억하기" }).click();
+        await pressInView(viewOf(board(page)).getByRole("button", { name: "취향 기억하기" }));
         await expect(viewOf(board(page)).getByRole("status")).toHaveText(MEMORY_DENIED);
 
         // 8. 개발자 기록은 이 세션을 싣되 사람과 에이전트를 가명으로 적고, 화면이 호출한 도구와 거절된 API 를 센다

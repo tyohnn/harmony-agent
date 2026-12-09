@@ -316,3 +316,48 @@ export const openProject = async (
  */
 export const serverActionDone = (page: Page): Promise<unknown> =>
     page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
+
+/**
+ * 화면(앱의 다른 출처 iframe) 안을 누른다. 누름이 화면에 닿지 않고 창의 iframe 에 떨어졌으면 다시 누른다.
+ *
+ * ⚠ 화면은 다른 출처라 브라우저가 따로 그린다. 창이 화면의 높이를 바꾸거나 화면을 옮긴 직후에는 브라우저가 누름을 화면이 아니라 창의 iframe 에
+ *    넘긴다. Playwright 는 iframe 안의 단추가 멈췄는지만 보므로 이것을 모르고, 누름이 사라져 화면이 아무것도 하지 않는다(부하가 크면 실행마다 하나쯤).
+ * ⚠ 다시 누르는 것은 창이 iframe 에서 누름을 받았을 때뿐이다. 화면에 닿은 누름은 다시 누르지 않으므로 같은 일이 두 번 실행되지 않는다.
+ */
+export const pressInView = async (target: Locator, options: { readonly position?: { readonly x: number; readonly y: number } } = {}): Promise<void> =>
+{
+    const page = target.page();
+
+    for (let attempt = 1; ; attempt += 1)
+    {
+        await page.evaluate(() =>
+        {
+            const flags = document.documentElement.dataset;
+
+            flags.e2eLostPress = "false";
+
+            if (flags.e2eWatchPress !== "true")
+            {
+                flags.e2eWatchPress = "true";
+                document.addEventListener("pointerdown", (event) =>
+                {
+                    if (event.target instanceof HTMLIFrameElement)
+                    {
+                        document.documentElement.dataset.e2eLostPress = "true";
+                    }
+                }, true);
+            }
+        });
+        await target.click(options);
+
+        if (await page.evaluate(() => document.documentElement.dataset.e2eLostPress) !== "true")
+        {
+            return;
+        }
+
+        if (attempt === 5)
+        {
+            throw new Error("화면 안을 다섯 번 눌렀지만 누름이 화면에 닿지 않았습니다");
+        }
+    }
+};
