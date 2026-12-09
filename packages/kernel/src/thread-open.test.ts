@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { blankConfig, type ChannelScope } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelInfo, openOwnThreads } from "./channel-context";
+import { channelInfo } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
-import { channelFeed, postToChannel, replyInThread } from "./channels";
+import { channelFeed, postToChannel } from "./channels";
 import type { KernelConfig } from "./config";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
@@ -16,10 +16,12 @@ import type { ToolOutcome } from "./system-tools/registry";
 import { systemToolNames } from "./system-tools/turn";
 import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
+import { sendMessage } from "./turns";
 
 /**
  * 스레드를 여는 도구는 `thread.open` 하나다(2026-11-11, `docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
  * 맡을 이를 비우면 호출한 에이전트 자신의 스레드이고, 채우면 그 구성원 에이전트에게 맡긴다. 코디네이터의 채널 세션에서만 연다(DM 은 2026-11-17 에 걷었다). 녹화를 재생해 턴을 실행한다.
+ * 2026-12-09 부터 스레드는 뿌리 메시지 없이 프로젝트에 바로 서는 일하는 세션이고, 도구가 돌려주는 `thread` 는 그 세션의 번호다.
  *
  * 마케팅 프로젝트: 팀장(코디네이터) · 카피.
  */
@@ -102,30 +104,35 @@ afterAll(() =>
     }
 });
 
+/** 그 프로젝트에서 그 에이전트의 끝나지 않은 자기 스레드(채널 세션이 아닌 일하는 세션)의 수(INV-AGENT-03) */
+const openOwn = async (scope: ChannelScope, instanceId: string): Promise<number> =>
+    (await config.store.listSessions(config.tenantId, { projectId: scope.projectId, instanceId })).filter((session) => session.header.channel === undefined && session.closure === undefined).length;
+
 describe("채널에서 여는 스레드", () =>
 {
-    let ownRoot = "";
     let ownSession = "";
 
-    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 호출하면 본문에 제목이 뿌리 메시지로 서고, 그 아래 코디네이터 자신의 스레드 세션이 선다 — 채널 세션은 바로 다음 메시지를 받는다", async () =>
+    it("코디네이터가 채널 세션에서 thread.open 을 맡을 이 없이 호출하면 본문에는 아무것도 남지 않고 제목을 단 코디네이터 자신의 스레드가 프로젝트에 선다 — 채널 세션은 바로 다음 메시지를 받는다", async () =>
     {
         const channel = await humanTurn();
+        const before = (await config.store.listChannelMessages(config.tenantId, project())).length;
         const outcome = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: channel, instanceId: cast.lead }, config);
 
-        ownRoot = String(data(outcome).messageId ?? "");
-        ownSession = String(data(outcome).sessionId ?? "");
+        ownSession = String(data(outcome).thread ?? "");
 
-        const [root, record] = await Promise.all([config.store.getChannelMessage(config.tenantId, ownRoot), config.store.getSession(config.tenantId, ownSession)]);
+        const record = await config.store.getSession(config.tenantId, ownSession);
 
-        expect(outcome).toMatchObject({ ok: true, data: { title: "표지 손보기" } });
-        expect(root).toMatchObject({ author: { type: "instance", instanceId: cast.lead }, text: "표지 손보기" });
-        expect(record).toMatchObject({ instanceId: cast.lead, threadId: ownRoot });
+        expect(outcome).toMatchObject({ ok: true, data: { title: "표지 손보기", thread: ownSession } });
+        expect(await config.store.listChannelMessages(config.tenantId, project())).toHaveLength(before);
+        expect(record).toMatchObject({ instanceId: cast.lead, projectId, title: "표지 손보기" });
+        expect(record?.threadId).toBeUndefined();
+        expect(record?.header.channel).toBeUndefined();
         expect(ownSession).not.toBe(channel);
         expect(live().get(channel)?.turn).toBeUndefined();
         expect(await saidIn(ownSession)).toEqual(["표지 고쳐 줘"]);
     });
 
-    it("코디네이터의 자기 스레드가 thread.done 으로 끝난 턴이 지나면 채널 세션에 결과와 마지막 답이 알림으로 간다. 채널 세션이 직접 끝낸 스레드는 지금처럼 알리지 않는다", async () =>
+    it("코디네이터의 자기 스레드가 thread.done 으로 끝난 턴이 지나면 채널 세션에 그 세션과 결과 · 마지막 답이 알림으로 간다. 채널 세션이 직접 끝낸 스레드는 지금처럼 알리지 않는다", async () =>
     {
         const channel = await leadSession();
 
@@ -134,22 +141,22 @@ describe("채널에서 여는 스레드", () =>
 
         const notes = (await eventsOf(channel)).filter((event) => event.kind === "channel.noted");
 
-        expect(notes).toEqual([expect.objectContaining({ threadId: ownRoot, agent: "팀장", result: "표지를 고쳤어요", reply: "고쳤어요" })]);
-        expect((await channelFeed(project(), config))?.posts.find((post) => post.id === ownRoot)?.threads.map((thread) => thread.sessionId)).toEqual([ownSession]);
+        expect(notes).toEqual([expect.objectContaining({ sessionId: ownSession, agent: "팀장", result: "표지를 고쳤어요", reply: "고쳤어요" })]);
+        expect((await channelFeed(project(), config))?.sessions.map((line) => line.sessionId)).toContain(ownSession);
         // ⚠ 채널 세션은 스레드를 끝내는 도구를 받지 않는다. 그래서 채널 세션이 연 차례로는 끝남도 알림도 서지 않는다
         expect(await systemToolNames(channel, cast.lead, config)).not.toContain("mcp__os__thread_done");
     });
 
-    it("코디네이터의 자기 스레드에 사람이 답하면 그 스레드 세션이 받는다. 채널 세션으로 가지 않는다", async () =>
+    it("끝난 자기 스레드에 사람이 이어 말하면 그 스레드가 다시 열려 그 세션이 받는다. 채널 세션으로 가지 않는다", async () =>
     {
         const channel = await leadSession();
         await settle(channel);
         const before = await saidIn(channel);
-        const replied = await replyInThread(ownRoot, { text: "조금 더 볼게" }, config);
 
+        expect(await sendMessage(ownSession, { text: "조금 더 볼게" }, config)).not.toBe("missing");
         await settle(ownSession);
 
-        expect(replied).toEqual({ kind: "continued", sessionId: ownSession });
+        expect((await config.store.getSession(config.tenantId, ownSession))?.closure).toBeUndefined();
         expect(await saidIn(ownSession)).toEqual(["표지 고쳐 줘", "조금 더 볼게"]);
         expect(await saidIn(channel)).toEqual(before);
     });
@@ -164,16 +171,17 @@ describe("채널에서 여는 스레드", () =>
         expect(await threadOpen.call({ title: "다음 일", brief: "표지 고쳐 줘" }, { sessionId: channel, instanceId: cast.lead }, config)).toMatchObject({ ok: false });
     });
 
-    it("맡을 이를 주면 지금처럼 그 구성원의 스레드가 서고 본문에는 「@구성원 제목」이 선다", async () =>
+    it("맡을 이를 주면 그 구성원의 스레드가 제목을 달고 프로젝트에 서고, 본문에는 아무것도 남지 않는다", async () =>
     {
         const channel = await leadSession();
+        const before = (await config.store.listChannelMessages(config.tenantId, project())).length;
         const outcome = await threadOpen.call({ title: "가을 카피", brief: "가을 카피를 써 줘", member: "카피" }, { sessionId: channel, instanceId: cast.lead }, config);
-        const root = await config.store.getChannelMessage(config.tenantId, String(data(outcome).messageId ?? ""));
-        const record = await config.store.getSession(config.tenantId, String(data(outcome).sessionId ?? ""));
+        const record = await config.store.getSession(config.tenantId, String(data(outcome).thread ?? ""));
 
         expect(outcome).toMatchObject({ ok: true, data: { member: "카피" } });
-        expect(root).toMatchObject({ author: { type: "instance", instanceId: cast.lead }, text: "@카피 가을 카피" });
-        expect(record).toMatchObject({ instanceId: cast.copy, threadId: root?.id });
+        expect(await config.store.listChannelMessages(config.tenantId, project())).toHaveLength(before);
+        expect(record).toMatchObject({ instanceId: cast.copy, projectId, title: "가을 카피", header: { prompt: "가을 카피를 써 줘" } });
+        expect(record?.threadId).toBeUndefined();
     });
 
     it("thread.open 은 코디네이터의 채널 세션에만 준다. 스레드 세션과 구성원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>
@@ -225,7 +233,7 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
         const channel = await turnIn(scope);
         const caller = { sessionId: channel, instanceId: lead };
         const delegated = await threadOpen.call({ title: "가을 카피", brief: "가을 카피를 써 줘", member: "영업카피" }, caller, config);
-        const sessions = [String(data(delegated).sessionId ?? "")];
+        const sessions = [String(data(delegated).thread ?? "")];
 
         expect(delegated).toMatchObject({ ok: true, data: { member: "영업카피" } });
 
@@ -234,41 +242,42 @@ describe("끝나지 않은 자기 스레드의 상한(2026-11-11)", () =>
             const outcome = await threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config);
 
             expect(outcome).toMatchObject({ ok: true });
-            sessions.push(String(data(outcome).sessionId ?? ""));
+            sessions.push(String(data(outcome).thread ?? ""));
         }
 
         await settle(...sessions);
 
-        const before = (await config.store.listChannelMessages(config.tenantId, scope)).length;
+        const before = (await config.store.listSessions(config.tenantId, { projectId: scope.projectId })).length;
 
+        expect(await openOwn(scope, lead)).toBe(3);
         expect(await threadOpen.call({ title: "넷", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
-        expect(await config.store.listChannelMessages(config.tenantId, scope)).toHaveLength(before);
+        expect(await config.store.listSessions(config.tenantId, { projectId: scope.projectId })).toHaveLength(before);
 
         const more = await threadOpen.call({ title: "겨울 카피", brief: "가을 카피를 써 줘", member: "영업카피" }, caller, config);
 
-        await settle(String(data(more).sessionId ?? ""));
+        await settle(String(data(more).thread ?? ""));
 
         expect(more).toMatchObject({ ok: true, data: { member: "영업카피" } });
     });
 
-    it("끝났다가 사람이 답해 다시 열린 자기 스레드는 다시 센다", async () =>
+    it("끝났다가 사람이 이어 말해 다시 열린 자기 스레드는 다시 센다", async () =>
     {
-        // thread.done 으로 끝난 스레드는 세지 않다가, 사람이 답해 다시 열리면 센다
+        // thread.done 으로 끝난 스레드는 세지 않다가, 사람이 이어 말해 다시 열리면 센다
         const { lead, scope } = await staff("디자인");
         const channel = await turnIn(scope);
         const caller = { sessionId: channel, instanceId: lead };
         const done = await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, caller, config);
         const open = await Promise.all(["하나", "둘"].map(async (title) => threadOpen.call({ title, brief: "조금 더 볼게" }, caller, config)));
 
-        await settle(String(data(done).sessionId ?? ""), ...open.map((outcome) => String(data(outcome).sessionId ?? "")));
+        await settle(String(data(done).thread ?? ""), ...open.map((outcome) => String(data(outcome).thread ?? "")));
         await vi.waitFor(async () => expect((await saidIn(channel)).at(-1)).toBe(WAKE_TEXT));
         await settle(channel);
         await turnIn(scope);
 
-        expect(await openOwnThreads(scope, lead, config)).toBe(2);
-        expect(await replyInThread(String(data(done).messageId ?? ""), { text: "조금 더 볼게" }, config)).toMatchObject({ kind: "continued" });
-        await settle(String(data(done).sessionId ?? ""));
-        expect(await openOwnThreads(scope, lead, config)).toBe(3);
+        expect(await openOwn(scope, lead)).toBe(2);
+        expect(await sendMessage(String(data(done).thread ?? ""), { text: "조금 더 볼게" }, config)).not.toBe("missing");
+        await settle(String(data(done).thread ?? ""));
+        expect(await openOwn(scope, lead)).toBe(3);
         expect(await threadOpen.call({ title: "셋", brief: "조금 더 볼게" }, caller, config)).toEqual({ ok: false, message: LIMITED });
     });
 });

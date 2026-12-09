@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, sameChannel, threadOpenPlan, threadReplyOf, withoutMention, type ChannelScope } from "./channel";
+import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, replyOf, routeOf, sameChannel, threadOpenPlan, threadReplyOf, withoutMention, type ChannelScope } from "./channel";
 
 const AT = "2026-11-05T00:00:00.000Z";
 
@@ -179,7 +179,7 @@ describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
         expect(threadOpenPlan({ member: true, byPerson: false, openOwn: 0 })).toEqual({ kind: "delegate" });
     });
 
-    it("시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", () =>
+    it("INV-AGENT-03 시스템이 실행한 턴에서는 맡을 이 없는 thread.open 을 거절한다 — 스레드 끝 → 실행하기 → 새 스레드의 고리가 사람 없이 실행되지 않는다", () =>
     {
         expect(threadOpenPlan({ member: false, byPerson: false, openOwn: 0 })).toEqual({ kind: "refused", reason: "woken" });
     });
@@ -190,5 +190,22 @@ describe("스레드를 여는 thread.open 의 판정(2026-11-11)", () =>
         expect(threadOpenPlan({ member: false, byPerson: true, openOwn: OWN_THREAD_LIMIT - 1 })).toEqual({ kind: "own" });
         expect(threadOpenPlan({ member: false, byPerson: true, openOwn: OWN_THREAD_LIMIT })).toEqual({ kind: "refused", reason: "limit" });
         expect(threadOpenPlan({ member: true, byPerson: true, openOwn: OWN_THREAD_LIMIT + 2 })).toEqual({ kind: "delegate" });
+    });
+});
+
+describe("끝나지 않은 자기 세션의 수(2026-12-09)", () =>
+{
+    it("끝나지 않은 자기 세션만 센다. 채널 세션 · 끝난 세션 · 다른 에이전트의 세션은 세지 않고, 끝났다가 다시 열린 세션은 다시 센다", () =>
+    {
+        const mine = { instanceId: "h", channelSession: false, closed: false };
+
+        expect(ownOpenSessions([
+            mine,
+            { ...mine, channelSession: true },
+            { ...mine, closed: true },
+            { ...mine, instanceId: "copy" },
+            {},
+        ].map((each) => ({ channelSession: false, closed: false, ...each })), "h")).toBe(1);
+        expect(ownOpenSessions([mine, { ...mine, closed: false }], "h")).toBe(2);
     });
 });

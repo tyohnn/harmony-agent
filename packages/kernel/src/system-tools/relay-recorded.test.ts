@@ -1,23 +1,15 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { blankConfig } from "@os-playground/agents";
 import { decodeRecording, fold, splitTurns, type Recording, type SessionEvent } from "@os-playground/session";
 import { Result, Schema } from "effect";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { channelInfo } from "../channel-context";
-import { channelSession } from "../channel-session";
-import { postToChannel } from "../channels";
-import { findRoot, localConfig } from "../config";
-import { createAgent, hire } from "../instances";
+import { findRoot } from "../config";
 import { createNormalizer } from "../normalize";
-import { forgetSessions, live } from "../registry";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
-import { ledProjectInLedger } from "../testing/fixtures";
 import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
@@ -35,9 +27,6 @@ import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
  * ⚠ 녹화를 다시 뜨면 아래의 도구 호출 턴 · 비용 · 글이 바뀔 수 있다. 그때는 새 녹화를 보고 고친다.
  */
 const FILES = { copy: "20261105-101839.jsonl", day: "20261105-101844.jsonl", research: "20261105-101852.jsonl" } as const;
-
-// ⚠ 옛 이벤트 녹화의 재생을 잰다. 테이프(`recordings/channel-relay`)가 같은 말로 세션을 가로채지 않게 테이프 길을 끈다(2026-11-10)
-vi.stubEnv("KERNEL_TURN_PROXY", "off");
 
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/homes/test", root };
@@ -88,14 +77,6 @@ const researchEvents = eventsOf(recordings.research);
 const send = callsOf(copyEvents).find((call) => call.name === "mcp__os__coordinator_send");
 const forward = callsOf(dayEvents).find((call) => call.name === "mcp__os__thread_send");
 const open = callsOf(dayEvents).find((call) => call.name === "mcp__os__thread_open");
-
-const scratch = mkdtempSync(join(tmpdir(), "kernel-relay-recorded-"));
-
-afterAll(() =>
-{
-    forgetSessions();
-    rmSync(scratch, { recursive: true, force: true });
-});
 
 describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네이터의 채널 세션이 다른 팀원에게 넘긴다", () =>
 {
@@ -173,44 +154,5 @@ describe("실물 녹화 · 팀원이 코디네이터에게 전하고 코디네�
                 }
             }
         }
-    });
-
-    it("재생으로 같은 말을 남기면 카피의 스레드가 coordinator_send 의 처리기를 다시 호출해 지금의 팀장의 채널 세션을 열고, 그 세션이 이 녹화를 찾아 thread_open · thread_send 를 다시 낸다", async () =>
-    {
-        vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
-        vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
-
-        const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
-        const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
-        const lead = await deploy("팀장");
-        const copy = await deploy("카피");
-        const research = await deploy("리서처");
-        // ⚠ 뜰 때는 팀 채널이었다. 팀을 걷어(2026-11-20) 같은 구성의 프로젝트 채널에서 재생한다. 재생은 말로 녹화를 찾으므로 채널의 종류와 상관없다
-        const scope = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: lead, invitees: [copy, research] }) } as const;
-
-        const posted = await postToChannel(scope, { text: `@카피 ${recordings.copy.header.prompt}` }, config);
-        const copySession = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-        const replayed = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(sessionId)?.events.map((timed) => timed.event) ?? [];
-
-        await vi.waitFor(() => expect(replayed(copySession).some((event) => event.kind === "session.finished")).toBe(true));
-
-        const info = await channelInfo(scope, config);
-        const day = info === undefined ? undefined : await channelSession(info, config);
-        // ⚠ 카피의 턴이 끝나면 그 알림으로 채널 세션이 한 번 더 실행된다. 여기서는 카피가 전한 말로 연 첫 턴만 본다
-        const firstTurn = (): ReadonlyArray<SessionEvent> =>
-        {
-            const events = replayed(day?.id ?? "");
-            const end = events.findIndex((event) => event.kind === "session.finished");
-
-            return end < 0 ? events : events.slice(0, end + 1);
-        };
-
-        await vi.waitFor(() => expect(replayed(day?.id ?? "").some((event) => event.kind === "session.finished")).toBe(true));
-        vi.unstubAllEnvs();
-
-        expect(day).toMatchObject({ instanceId: lead, header: { channel: { key: `project:${scope.projectId}` } } });
-        expect(firstTurn()[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "" } });
-        expect(firstTurn().filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
-        expect(fold(replayed(copySession)).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain("팀장에게 전했어요");
     });
 });

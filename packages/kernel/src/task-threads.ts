@@ -9,8 +9,7 @@ import {
 import type { SpeakerRef } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
-import { reopenRootSessions } from "./root-sessions";
-import { reportUp, settleThread } from "./task-reports";
+import { reopenTaskSessions, reportUp, settleThread } from "./task-reports";
 import { openTaskThread, type TaskThread } from "./task-thread-open";
 import { runAssignee } from "./task-unblock";
 
@@ -42,7 +41,7 @@ export const afterTaskChange = async (change: TaskChange, config: KernelConfig, 
     switch (action.kind)
     {
         case "claim":
-            return actor.kind === "agent" ? openTaskThread(task, actor.instanceId, config, { ...(extra.sessionId === undefined ? {} : { sessionId: extra.sessionId }), ...(extra.onBehalfOf === undefined ? {} : { onBehalfOf: extra.onBehalfOf }) }, now) : undefined;
+            return actor.kind === "agent" ? openTaskThread(task, actor.instanceId, config, { ...(extra.sessionId === undefined ? {} : { sessionId: extra.sessionId }), ...(extra.onBehalfOf === undefined ? {} : { onBehalfOf: extra.onBehalfOf }) }) : undefined;
         case "block":
             if (by.type === "instance")
             {
@@ -60,11 +59,7 @@ export const afterTaskChange = async (change: TaskChange, config: KernelConfig, 
 
             return undefined;
         case "reopen":
-            if (task.threadId !== undefined)
-            {
-                await config.store.reopenThread(config.tenantId, task.threadId);
-                await reopenRootSessions(task.threadId, config);
-            }
+            await reopenTaskSessions(task, config);
 
             return undefined;
         default:

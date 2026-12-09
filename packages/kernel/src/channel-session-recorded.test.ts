@@ -1,24 +1,17 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { blankConfig, roughTokens, SUMMARY_TOKEN_LIMIT } from "@os-playground/agents";
+import { roughTokens, SUMMARY_TOKEN_LIMIT } from "@os-playground/agents";
 import { decodeRecording, fold, splitTurns, type Recording, type SessionEvent } from "@os-playground/session";
 import { Result, Schema } from "effect";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { channelInfo, writeChannelFile } from "./channel-context";
-import { channelSession, WAKE_TEXT } from "./channel-session";
 import { EARLIER_WAKE_TEXTS } from "./wake-text";
-import { channelFeed, postToChannel } from "./channels";
-import { findRoot, localConfig, LOCAL_USER } from "./config";
-import { createAgent, hire } from "./instances";
+import { findRoot, LOCAL_USER } from "./config";
 import { createNormalizer } from "./normalize";
-import { forgetSessions, live } from "./registry";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { sdkToolName } from "./system-tools/registry";
-import { ledProjectInLedger } from "./testing/fixtures";
 import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
 
 /**
@@ -36,10 +29,6 @@ import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
  */
 const FILES = { channel: "20261105-213334.jsonl", copy: "20261105-213338.jsonl" } as const;
 const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
-const MENTION = "@카피 가을 캠핑 광고 카피를 한 줄만 써서 답해 줘. 다 쓰면 그 한 줄을 결과로 thread_done 을 불러 끝내 줘. 다른 도구는 쓰지 마.";
-
-// ⚠ 옛 이벤트 녹화의 재생을 잰다. 같은 말로 뜬 테이프(`recordings/channel-coordinator`)가 카피의 스레드를 가로채지 않게 테이프 길을 끈다(2026-11-10)
-vi.stubEnv("KERNEL_TURN_PROXY", "off");
 
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/homes/test", root };
@@ -74,14 +63,6 @@ const wokenEvents = woken ?? [];
 const copyEvents = recordings.copy.entries.map((entry) => entry.event);
 const done = callsOf(copyEvents).find((call) => call.name === "mcp__os__thread_done");
 const update = callsOf(wokenEvents).find((call) => call.name === "mcp__os__summary_update");
-
-const scratch = mkdtempSync(join(tmpdir(), "kernel-channel-session-recorded-"));
-
-afterAll(() =>
-{
-    forgetSessions();
-    rmSync(scratch, { recursive: true, force: true });
-});
 
 describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답하고, 팀원이 스레드를 끝내자 깨어 결과를 받는다", () =>
 {
@@ -163,45 +144,5 @@ describe("실물 녹화 · 팀장의 채널 세션이 사람의 메시지에 답
                 }
             }
         }
-    });
-
-    it("재생으로 같은 말을 남기면 팀장의 채널 세션이 그 말로 첫 턴을 찾아 답이 그 스레드에 팀장의 말로 서고, 카피의 스레드가 thread_done 의 처리기를 다시 호출해 스레드가 끝나며, 팀장의 채널 세션이 깨어 summary_update 까지 다시 낸다", async () =>
-    {
-        vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
-        vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
-
-        const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
-        const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
-        const lead = await deploy("팀장");
-        const copy = await deploy("카피");
-        // ⚠ 뜰 때는 팀 채널이었다. 팀을 걷어(2026-11-20) 같은 구성의 프로젝트 채널에서 재생한다. 재생은 말로 녹화를 찾으므로 채널의 종류와 상관없다
-        const scope = { kind: "project", projectId: await ledProjectInLedger(config, "마케팅", { coordinator: lead, invitees: [copy] }) } as const;
-        await writeChannelFile(scope, { path: ".channel/요약.md", content: "## 진행 중\n- 가을 캠핑 광고 카피(카피)" }, { type: "user_actor", userId: LOCAL_USER.id }, config, new Date());
-
-        const replayed = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(sessionId)?.events.map((timed) => timed.event) ?? [];
-        const ends = (sessionId: string): number => replayed(sessionId).filter((event) => event.kind === "session.finished" || event.kind === "session.failed").length;
-        const first = await postToChannel(scope, { text: ASK }, config);
-        const channelId = first.kind === "posted" ? first.sessionId ?? "" : "";
-
-        await vi.waitFor(() => expect(ends(channelId)).toBe(1));
-
-        const answered = (await channelFeed(scope, config))?.posts.find((post) => post.id === (first.kind === "posted" ? first.id : ""))?.threads[0];
-        const mentioned = await postToChannel(scope, { text: MENTION }, config);
-        const copyId = mentioned.kind === "posted" ? mentioned.sessionId ?? "" : "";
-
-        await vi.waitFor(() => expect(ends(copyId)).toBe(1));
-        await vi.waitFor(() => expect(ends(channelId)).toBe(2));
-        vi.unstubAllEnvs();
-
-        const info = await channelInfo(scope, config);
-        const closures = await config.store.listThreadClosures(config.tenantId, [mentioned.kind === "posted" ? mentioned.id : ""]);
-
-        expect((info === undefined ? undefined : await channelSession(info, config))?.id).toBe(channelId);
-        expect(answered).toMatchObject({ instanceId: lead, sessionId: channelId, lines: [{ role: "human", text: ASK }, { role: "coordinator", who: "팀장", text: fold(askedEvents).result === undefined ? "" : expect.stringContaining("카피") }] });
-        expect(closures).toMatchObject([{ by: { type: "instance", instanceId: copy }, result: done?.input.result }]);
-        expect(replayed(channelId).filter((event) => event.kind === "user.said").map((event) => (event.kind === "user.said" ? event.text : ""))).toEqual([ASK, WAKE_TEXT]);
-        expect(replayed(channelId).find((event) => event.kind === "channel.noted")).toMatchObject({ agent: "카피", result: done?.input.result });
-        expect(callsOf(replayed(channelId)).map((call) => call.name)).toEqual(["mcp__os__drive_read", "mcp__os__summary_update"]);
-        expect(fold(replayed(channelId)).status).toBe("finished");
     });
 });

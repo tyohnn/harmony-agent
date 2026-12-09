@@ -5,7 +5,7 @@ import { blankConfig, type Principal } from "@os-playground/agents";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { listSessions, readSessionFile, sessionFilePath, sessionFiles, sessionSummary } from "./catalog";
 import { channelStanding } from "./channel-access";
-import { channelFeed, postToChannel, replyInThread } from "./channels";
+import { channelFeed, postToChannel } from "./channels";
 import { kernelFor, LOCAL_USER, systemKernel, type KernelConfig } from "./config";
 import { listSpace, listSpaces } from "./drive";
 import { listInbox, postToInbox, readNotification } from "./inbox";
@@ -16,7 +16,7 @@ import { sessionVisible, withSessionCredentials } from "./session-spec";
 import { hireInLedger, ledProjectInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
-import { startInstanceSession, startSession } from "./turns";
+import { sendMessage, startInstanceSession, startSession } from "./turns";
 import { setDeploymentStatus } from "./wake";
 import { callWidgetTool, widgetList } from "./widget-calls";
 import { widgetGrant } from "./widgets";
@@ -155,11 +155,11 @@ describe("공개 채널(12b)", () =>
         await me.store.ensureMember(me.tenantId, { userId: "00000000-0000-4000-8000-0000000001a1", role: "member", name: "새 사람" });
 
         const posted = await postToChannel({ kind: "project", projectId: cast.open }, { text: `@카피 ${TODAY}` }, me);
-        const root = posted.kind === "posted" ? posted.id : "";
+        const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
-        await settle(posted.kind === "posted" ? posted.sessionId ?? "" : "", me);
+        await settle(session, me);
 
-        expect(await replyInThread(root, { text: "끼어들기" }, outsider)).toEqual({ kind: "view-only" });
+        expect(await sendMessage(session, { text: "끼어들기" }, outsider)).toBe("view-only");
     });
 });
 

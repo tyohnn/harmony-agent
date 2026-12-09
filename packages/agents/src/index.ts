@@ -39,9 +39,9 @@ export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plai
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
-export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadOpenPlan, ThreadSession } from "./channel";
-export { digestLine, threadHref } from "./channel-digest";
+export { digestLine, sessionHref, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
 export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, BriefingTask, ReceivedRelay, ThreadLine } from "./channel-briefing";
@@ -260,4 +260,4 @@ export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
 export { rootTitle, withSessionWork } from "./session-legacy";
 export type { SessionWorkRows } from "./session-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
-export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";
+export type { DownwardVerdict, ReportTarget, RootTaskCard, WorkSessionRef } from "./task-flow";

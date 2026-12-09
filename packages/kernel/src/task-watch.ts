@@ -25,6 +25,7 @@ import { reportSettled } from "./task-reports";
 import { applyTaskAction } from "./task-act";
 import { recordStoppedTurn, settleStoppedTask } from "./task-stops";
 import { noteIdOf } from "./thread-notes";
+import { workSessionRefs } from "./work-sessions";
 
 /**
  * 작업 감시자(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「단계」 3 · 「조직 로그와의 연결」). 스레드 끝 알림의 소비자(`thread-notes.ts`)처럼 조직의 로그를
@@ -100,9 +101,10 @@ const poolOf = async (project: Project, tasks: ReadonlyArray<Task>, config: Kern
     const instances = await Promise.all(members.map(async (id) => config.store.getAgentInstance(config.tenantId, id)));
     const agents = members.filter((_id, index) => instances[index]?.status === "active");
     const active = await Promise.all(agents.map(async (id) => [id, activeCount(await config.store.listTasks(config.tenantId, { assignee: { type: "instance", instanceId: id } }), id)] as const));
-    const threaded = tasks.filter((task) => task.threadId !== undefined && readiness(task, tasks).kind === "ready");
-    const tried = await Promise.all(threaded.map(async (task) =>
-        [task.id, new Set((await config.store.listSessions(config.tenantId, { threadIds: [task.threadId ?? ""] })).flatMap((session) => (session.instanceId === undefined ? [] : [session.instanceId])))] as const));
+    const ready = tasks.filter((task) => readiness(task, tasks).kind === "ready");
+    const sessions = ready.length === 0 ? [] : await config.store.listSessions(config.tenantId, { taskIds: ready.map((task) => task.id) });
+    const tried = ready.map((task) =>
+        [task.id, new Set(sessions.filter((session) => session.taskId === task.id).flatMap((session) => (session.instanceId === undefined ? [] : [session.instanceId])))] as const);
 
     return { ...(coordinator === undefined ? {} : { coordinator }), agents, active: new Map(active), tried: new Map(tried) };
 };
@@ -159,7 +161,7 @@ const reportStep = async (event: TenantEvent, task: Task, config: KernelConfig):
 {
     const info = await channelInfo({ kind: "project", projectId: task.projectId }, config);
     const tasks = await config.store.listTasks(config.tenantId, { projectId: task.projectId });
-    const verdict = info === undefined ? undefined : settledReport(task, tasks, info.coordinator?.instanceId, actorOfTopics(event.topics));
+    const verdict = info === undefined ? undefined : settledReport(task, tasks, info.coordinator?.instanceId, actorOfTopics(event.topics), await workSessionRefs(task.projectId, config));
 
     if (info === undefined || verdict?.kind !== "report")
     {

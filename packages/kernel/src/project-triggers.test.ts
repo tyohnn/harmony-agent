@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type AgentConfig, type TriggerTemplate } from "@os-playground/agents";
+import { blankConfig, triggerTitle, type AgentConfig, type TriggerTemplate } from "@os-playground/agents";
 import { unattendedTurn } from "@os-playground/session";
 
 import { channelFeed } from "./channels";
@@ -109,7 +109,7 @@ describe("프로젝트의 트리거", () =>
         expect(await rowsOf(stays.instanceId)).toHaveLength(2);
     });
 
-    it("프로젝트의 웹훅은 그 줄의 에이전트를 그 줄의 말로 실행하고, 그 세션은 프로젝트의 「세션」 탭에 선다", async () =>
+    it("프로젝트의 웹훅은 그 줄의 에이전트를 그 줄의 말로 실행하고, 그 세션은 채널 본문에 글 없이 프로젝트의 「세션」 탭에 선다", async () =>
     {
         const { instanceId } = await deployed("웹훅 리뷰", [{ kind: "webhook", message: PR }]);
 
@@ -124,14 +124,14 @@ describe("프로젝트의 트리거", () =>
 
         await whenIdle(ran?.sessionId ?? "");
 
-        expect(await config.store.getSession(config.tenantId, ran?.sessionId ?? "")).toMatchObject({ instanceId, projectId, threadId: ran?.threadId, header: { prompt: PR } });
+        expect(await config.store.getSession(config.tenantId, ran?.sessionId ?? "")).toMatchObject({ instanceId, projectId, title: triggerTitle(PR), header: { prompt: PR } });
         expect(await config.store.getSession(config.tenantId, ran?.sessionId ?? "")).not.toHaveProperty("openedBy");
 
-        const post = (await channelFeed({ kind: "project", projectId }, config))?.posts.find((each) => each.id === ran?.threadId);
+        // ⚠ 2026-12-09 부터 채널 본문에 뿌리 글을 남기지 않고, 스레드는 「세션」 탭의 줄로만 선다
+        const feed = await channelFeed({ kind: "project", projectId }, config);
 
-        expect(post).toMatchObject({ text: PR, author: { type: "instance", name: "웹훅 리뷰" } });
-        expect(post?.threads).toEqual([expect.objectContaining({ sessionId: ran?.sessionId, instanceId, name: "웹훅 리뷰" })]);
-        expect(post?.threads[0]?.lines).toBeUndefined();
+        expect(feed?.sessions.find((line) => line.sessionId === ran?.sessionId)).toMatchObject({ instanceId, agent: "웹훅 리뷰", title: triggerTitle(PR) });
+        expect(feed?.posts.some((post) => post.text === PR)).toBe(false);
     });
 
     it("트리거가 연 턴은 사람이 없는 턴이다: 그 말에 줄의 번호를 적고 보낸 이를 싣지 않는다", async () =>

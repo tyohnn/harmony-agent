@@ -264,3 +264,10 @@ export const threadOpenPlan = (input: { readonly member: boolean; readonly byPer
 
     return input.openOwn < OWN_THREAD_LIMIT ? { kind: "own" } : { kind: "refused", reason: "limit" };
 };
+
+/**
+ * 그 에이전트가 프로젝트에서 연 자기 세션 가운데 끝나지 않은 것의 수(2026-12-09, 뿌리 메시지 없이). `threadOpenPlan` 의 `openOwn` 이 된다.
+ * 채널 세션 · 끝난 세션 · 다른 에이전트의 세션은 세지 않고, 끝났다가 사람이 답해 다시 열린 세션은 끝남이 걷혀 다시 센다.
+ */
+export const ownOpenSessions = (sessions: ReadonlyArray<{ readonly instanceId?: string; readonly channelSession: boolean; readonly closed: boolean }>, instanceId: string): number =>
+    sessions.filter((session) => session.instanceId === instanceId && !session.channelSession && !session.closed).length;

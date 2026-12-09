@@ -1,34 +1,35 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, localDay, type ChannelScope, type Principal } from "@os-playground/agents";
+import { blankConfig, type ChannelScope, type Principal } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { channelInfo, readChannelFile } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
-import { completeThread, noteClosedThread, recordThreadTurn } from "./channel-wake";
-import { channelFeed, postToChannel, replyInThread } from "./channels";
+import { recordThreadTurn } from "./channel-wake";
+import { channelFeed, postToChannel } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
+import { completeSession } from "./project-sessions";
 import { live } from "./registry";
+import { sendMessage } from "./turns";
 import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
- * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 호출하거나 사람이 「완료」를 누르면 스레드가 끝나고, 커널이 코디네이터의 채널 세션에
+ * 스레드가 끝났을 때(10c-5). 스레드(프로젝트의 일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)의 에이전트가 `thread.done` 을 호출하거나 사람이 「완료하기」를 누르면 스레드가 끝나고, 커널이 코디네이터의 채널 세션에
  * 결과와 마지막 답을 곧바로 알린다. 날짜별 일지는 걷었다(2026-11-06). 중간 턴은 아무것도 하지 않는다. 재생으로 실행한다.
  *
- * 마케팅 프로젝트: 팀장(코디네이터) · 카피 · 조사. 프로젝트는 늘 코디네이터를 두므로(팀은 2026-11-20 에 걷었다) 코디네이터 없는 채널은 없다.
+ * 마케팅 프로젝트: 팀장(코디네이터) · 카피. 프로젝트는 늘 코디네이터를 두므로(팀은 2026-11-20 에 걷었다) 코디네이터 없는 채널은 없다.
  */
 const REPLIES = [
-    { prompt: "가을 카피를 세 줄로 써 줘", result: "카피 세 줄을 drafts/카피.md 에 썼어요.", done: "카피 세 줄을 drafts/카피.md 에 정리했어요" },
-    { prompt: "근거도 찾아 줘", result: "어떤 연령대의 근거가 필요한가요?" },
+    { prompt: "가을 카피를 세 줄로 써 줘", result: "카피 세 줄을 drafts/카피.md 에 썼어요.", done: "카피 세 줄을 drafts/카피.md 에 정리했어요", then: [{ prompt: "근거도 찾아 줘", result: "어떤 연령대의 근거가 필요한가요?" }] },
     { prompt: WAKE_TEXT, result: "끝난 스레드를 봤어요." },
 ];
 
 let temp: TempRoot;
 let config: KernelConfig;
-const cast = { lead: "", copy: "", research: "" };
+const cast = { lead: "", copy: "" };
 const projects = { marketing: "" };
 
 const deploy = async (name: string): Promise<string> => (await hire((await createAgent(blankConfig(name), config)).id, { name }, config))?.id ?? "";
@@ -41,8 +42,6 @@ const settled = async (sessionId: string, turns = 1): Promise<void> =>
 {
     await vi.waitFor(() => expect(eventsOf(sessionId).filter((event) => event.kind === "session.finished" || event.kind === "session.failed").length).toBeGreaterThanOrEqual(turns));
 };
-
-const today = (): string => localDay(new Date(), "Asia/Seoul");
 
 /** 그 프로젝트 공간의 파일 경로 */
 const filesOf = async (projectId: string): Promise<ReadonlyArray<string>> =>
@@ -67,22 +66,19 @@ beforeAll(async () =>
     config = temp.config;
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
-    cast.research = await deploy("조사");
-    projects.marketing = await staffed("마케팅", [cast.lead, cast.copy, cast.research], cast.lead);
+    projects.marketing = await staffed("마케팅", [cast.lead, cast.copy], cast.lead);
 });
 
 afterAll(() => temp.cleanup());
 
 describe("스레드가 끝날 때", () =>
 {
-    let rootId = "";
     let copySession = "";
 
-    it("thread.done 을 호출하면 스레드가 끝남이 되고 팀장의 채널 세션이 결과와 함께 깨어난다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답이 실린다", async () =>
+    it("thread.done 을 호출하면 그 세션이 끝남이 되고 팀장의 채널 세션이 결과와 함께 깨어난다. 알림에는 세션 · 팀원 · 결과 줄 · 마지막 답이 실린다", async () =>
     {
         const posted = await postToChannel(channelOf(projects.marketing), { text: "@카피 가을 카피를 세 줄로 써 줘" }, config);
 
-        rootId = posted.kind === "posted" ? posted.id : "";
         copySession = posted.kind === "posted" ? posted.sessionId ?? "" : "";
         await settled(copySession);
         await vi.waitFor(async () => expect(await notesOf(projects.marketing)).toHaveLength(1));
@@ -92,81 +88,58 @@ describe("스레드가 끝날 때", () =>
         const record = info === undefined ? undefined : await channelSession(info, config);
         const feed = await channelFeed(channelOf(projects.marketing), config);
 
-        expect(await config.store.listThreadClosures(config.tenantId, [rootId])).toMatchObject([{ messageId: rootId, by: { type: "instance", instanceId: cast.copy }, result: "카피 세 줄을 drafts/카피.md 에 정리했어요" }]);
-        expect(feed?.posts.find((post) => post.id === rootId)?.done).toMatchObject({ type: "instance", by: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요" });
-        expect(note).toMatchObject({ threadId: rootId, title: "가을 카피를 세 줄로 써 줘", agent: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요", reply: "카피 세 줄을 drafts/카피.md 에 썼어요." });
-        expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/projects/${projects.marketing}\\?thread=${rootId}\\) · 카피$`));
+        expect((await config.store.getSession(config.tenantId, copySession))?.closure).toMatchObject({ by: { type: "instance", instanceId: cast.copy }, result: "카피 세 줄을 drafts/카피.md 에 정리했어요" });
+        expect(feed?.sessions.find((line) => line.sessionId === copySession)?.closed).toMatchObject({ type: "instance", by: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요" });
+        expect(note).toMatchObject({ sessionId: copySession, title: "가을 카피를 세 줄로 써 줘", agent: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요", reply: "카피 세 줄을 drafts/카피.md 에 썼어요." });
+        expect(note).not.toHaveProperty("threadId");
+        expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/projects/${projects.marketing}\\?session=${copySession}\\) · 카피$`));
         await settled(record?.id ?? "");
         expect(eventsOf(record?.id ?? "").find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, wake: true, options: { model: "opus-5.5" } });
     });
 
-    it("끝나도 채널 공간에 일지 · 스레드 파일을 쓰지 않는다(2026-11-06). 알림의 한 줄에 때 · 스레드로 가는 링크를 단 제목 · 끝낸 이가 선다", async () =>
+    it("끝나도 채널 공간에 일지 · 스레드 파일을 쓰지 않는다(2026-11-06). 알림의 한 줄에 때 · 그 세션으로 가는 링크를 단 제목 · 끝낸 이가 선다", async () =>
     {
         const [note] = await notesOf(projects.marketing);
 
         expect(await filesOf(projects.marketing)).toEqual([]);
-        expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/projects/${projects.marketing}\\?thread=${rootId}\\) · 카피$`));
+        expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/projects/${projects.marketing}\\?session=${copySession}\\) · 카피$`));
         expect(copySession).not.toBe("");
     });
 
-    it("중간 턴(사람에게 되묻기)이 끝나도 팀장에게 알리지 않는다", async () =>
+    it("끝난 스레드에 사람이 말을 남기면 다시 열리고, 그 중간 턴(사람에게 되묻기)이 끝나도 팀장에게 알리지 않는다", async () =>
     {
-        const replied = await replyInThread(rootId, { text: "@조사 근거도 찾아 줘" }, config);
-        const research = replied.kind === "started" ? replied.sessionId : "";
+        expect(await sendMessage(copySession, { text: "근거도 찾아 줘" }, config)).toBe("sent");
+        await settled(copySession, 2);
 
-        await settled(research);
-
-        expect(await recordThreadTurn(research, config)).toBeUndefined();
+        expect((await config.store.getSession(config.tenantId, copySession))?.closure).toBeUndefined();
+        expect((await channelFeed(channelOf(projects.marketing), config))?.sessions.find((line) => line.sessionId === copySession)?.closed).toBeUndefined();
+        expect(await recordThreadTurn(copySession, config)).toBeUndefined();
         expect(await notesOf(projects.marketing)).toHaveLength(1);
     });
 
-    it("끝난 스레드에 사람이 말을 남기면 다시 열린다", async () =>
+    it("사람이 완료하기를 누르면 같은 알림이 간다. 끝낸 이는 그 사람이고 결과는 비며, 마지막 답은 그 세션의 마지막 답이다", async () =>
     {
-        expect(await config.store.listThreadClosures(config.tenantId, [rootId])).toEqual([]);
-        expect((await channelFeed(channelOf(projects.marketing), config))?.posts.find((post) => post.id === rootId)?.done).toBeUndefined();
-    });
-
-    it("사람이 완료를 누르면 같은 알림이 간다. 끝낸 이는 그 사람이고 결과는 비며, 마지막 답은 그 스레드에 마지막으로 선 에이전트의 답이다", async () =>
-    {
-        const completed = await completeThread(rootId, config);
+        const completed = await completeSession(copySession, config);
 
         await vi.waitFor(async () => expect(await notesOf(projects.marketing)).toHaveLength(2));
 
         const note = (await notesOf(projects.marketing)).at(-1);
 
         expect(completed).toMatchObject({ kind: "completed", closure: { by: { type: "user", userId: LOCAL_USER.id }, result: "" } });
-        expect(note).toMatchObject({ threadId: rootId, agent: "조사", by: "김지수", reply: "어떤 연령대의 근거가 필요한가요?" });
+        expect(note).toMatchObject({ sessionId: copySession, agent: "카피", by: "김지수", reply: "어떤 연령대의 근거가 필요한가요?" });
         expect(note).not.toHaveProperty("result");
-        expect(note?.line).toContain(`?thread=${rootId}) · 김지수`);
-        expect(await completeThread("00000000-0000-4000-8000-000000000000", config)).toEqual({ kind: "missing" });
+        expect(note?.line).toContain(`?session=${copySession}) · 김지수`);
+        expect(await completeSession("00000000-0000-4000-8000-000000000000", config)).toEqual({ kind: "missing" });
     });
 
-    it("프로젝트를 만든 사람이 아니면 완료를 누를 수 없다(2026-11-18). 공개 프로젝트를 보기만 하는 사람의 완료는 코디네이터를 실행하지 않는다", async () =>
+    it("프로젝트를 만든 사람이 아니면 완료하기를 누를 수 없다(2026-11-18). 공개 프로젝트를 보기만 하는 사람의 완료는 코디네이터를 실행하지 않는다", async () =>
     {
         const colleague: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
         await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
 
-        expect(await completeThread(rootId, kernelFor(config.tenantId, colleague, config))).toEqual({ kind: "view-only" });
+        expect(await completeSession(copySession, kernelFor(config.tenantId, colleague, config))).toEqual({ kind: "view-only" });
         expect(await notesOf(projects.marketing)).toHaveLength(2);
-    });
-
-    it("코디네이터가 끝낸 스레드는 알리지 않는다. 코디네이터의 옛 스레드 세션(10c-4)에서 끝내도 채널 세션을 실행하지 않는다", async () =>
-    {
-        const lead = await deploy("옛 팀장");
-        const before = await deploy("먼저 맡은 이");
-        const projectId = await staffed("옛", [lead, cast.copy], before);
-        const posted = await postToChannel(channelOf(projectId), { text: "@옛 팀장 가을 카피를 세 줄로 써 줘" }, config);
-        const sessionId = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-
-        await settled(sessionId);
-        await config.store.setProjectCoordinator(config.tenantId, projectId, { type: "instance", instanceId: lead });
-
-        const record = await noteClosedThread(posted.kind === "posted" ? posted.id : "", { id: "시험", at: new Date().toISOString() }, config);
-
-        expect(record?.line).toContain("· 옛 팀장");
-        expect(record?.noted).toBeUndefined();
-        expect(await notesOf(projectId)).toEqual([]);
     });
 
     it("알림 한 줄의 시각은 채널의 시간대로 센다. 서울의 밤 11시 55분에 끝난 스레드는 23:55 로 선다", async () =>
@@ -174,7 +147,7 @@ describe("스레드가 끝날 때", () =>
         const late = new Date("2026-11-05T14:55:00.000Z");
         const before = (await notesOf(projects.marketing)).length;
 
-        expect(await completeThread(rootId, config, late)).toMatchObject({ kind: "completed" });
+        expect(await completeSession(copySession, config, late)).toMatchObject({ kind: "completed" });
         await vi.waitFor(async () => expect(await notesOf(projects.marketing)).toHaveLength(before + 1));
         expect((await notesOf(projects.marketing)).at(-1)?.line).toContain("- 23:55 [가을 카피를 세 줄로 써 줘]");
     });

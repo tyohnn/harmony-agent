@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { postToChannel, replyInThread } from "./channels";
+import { postToChannel } from "./channels";
 import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
@@ -13,11 +13,10 @@ import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
  * 채널에서 사람을 멘션한 말의 알림(2026-11-09). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」 이서연)이 「나」가 만든 공개 프로젝트 「마케팅」에
- * 함께 참여하고, 「나」가 본문 · 스레드 답글에서 동료를 호출한다. 동료는 비공개 프로젝트 「인수 준비」에는 참여하지 않았다.
+ * 함께 참여하고, 「나」가 본문에서 동료를 호출한다. 동료는 비공개 프로젝트 「인수 준비」에는 참여하지 않았다.
  * ⚠ 사람은 프로젝트에 더하지 않으므로(2026-11-17) 동료의 참여는 DB 에 바로 적는다. 그 전에 초대받은 사람의 줄이 그렇게 남아 있다. 누구를 호출한 것인지는 도메인(`mention-notice.ts`)이 정하고, 여기서는 받은편지함까지 잇는다.
  */
 const TODAY = "오늘 할 일을 정리해 줘";
-const FOLLOW_UP = `@${COLLEAGUE_USER.name} 이것도 봐 주세요`;
 
 const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name };
 
@@ -31,7 +30,7 @@ const mentionsTo = async (config: KernelConfig, messageId: string): Promise<Read
 
 beforeAll(async () =>
 {
-    temp = tempRoot("kernel-mention-notice-", [{ prompt: TODAY, result: "정리했어요." }, { prompt: FOLLOW_UP, result: "볼게요." }]);
+    temp = tempRoot("kernel-mention-notice-", [{ prompt: TODAY, result: "정리했어요." }]);
     me = temp.config;
     colleague = kernelFor(me.tenantId, COLLEAGUE, temp.config);
 
@@ -62,16 +61,6 @@ describe("채널 멘션의 알림", () =>
             source: { type: "channel_mention", channel: { kind: "project", projectId: cast.project }, messageId: id, by: { userId: me.principal.kind === "person" ? me.principal.userId : "" } },
         });
         expect(notice?.readAt).toBeUndefined();
-    });
-
-    it("스레드 답글에서 호출한 사람에게도 알림이 간다", async () =>
-    {
-        const posted = await postToChannel({ kind: "project", projectId: cast.project }, { text: `@카피 ${TODAY}` }, me);
-        const root = posted.kind === "posted" ? posted.id : "";
-
-        expect(await mentionsTo(colleague, root)).toEqual([]);
-        expect((await replyInThread(root, { text: FOLLOW_UP }, me)).kind).toBe("continued");
-        expect(await mentionsTo(colleague, root)).toHaveLength(1);
     });
 
     it("받는 사람이 정해진 알림은 다른 사람의 받은편지함에 서지 않는다. 조직의 소유자도 마찬가지다", async () =>

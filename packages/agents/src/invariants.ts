@@ -23,4 +23,13 @@ export const AGENT_INVARIANTS: readonly Invariant[] =
         status: "enforced",
         apps: ["shell"],
     },
+    {
+        id: "INV-AGENT-03",
+        statement: "사람이 말하지 않은 턴은 코디네이터 자신의 일하는 세션을 열지 않고, 끝나지 않은 자기 세션은 프로젝트마다 셋까지다.",
+        rationale: "스레드 끝 알림 · 시계 · 전한 말로 시작한 턴이 자기 세션을 열 수 있으면 세션 끝 → 실행하기 → 새 세션의 고리가 사람 없이 끝없이 돈다. 사람이 말한 턴 하나도 여러 번 열 수 있어 상한(`OWN_THREAD_LIMIT`)을 함께 둔다(보안 리뷰 2026-11-11).",
+        kind: "앱",
+        enforcedAt: "도메인 함수",
+        status: "enforced",
+        apps: ["shell"],
+    },
 ];

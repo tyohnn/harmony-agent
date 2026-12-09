@@ -1,9 +1,10 @@
-import type { Actor, SessionClosure, Task } from "@os-playground/agents";
+import { channelTopic, sessionTopic, type Actor, type SessionClosure, type Task } from "@os-playground/agents";
 
 import { listSessions, sessionSummary, type SessionSummary } from "./catalog";
-import { completeThread } from "./channel-wake";
 import { personOf, type KernelConfig } from "./config";
 import { controlsSession } from "./project-control";
+import { completeThreadTask } from "./tasks";
+import { appendThreadClosed } from "./thread-notes";
 
 /**
  * 프로젝트의 일하는 세션(2026-12-09, 뿌리 메시지 층 걷기 PR-B1). 화면의 「세션」 탭 · 작업의 패널이 뿌리 메시지 대신 이 줄에서 읽는다.
@@ -24,8 +25,6 @@ export interface ProjectSessionLine
     readonly said: number;
     readonly startedAt: string;
     readonly updatedAt: string;
-    /** 뿌리 메시지 아래 선 세션이면 그 뿌리. 답하기가 아직 이 번호로 간다(PR-B2 가 걷는다) */
-    readonly threadId?: string;
     /** 끝난 세션이면 끝낸 때 · 끝낸 이의 종류와 이름 · 결과. 끝낸 이가 조직을 떠났으면 종류와 이름이 없다 */
     readonly closed?: { readonly at: string; readonly type?: Actor["type"]; readonly by?: string; readonly result: string };
     /** 작업의 세션이면 그 작업 */
@@ -60,7 +59,6 @@ export const projectSessionLines = async (projectId: string, names: ReadonlyMap<
             said: session.said ?? 0,
             startedAt: session.startedAt,
             updatedAt: session.updatedAt,
-            ...(session.threadId === undefined ? {} : { threadId: session.threadId }),
             ...(session.closure === undefined ? {} : { closed: closedOf(session.closure, names) }),
             ...(task === undefined ? {} : { task: { id: task.id, status: task.status, root: task.parentId === undefined } }),
         };
@@ -79,9 +77,8 @@ export type SessionCompleted =
     | { readonly kind: "invalid" };
 
 /**
- * 사람이 세션의 「완료하기」를 눌러 그 세션을 끝낸다(2026-12-09). 끝낸 이는 그 사람이고 결과는 빈다.
- *
- * ⚠ 뿌리 메시지 아래 선 세션은 아직 뿌리째 끝낸다(`completeThread`: 작업의 완료 · 코디네이터의 알림까지). 뿌리 없는 세션은 세션만 끝내고, 그 알림은 PR-B2 가 잇는다.
+ * 사람이 세션의 「완료하기」를 눌러 그 세션을 끝낸다(2026-12-09). 끝낸 이는 그 사람이고 결과는 빈다. 작업의 세션이면 그 작업의 완료로 세고
+ * (끝나지 않은 자식이 있거나 진행 중이 아닌 작업은 그대로 둔다), 조직의 로그에 `thread.closed` 를 덧붙여 코디네이터에게 곧바로 알린다. 이미 끝난 세션이면 이번 기록으로 바꾸고 다시 알린다.
  */
 export const completeSession = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<SessionCompleted> =>
 {
@@ -104,14 +101,16 @@ export const completeSession = async (sessionId: string, config: KernelConfig, n
         return { kind: "view-only" };
     }
 
-    if (session.threadId !== undefined)
-    {
-        const done = await completeThread(session.threadId, config, now);
-
-        return done.kind === "completed" ? { kind: "completed", closure: { at: done.closure.at, by: done.closure.by, result: done.closure.result } } : done;
-    }
-
+    const projectId = session.projectId;
     const closed = await config.store.closeSession(config.tenantId, sessionId, { at: now.toISOString(), by: { type: "user", userId: person.userId }, result: "" });
 
-    return closed?.closure === undefined ? { kind: "missing" } : { kind: "completed", closure: closed.closure };
+    if (closed?.closure === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    await completeThreadTask({ projectId, ...(session.taskId === undefined ? {} : { taskId: session.taskId }) }, { kind: "person", userId: person.userId }, "사람이 완료로 표시했어요", config, {}, now);
+    await appendThreadClosed([sessionTopic(sessionId), channelTopic({ kind: "project", projectId })], now, config);
+
+    return { kind: "completed", closure: closed.closure };
 };

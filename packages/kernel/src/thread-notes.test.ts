@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, THREAD_NOTES_CONSUMER, threadTopic, type ChannelScope, type Store, type TenantEvent } from "@os-playground/agents";
+import { blankConfig, sessionTopic, THREAD_NOTES_CONSUMER, type ChannelScope, type Store, type TenantEvent } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelInfo } from "./channel-context";
@@ -15,11 +15,10 @@ import { tickClock } from "./scheduler";
 import { ledProjectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { deliverThreadNotes, noteIdOf } from "./thread-notes";
-import { openInstanceSession } from "./turns";
 
 /**
  * 스레드 끝 알림의 소비자(2026-11-19). 스레드가 끝나면 조직의 로그에 `thread.closed` 가 붙고, 저장된 커서를 따라가는 소비자가 그 이벤트에서 코디네이터의
- * 채널 세션에 알림을 넘긴다. 메모리 DB 로 실행하고, 스레드 세션의 턴은 녹화 없이 그 이벤트를 직접 낸다.
+ * 채널 세션에 알림을 넘긴다. 메모리 DB 로 실행하고, 스레드(프로젝트의 일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)의 턴은 녹화 없이 그 이벤트를 직접 낸다.
  */
 let temp: TempRoot;
 let config: KernelConfig;
@@ -47,20 +46,20 @@ const channelNotes = async (): Promise<ReadonlyArray<Noted>> =>
     return record === undefined ? [] : notedIn(record.id);
 };
 
-/** 사람이 남긴 뿌리 메시지 */
-const rootMessage = async (text: string): Promise<string> =>
+/** 그 고용한 에이전트의 스레드(일하는 세션) 하나를 DB 에 적는다 */
+const workSession = async (instanceId: string, title: string): Promise<string> =>
 {
     const id = randomUUID();
 
-    await config.store.addChannelMessage(config.tenantId, { id, channel: project(), author: { type: "user", userId: LOCAL_USER.id }, text, at: NOW.toISOString() });
+    await config.store.createSession({ id, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: title, model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0" }, createdAt: NOW.toISOString(), projectId, title, instanceId });
 
     return id;
 };
 
-/** 그 고용한 에이전트의 스레드 세션에서 `thread.done` 으로 끝내는 턴 하나를 낸다. 끝남은 시스템 도구처럼 DB 에 적는다 */
-const closingTurn = async (instanceId: string, rootId: string, reply: string): Promise<string> =>
+/** 그 고용한 에이전트의 스레드에서 `thread.done` 으로 끝내는 턴 하나를 낸다. 끝남은 시스템 도구처럼 DB 에 적는다 */
+const closingTurn = async (instanceId: string, title: string, reply: string): Promise<string> =>
 {
-    const sessionId = (await openInstanceSession(instanceId, config, { threadId: rootId }))?.id ?? "";
+    const sessionId = await workSession(instanceId, title);
     const session = await loadSession(sessionId, config);
     const turn: ReadonlyArray<SessionEvent> = [
         { kind: "user.said", text: "해 줘" },
@@ -70,7 +69,7 @@ const closingTurn = async (instanceId: string, rootId: string, reply: string): P
         { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result: reply },
     ];
 
-    await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "instance", instanceId }, result: "끝냈어요" });
+    await config.store.closeSession(config.tenantId, sessionId, { at: NOW.toISOString(), by: { type: "instance", instanceId }, result: "끝냈어요" });
 
     for (const event of turn)
     {
@@ -103,86 +102,79 @@ describe("스레드 끝 알림의 소비자", () =>
 {
     it("스레드가 끝나면 로그에 thread.closed 가 붙고 코디네이터의 알림은 그 이벤트에서 나간다", async () =>
     {
-        const rootId = await rootMessage("가을 카피를 써 줘");
-        const sessionId = await closingTurn(cast.copy, rootId, "카피 세 줄을 썼어요.");
+        const sessionId = await closingTurn(cast.copy, "가을 카피를 써 줘", "카피 세 줄을 썼어요.");
         const appended = await recordThreadTurn(sessionId, config, NOW);
 
-        expect(appended).toMatchObject({ kind: "thread.closed", topics: expect.arrayContaining([threadTopic(rootId), `session:${sessionId}`, `channel:project:${projectId}`]) });
+        expect(appended).toMatchObject({ kind: "thread.closed", topics: expect.arrayContaining([sessionTopic(sessionId), `channel:project:${projectId}`]) });
         expect(Object.keys(appended ?? {}).sort()).toEqual(["at", "kind", "seq", "topics"]);
-        await vi.waitFor(async () => expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(true));
+        await vi.waitFor(async () => expect((await channelNotes()).some((note) => note.sessionId === sessionId)).toBe(true));
 
-        const note = (await channelNotes()).find((each) => each.threadId === rootId);
+        const note = (await channelNotes()).find((each) => each.sessionId === sessionId);
 
         expect(note).toMatchObject({ id: noteIdOf(appended?.seq ?? 0), agent: "카피", result: "끝냈어요", reply: "카피 세 줄을 썼어요." });
     });
 
     it("알림을 넘기기 전에 프로세스가 멈춰도 다음 시계가 커서 뒤의 끝난 스레드를 넘긴다", async () =>
     {
-        const rootId = await rootMessage("로고 시안을 그려 줘");
+        const sessionId = await workSession(cast.copy, "로고 시안을 그려 줘");
 
         // ⚠ 사람의 「완료하기」가 끝남을 적고 로그에 덧붙인 직후 멈춘 것과 같다. 빠른 길의 넘기기는 실행하지 않는다
-        await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
+        await config.store.closeSession(config.tenantId, sessionId, { at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
 
-        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:project:${projectId}`], at: NOW.toISOString() });
+        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [sessionTopic(sessionId), `channel:project:${projectId}`], at: NOW.toISOString() });
 
-        expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(false);
+        expect((await channelNotes()).some((note) => note.sessionId === sessionId)).toBe(false);
 
         const ticked = await tickClock(config, NOW);
 
         expect(ticked.notes).toBe(1);
-        expect((await channelNotes()).find((note) => note.threadId === rootId)).toMatchObject({ id: noteIdOf(appended.seq), by: LOCAL_USER.name });
+        expect((await channelNotes()).find((note) => note.sessionId === sessionId)).toMatchObject({ id: noteIdOf(appended.seq), by: LOCAL_USER.name });
     });
 
     it("넘기다 실패한 끝난 스레드는 커서가 그 앞에 멈춰 다음 시계가 다시 넘긴다", async () =>
     {
-        const rootId = await rootMessage("견적서를 정리해 줘");
+        const sessionId = await workSession(cast.copy, "견적서를 정리해 줘");
 
-        await config.store.closeThread(config.tenantId, { messageId: rootId, at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
+        await config.store.closeSession(config.tenantId, sessionId, { at: NOW.toISOString(), by: { type: "user", userId: LOCAL_USER.id }, result: "" });
 
-        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [threadTopic(rootId), `channel:project:${projectId}`], at: NOW.toISOString() });
-        // ⚠ 끝남의 기록을 읽는 DB 가 한 번 실패한다(시스템 경계의 가짜)
+        const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "thread.closed", topics: [sessionTopic(sessionId), `channel:project:${projectId}`], at: NOW.toISOString() });
+        // ⚠ 끝난 세션을 읽는 DB 가 한 번 실패한다(시스템 경계의 가짜)
         const failing: Store = new Proxy(config.store, {
-            get: (target, property, receiver) => (property === "listThreadClosures" ? async () => { throw new Error("시험의 가짜 DB"); } : Reflect.get(target, property, receiver)),
+            get: (target, property, receiver) => (property === "getSession" ? async () => { throw new Error("시험의 가짜 DB"); } : Reflect.get(target, property, receiver)),
         });
 
         expect(await deliverThreadNotes({ ...config, store: failing })).toEqual([]);
         expect(await config.store.readLogCursor(THREAD_NOTES_CONSUMER, config.tenantId)).toBe(appended.seq - 1);
-        expect((await channelNotes()).some((note) => note.threadId === rootId)).toBe(false);
+        expect((await channelNotes()).some((note) => note.sessionId === sessionId)).toBe(false);
 
         expect((await tickClock(config, NOW)).notes).toBe(1);
-        expect((await channelNotes()).find((note) => note.threadId === rootId)).toMatchObject({ id: noteIdOf(appended.seq) });
+        expect((await channelNotes()).find((note) => note.sessionId === sessionId)).toMatchObject({ id: noteIdOf(appended.seq) });
         expect(await config.store.readLogCursor(THREAD_NOTES_CONSUMER, config.tenantId)).toBeGreaterThanOrEqual(appended.seq);
     });
 
     it("같은 이벤트를 두 번 넘겨도 채널 세션에는 알림이 한 번만 선다 — 알림 id 가 로그 번호에서 온다", async () =>
     {
-        const rootId = await rootMessage("보도 자료를 다듬어 줘");
-        const sessionId = await closingTurn(cast.copy, rootId, "다듬었어요.");
+        const sessionId = await closingTurn(cast.copy, "보도 자료를 다듬어 줘", "다듬었어요.");
         const appended = await recordThreadTurn(sessionId, config, NOW);
         const note = { id: noteIdOf(appended?.seq ?? 0), at: appended?.at ?? NOW.toISOString() };
 
-        await vi.waitFor(async () => expect((await channelNotes()).filter((each) => each.threadId === rootId)).toHaveLength(1));
+        await vi.waitFor(async () => expect((await channelNotes()).filter((each) => each.sessionId === sessionId)).toHaveLength(1));
 
-        const again = await noteClosedThread(rootId, note, config);
+        const again = await noteClosedThread(sessionId, note, config);
 
-        await noteClosedThread(rootId, note, config);
+        await noteClosedThread(sessionId, note, config);
 
         expect(again?.noted).toMatchObject({ kind: "noted", woke: false });
-        expect((await channelNotes()).filter((each) => each.threadId === rootId)).toHaveLength(1);
+        expect((await channelNotes()).filter((each) => each.sessionId === sessionId)).toHaveLength(1);
         expect((await tickClock(config, NOW)).notes).toBe(0);
     });
 
-    it("코디네이터가 끝낸 스레드는 소비자도 넘기지 않는다 — 실행하기의 고리가 서지 않게", async () =>
+    it("코디네이터가 제 스레드(일하는 세션)를 끝내면 그 알림도 넘긴다 — 채널 세션과 따로 실행된 일이라 결과를 알아야 한다(2026-11-11)", async () =>
     {
-        const rootId = await rootMessage("일정을 정리해 줘");
-        const before = await channelNotes();
-        const sessionId = await closingTurn(cast.lead, rootId, "정리했어요.");
+        const sessionId = await closingTurn(cast.lead, "일정을 정리해 줘", "정리했어요.");
         const appended = await recordThreadTurn(sessionId, config, NOW);
-        const record = await noteClosedThread(rootId, { id: noteIdOf(appended?.seq ?? 0), at: NOW.toISOString() }, config);
 
         expect((await closedEvents()).some((event) => event.seq === appended?.seq)).toBe(true);
-        expect(record?.noted).toBeUndefined();
-        expect((await channelNotes()).length).toBe(before.length);
+        await vi.waitFor(async () => expect((await channelNotes()).find((note) => note.sessionId === sessionId)).toMatchObject({ agent: "팀장", reply: "정리했어요." }));
     });
-
 });

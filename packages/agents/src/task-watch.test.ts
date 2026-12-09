@@ -85,9 +85,9 @@ describe("준비된 할 일을 맡기기", () =>
         expect(readyRuns([rootOnly(), task("b"), task("c"), task("d")], pool())).toEqual([{ taskId: "b", instanceId: "d-copy" }, { taskId: "c", instanceId: "d-design" }]);
     });
 
-    it("그 작업 스레드에 이미 세션이 있는 에이전트는 다시 고르지 않는다 — 감시자가 담당시킨 에이전트가 담당을 놓고 끝나도 같은 할 일로 그 에이전트를 끝없이 다시 실행하지 않게", () =>
+    it("그 작업에 이미 세션이 있는 에이전트는 다시 고르지 않는다 — 감시자가 담당시킨 에이전트가 담당을 놓고 끝나도 같은 할 일로 그 에이전트를 끝없이 다시 실행하지 않게", () =>
     {
-        const released = task("copy", { threadId: "m-1" });
+        const released = task("copy");
 
         expect(readyRuns([rootOnly(), released], pool({ tried: new Map([["copy", new Set(["d-copy"])]]) }))).toEqual([{ taskId: "copy", instanceId: "d-design" }]);
         expect(readyRuns([rootOnly(), released], pool({ tried: new Map([["copy", new Set(["d-copy", "d-design"])]]) }))).toEqual([]);
@@ -98,39 +98,41 @@ describe("준비된 할 일을 맡기기", () =>
 describe("정리된 자식의 보고", () =>
 {
     const lead: Actor = { type: "instance", instanceId: "d-lead" };
-    const branch = held("branch", "d-lead", { threadId: "m-branch" });
+    const branch = held("branch", "d-lead");
+    // 부모를 담당한 에이전트의 그 작업 세션과, 세션에서 끝낸 자식의 세션
+    const sessions = [{ sessionId: "s-branch", taskId: "branch", instanceId: "d-lead" }, { sessionId: "s-1", taskId: "threaded", instanceId: "d-copy" }, { sessionId: "s-2", taskId: "canceled", instanceId: "d-copy" }];
 
-    it("자식이 완료 · 실패 · 취소되면 부모의 담당자에게 보고가 가고, 작업 스레드가 닫히며 끝난 자식은 스레드 끝 알림이 싣는다 — 한 번의 정리에 보고는 하나다", () =>
+    it("자식이 완료 · 실패 · 취소되면 부모의 담당자에게 보고가 가고, 작업의 세션이 닫히며 끝난 자식은 스레드 끝 알림이 싣는다 — 한 번의 정리에 보고는 하나다", () =>
     {
         const tasks = [rootOnly(), branch];
-        const target = { kind: "lead", instanceId: "d-lead", threadId: "m-branch" };
+        const target = { kind: "lead", instanceId: "d-lead", sessionId: "s-branch" };
 
-        expect(settledReport(task("done", { parentId: "branch", status: "done", result: "끝" }), tasks, "d-harmony", undefined)).toEqual({ kind: "report", target });
-        expect(settledReport(task("failed", { parentId: "branch", status: "failed" }), tasks, "d-harmony", undefined)).toEqual({ kind: "report", target });
-        expect(settledReport(task("canceled", { parentId: "branch", status: "canceled", threadId: "m-1" }), tasks, "d-harmony", { type: "user", userId: "u-1" })).toEqual({ kind: "report", target });
-        expect(settledReport(task("threaded", { parentId: "branch", status: "done", threadId: "m-1" }), tasks, "d-harmony", undefined)).toEqual({ kind: "thread" });
+        expect(settledReport(task("done", { parentId: "branch", status: "done", result: "끝" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "report", target });
+        expect(settledReport(task("failed", { parentId: "branch", status: "failed" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "report", target });
+        expect(settledReport(task("canceled", { parentId: "branch", status: "canceled" }), tasks, "d-harmony", { type: "user", userId: "u-1" }, sessions)).toEqual({ kind: "report", target });
+        expect(settledReport(task("threaded", { parentId: "branch", status: "done" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "thread" });
         // 하모니가 담당한 부모의 자식은 하모니의 채널 세션에 간다
-        expect(settledReport(task("leaf", { status: "done" }), tasks, "d-harmony", undefined)).toEqual({ kind: "report", target: { kind: "coordinator" } });
-        expect(settledReport(task("open", { parentId: "branch", status: "in_progress" }), tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
+        expect(settledReport(task("leaf", { status: "done" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "report", target: { kind: "coordinator" } });
+        expect(settledReport(task("open", { parentId: "branch", status: "in_progress" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "none" });
     });
 
     it("스스로 정리한 자식은 자신에게 보고하지 않고, 뿌리 작업과 사람이 담당한 부모는 보고하지 않는다 — 제 일로 제 세션을 실행하지 않게", () =>
     {
         const tasks = [rootOnly(), branch, held("human", "x", { assignee: { type: "user", userId: "u-1" } })];
 
-        expect(settledReport(task("c", { parentId: "branch", status: "canceled" }), tasks, "d-harmony", lead)).toEqual({ kind: "none" });
-        expect(settledReport(task("c", { status: "canceled" }), tasks, "d-harmony", { type: "instance", instanceId: "d-harmony" })).toEqual({ kind: "none" });
-        expect(settledReport({ ...rootOnly(), status: "done" }, tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
-        expect(settledReport(task("c", { parentId: "human", status: "done" }), tasks, "d-harmony", undefined)).toEqual({ kind: "none" });
+        expect(settledReport(task("c", { parentId: "branch", status: "canceled" }), tasks, "d-harmony", lead, sessions)).toEqual({ kind: "none" });
+        expect(settledReport(task("c", { status: "canceled" }), tasks, "d-harmony", { type: "instance", instanceId: "d-harmony" }, sessions)).toEqual({ kind: "none" });
+        expect(settledReport({ ...rootOnly(), status: "done" }, tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "none" });
+        expect(settledReport(task("c", { parentId: "human", status: "done" }), tasks, "d-harmony", undefined, sessions)).toEqual({ kind: "none" });
     });
 
     it("하모니가 없는 프로젝트에서 하모니에게 갈 보고는 아무도 실행하지 않는다 — 빈 번호를 받는 이로 삼지 않게", () =>
     {
         const tasks = [rootOnly(), branch];
 
-        expect(settledReport(task("leaf", { status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "none" });
-        expect(settledReport(task("leaf", { status: "canceled" }), tasks, undefined, { type: "instance", instanceId: "" })).toEqual({ kind: "none" });
-        expect(settledReport(task("done", { parentId: "branch", status: "done" }), tasks, undefined, undefined)).toEqual({ kind: "report", target: { kind: "lead", instanceId: "d-lead", threadId: "m-branch" } });
+        expect(settledReport(task("leaf", { status: "done" }), tasks, undefined, undefined, sessions)).toEqual({ kind: "none" });
+        expect(settledReport(task("leaf", { status: "canceled" }), tasks, undefined, { type: "instance", instanceId: "" }, sessions)).toEqual({ kind: "none" });
+        expect(settledReport(task("done", { parentId: "branch", status: "done" }), tasks, undefined, undefined, sessions)).toEqual({ kind: "report", target: { kind: "lead", instanceId: "d-lead", sessionId: "s-branch" } });
     });
 });
 

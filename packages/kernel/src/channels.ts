@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, rootTaskCards, routeOf, taskThreadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type RootTaskCard, type Route, type Task, type ThreadClosure } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, rootTaskCards, routeOf, threadTitle, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type RootTaskCard, type Route, type Task, type ThreadClosure } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { coordinatorThreadsOf, ownThread, type ChannelInfo } from "./channel-context";
+import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
 import { notifyMentionsAfter } from "./channel-mention-notice";
 import { projectSessionLines, type ProjectSessionLine } from "./project-sessions";
 import { channelMentionCandidates } from "./channel-mentions";
 import { sendToChannel } from "./channel-session";
 import { coordinatorReplies } from "./channel-thread";
-import { reopenThread } from "./channel-wake";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
-import { sendMessage, startInstanceSession, type OutgoingMessage } from "./turns";
+import type { OutgoingMessage } from "./turns";
+import { startWorkSession } from "./work-sessions";
 
 /** 이름을 모르는 사람(조직에서 빠졌거나 이름을 적지 않은 사람) */
 const PERSON = "사람";
@@ -241,28 +241,6 @@ const toCoordinator = async (info: ChannelInfo, message: OutgoingMessage, thread
     return sent.kind === "missing" ? undefined : sent.sessionId;
 };
 
-/**
- * 스레드에서 답하는 이들. 연 턴의 스레드 세션에, 코디네이터가 그 스레드의 말을 처음 받은 자리의 코디네이터 줄(채널 세션)을 더한다. 받는 이를
- * 선택하는 `threadReplyOf` 가 「마지막으로 호출한 이」를 이 차례로 정한다.
- */
-const answerers = async (info: ChannelInfo, root: ChannelMessage, config: KernelConfig): Promise<ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly own?: boolean; readonly at: string }>> =>
-{
-    const [sessions, coordinator] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: [root.id] }), coordinatorThreadsOf(info, config)]);
-    const first = coordinator.threads.get(root.id)?.since;
-    const lead = coordinator.sessionId === undefined || first === undefined || info.coordinator === undefined ? [] : [{ sessionId: coordinator.sessionId, instanceId: info.coordinator.instanceId, at: first }];
-
-    return [
-        ...sessions.map((session) => ({
-            sessionId: session.id,
-            ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }),
-            // ⚠ 뿌리를 쓴 고용한 에이전트의 스레드 세션은 그 고용한 에이전트의 자기 스레드다(2026-11-11). 코디네이터에게 가는 답을 채널 세션 대신 받는다
-            ...(ownThread(root, session) ? { own: true } : {}),
-            at: session.createdAt,
-        })),
-        ...lead,
-    ].sort((left, right) => left.at.localeCompare(right.at));
-};
-
 export type Posted =
     | { readonly kind: "posted"; readonly id: string; readonly route: Route<Callable>["kind"]; readonly sessionId?: string }
     /** 그 채널의 구성원이 아니다. 에이전트를 멘션하려면 들어와야 한다(12b) */
@@ -272,9 +250,11 @@ export type Posted =
     | { readonly kind: "missing" }
     | { readonly kind: "invalid" };
 
-/** 받는 이의 세션을 그 스레드 아래에 연다. 없는 고용한 에이전트면 `undefined` 다 */
-const openThread = async (agent: Callable, message: OutgoingMessage, scope: { readonly threadId: string; readonly projectId?: string }, config: KernelConfig): Promise<string | undefined> =>
-    (await startInstanceSession(agent.instanceId, message, config, scope))?.id;
+/**
+ * 멘션받은 구성원의 스레드(일하는 세션)를 연다(2026-12-09 부터 뿌리 메시지 없이). 제목은 멘션을 걷은 첫 줄이다. 열지 못했으면 `undefined` 다
+ */
+const openThread = async (channel: ChannelScope, agent: Callable, message: OutgoingMessage, roster: ReadonlyArray<Callable>, config: KernelConfig): Promise<string | undefined> =>
+    (await startWorkSession(channel.projectId, agent.instanceId, message, { title: threadTitle(message.text, roster.map((member) => member.name)) }, config))?.sessionId;
 
 const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHANNEL_MESSAGE_LIMIT;
 
@@ -323,7 +303,7 @@ const leave = async (channel: ChannelScope, message: OutgoingMessage, config: Ke
 };
 
 /**
- * 채널 본문에 말을 남긴다. 받는 이가 있으면 그 메시지 아래 스레드에 받는 이의 세션을 연다.
+ * 채널 본문에 말을 남긴다. 받는 이가 구성원 에이전트면 그 에이전트의 스레드(일하는 세션)를 연다.
  * 그 테넌트에 없는 채널이면 `missing`, 빈 말이나 너무 긴 말이면 `invalid` 다.
  */
 export const postToChannel = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
@@ -337,11 +317,10 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
 
     const { posted, context, person } = left;
     const route = routeOf(posted.text, { kind: channel.kind, roster: context.roster, ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }) });
-    const scope = { threadId: posted.id, ...(channel.kind === "project" ? { projectId: channel.projectId } : {}) };
     // ⚠ 코디네이터가 받으면 그 메시지 아래 스레드 세션을 열지 않고 채널 세션에 보낸다. 답은 이 메시지의 스레드에 선다(10c-5)
     const sessionId = route.kind === "coordinator"
         ? await toCoordinator(infoOf(channel, context), { ...message, text: route.text }, posted.id, person, config)
-        : route.kind === "nobody" ? undefined : await openThread(route.agent, { ...message, text: route.text }, scope, config);
+        : route.kind === "nobody" ? undefined : await openThread(channel, route.agent, { ...message, text: route.text }, context.roster, config);
 
     return { kind: "posted", id: posted.id, route: route.kind, ...(sessionId === undefined ? {} : { sessionId }) };
 };
@@ -365,105 +344,6 @@ export const postToCoordinator = async (channel: ChannelScope, message: Outgoing
     const sessionId = context.coordinator === undefined ? undefined : await toCoordinator(infoOf(channel, context), { ...message, text: posted.text }, posted.id, person, config);
 
     return { kind: "posted", id: posted.id, route: context.coordinator === undefined ? "nobody" : "coordinator", ...(sessionId === undefined ? {} : { sessionId }) };
-};
-
-export type Replied =
-    | { readonly kind: "continued" | "started"; readonly sessionId: string }
-    | { readonly kind: "nobody" }
-    | { readonly kind: "missing" }
-    | { readonly kind: "invalid" };
-
-/**
- * 스레드에 답한다. 호출한 구성원의 세션을 잇거나 새로 열고, 아무도 호출하지 않으면 그 스레드에서 마지막으로 호출한 세션을 잇는다.
- * 없는 메시지면 `missing`, 받는 이가 없으면 `nobody` 다.
- */
-export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Replied | { readonly kind: "not-member" | "view-only" }> =>
-{
-    if (!fits(message.text))
-    {
-        return { kind: "invalid" };
-    }
-
-    const root = await config.store.getChannelMessage(config.tenantId, messageId);
-    const context = root === undefined ? undefined : await contextOf(root.channel, config);
-
-    if (root === undefined || context === undefined)
-    {
-        return { kind: "missing" };
-    }
-
-    if (!context.member)
-    {
-        return { kind: root.channel.kind === "project" ? "view-only" : "not-member" };
-    }
-
-    const info = infoOf(root.channel, context);
-    // ⚠ 작업 스레드에 멘션 없이 남긴 말은 담당자만 받는다(2026-11-23, 도메인의 `taskThreadReplyOf`)
-    const assignee = (await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId })).find((task) => task.threadId === root.id)?.assignee;
-    const reply = taskThreadReplyOf(message.text, context.roster, await answerers(info, root, config), context.coordinator, assignee?.type === "instance" ? assignee.instanceId : undefined);
-    const person = personOf(config);
-
-    // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)
-    await reopenThread(root.id, config);
-
-    // ⚠ 받는 이가 있어 답글이 남을 때만 그 답글에서 호출한 사람에게 알린다. 알림은 뿌리 메시지의 스레드를 가리킨다
-    if (reply.kind !== "nobody" && person !== undefined)
-    {
-        await notifyMentionsAfter({ channel: root.channel, messageId: root.id, channelName: context.name, text: message.text, by: person }, config, now);
-    }
-
-    switch (reply.kind)
-    {
-        case "nobody":
-            return reply;
-        case "coordinator":
-        {
-            const sessionId = person === undefined ? undefined : await toCoordinator(info, { ...message, text: reply.text }, root.id, person, config);
-
-            return sessionId === undefined ? { kind: "missing" } : { kind: "continued", sessionId };
-        }
-        case "continue":
-            return (await sendMessage(reply.sessionId, { ...message, text: reply.text }, config)) === "missing" ? { kind: "missing" } : { kind: "continued", sessionId: reply.sessionId };
-        case "start":
-        {
-            const scope = { threadId: root.id, ...(root.channel.kind === "project" ? { projectId: root.channel.projectId } : {}) };
-            const sessionId = await openThread(reply.agent, { ...message, text: reply.text }, scope, config);
-
-            return sessionId === undefined ? { kind: "missing" } : { kind: "started", sessionId };
-        }
-    }
-};
-
-/**
- * 그 고용한 에이전트를 스레드에 호출한다. 그 스레드에 그 고용한 에이전트의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 고용한 에이전트)마다 하나다.
- * 코디네이터가 일을 넘기는 도구(10c)가 멘션 없이 호출하는 길이다. 그 채널의 구성원이 아니거나 없는 메시지면 `missing` 이다.
- */
-export const callIntoThread = async (messageId: string, instanceId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
-{
-    if (!fits(message.text))
-    {
-        return { kind: "invalid" };
-    }
-
-    const root = await config.store.getChannelMessage(config.tenantId, messageId);
-    const context = root === undefined ? undefined : await contextOf(root.channel, config);
-    const agent = context?.roster.find((member) => member.instanceId === instanceId);
-
-    if (root === undefined || agent === undefined)
-    {
-        return { kind: "missing" };
-    }
-
-    const existing = (await config.store.listSessions(config.tenantId, { threadIds: [messageId], instanceId }))[0];
-
-    if (existing !== undefined)
-    {
-        return (await sendMessage(existing.id, message, config)) === "missing" ? { kind: "missing" } : { kind: "continued", sessionId: existing.id };
-    }
-
-    const sessionId = await openThread(agent, message, { threadId: root.id, ...(root.channel.kind === "project" ? { projectId: root.channel.projectId } : {}) }, config);
-
-    return sessionId === undefined ? { kind: "missing" } : { kind: "started", sessionId };
 };
 
 /** 채널 본문의 메시지를 남긴 차례로 읽는다. 채널을 읽고 찾는 도구(10c)가 쓴다. 그 테넌트에 없는 채널이면 빈 목록이다 */

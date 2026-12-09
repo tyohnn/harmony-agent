@@ -5,10 +5,9 @@ import { actorOfTask, canCreate, channelAgents, readiness, transition, type Acto
 import type { SpeakerRef } from "@os-playground/session";
 
 import { personOf, type KernelConfig } from "./config";
-import { tieRootSessions } from "./root-sessions";
 import { turnPerson } from "./system-tools/relay-chain";
 import { applyTaskAction, projectOf, projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome } from "./task-act";
-import { raisedThreadAgent } from "./task-thread-open";
+import { raisedSessionAgent } from "./task-thread-open";
 import { watchAfterWrite } from "./task-watch";
 
 export { projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome, type TaskRefusal } from "./task-act";
@@ -23,10 +22,6 @@ export { projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome, type Ta
  *    바꾼 뒤 작업 감시자를 곧바로 부른다(빠른 길). 감시자는 몸통만 가져와 두 모듈이 서로를 가져오지 않는다.
  */
 
-/** 그 스레드가 작업 스레드면 그 작업. 작업 스레드는 프로젝트의 작업 가운데 그 스레드를 가리키는 것 하나다 */
-export const taskOfThread = async (projectId: string, threadId: string, config: KernelConfig): Promise<Task | undefined> =>
-    (await projectTasks(projectId, config)).find((task) => task.threadId === threadId);
-
 /** 만들 작업 */
 export interface TaskDraft
 {
@@ -38,8 +33,8 @@ export interface TaskDraft
     readonly candidateId?: string;
     readonly dueAt?: string;
     readonly idempotencyKey?: string;
-    /** 이미 있는 스레드를 작업으로 올린다. 그 스레드가 작업 스레드가 되고 그 스레드의 에이전트가 담당자다 */
-    readonly threadId?: string;
+    /** 이미 있는 일하는 세션을 작업으로 올린다. 그 세션이 작업의 세션이 되고 그 세션의 에이전트가 담당자다 */
+    readonly raise?: string;
     /** 만들기를 부른 세션(작업 도구). 그 턴의 사람이 만들기를 시킨 사람이다 */
     readonly sessionId?: string;
 }
@@ -87,12 +82,12 @@ const inLine = async <T>(key: string, work: () => Promise<T>): Promise<T> =>
 };
 
 /**
- * 작업을 만든다. 뿌리는 하모니와 사람만, 자식은 부모의 담당자와 사람만 만든다(`canCreate`). 스레드를 주면 그 스레드를 작업으로 올린다: 그 프로젝트의 끝나지 않은
- * 스레드이고 다른 작업이 가리키지 않아야 하며, 그 스레드의 에이전트가 담당자가 되어 진행 중으로 선다.
+ * 작업을 만든다. 뿌리는 하모니와 사람만, 자식은 부모의 담당자와 사람만 만든다(`canCreate`). 일하는 세션(스레드)을 주면 그 세션을 작업으로 올린다: 그 프로젝트의
+ * 끝나지 않은 일하는 세션이고 아직 작업을 가리키지 않아야 하며, 그 세션의 에이전트가 담당자가 되어 진행 중으로 선다.
  */
 export const createProjectTask = async (projectId: string, draft: TaskDraft, by: Actor, config: KernelConfig, now: Date = new Date()): Promise<TaskOutcome> =>
 {
-    const outcome = await (draft.threadId === undefined ? createIn(projectId, draft, by, config, now) : inLine(`${config.tenantId}/${draft.threadId}`, () => createIn(projectId, draft, by, config, now)));
+    const outcome = await (draft.raise === undefined ? createIn(projectId, draft, by, config, now) : inLine(`${config.tenantId}/${draft.raise}`, () => createIn(projectId, draft, by, config, now)));
 
     // ⚠ 준비된 할 일이 생겼을 수 있다. 작업 감시자를 곧바로 부른다(빠른 길, 3단계)
     if (outcome.kind === "ok")
@@ -126,7 +121,7 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
         return { kind: "refused", reason: "candidate_missing" };
     }
 
-    const raised = draft.threadId === undefined ? undefined : await raisedThreadAgent(projectId, draft.threadId, tasks, config);
+    const raised = draft.raise === undefined ? undefined : await raisedSessionAgent(projectId, draft.raise, config);
 
     if (raised !== undefined && raised.kind === "refused")
     {
@@ -153,26 +148,26 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
         return { kind: "missing" };
     }
 
-    if (raised === undefined || draft.threadId === undefined)
+    if (raised === undefined || draft.raise === undefined)
     {
         return { kind: "ok", task: created };
     }
 
-    // ⚠ 올린 스레드는 이미 그 에이전트가 일하는 자리라 담당하기의 판정(앞선 작업 · 동시 진행)을 지나지 않고 그 에이전트를 담당자로 적는다
-    const updated = await config.store.updateTask(config.tenantId, created.id, created.revision, { status: "in_progress", assignee: raised.assignee, threadId: draft.threadId, now: now.toISOString(), by, ...(person === undefined ? {} : { onBehalfOf: person.userId }) });
-    // ⚠ 둘이 함께 같은 스레드를 올렸으면 그 스레드를 먼저 가진 작업이 있는 쪽이 진다. 올리지 못한 작업은 지워 반쯤 선 작업을 남기지 않는다(리뷰 2026-11-23)
-    const taken = updated.kind === "updated" && (await projectTasks(projectId, config)).some((task) => task.threadId === draft.threadId && task.id !== created.id);
+    // ⚠ 올린 세션은 이미 그 에이전트가 일하는 자리라 담당하기의 판정(앞선 작업 · 동시 진행)을 지나지 않고 그 에이전트를 담당자로 적는다
+    // ⚠ 둘이 함께 같은 세션을 올렸으면 세션을 먼저 묶은 작업이 이긴다(`setSessionTask` 는 한 번만 묶는다). 올리지 못한 작업은 지워 반쯤 선 작업을 남기지 않는다(리뷰 2026-11-23)
+    const tied = await config.store.setSessionTask(config.tenantId, draft.raise, created.id);
+    const updated = tied === "set"
+        ? await config.store.updateTask(config.tenantId, created.id, created.revision, { status: "in_progress", assignee: raised.assignee, now: now.toISOString(), by, ...(person === undefined ? {} : { onBehalfOf: person.userId }) })
+        : undefined;
 
-    if (updated.kind !== "updated" || taken)
+    if (updated?.kind !== "updated")
     {
         await config.store.deleteTask(config.tenantId, created.id);
 
-        return updated.kind === "conflict" ? updated : { kind: "refused", reason: taken ? "thread_taken" : "thread_missing" };
+        return updated?.kind === "conflict" ? updated : { kind: "refused", reason: tied === "taken" ? "thread_taken" : "thread_missing" };
     }
 
-    await tieRootSessions(draft.threadId, updated.task.id, config);
-
-    return { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } };
+    return { kind: "ok", task: updated.task, thread: { sessionId: draft.raise } };
 };
 
 /** 작업 하나에 동작 하나를 하고(`applyTaskAction`), 바뀌었으면 작업 감시자를 곧바로 부른다(빠른 길, 3단계) */
@@ -207,10 +202,10 @@ export type ThreadTaskDone =
  * 작업 스레드를 끝내면(에이전트의 `thread.done` · 사람의 「완료하기」) 그 작업의 완료로 센다. 판정은 도메인의 `transition` 이고, 스레드는 부른 쪽이 닫는다.
  * 작업 스레드가 아니면 `none` 이다.
  */
-export const completeThreadTask = async (root: { readonly id: string; readonly channel: ChannelScope }, actor: TaskActor, result: string, config: KernelConfig, caller: { readonly sessionId?: string } = {}, now: Date = new Date()): Promise<ThreadTaskDone> =>
+export const completeThreadTask = async (place: { readonly projectId: string; readonly taskId?: string }, actor: TaskActor, result: string, config: KernelConfig, caller: { readonly sessionId?: string } = {}, now: Date = new Date()): Promise<ThreadTaskDone> =>
 {
-    const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
-    const task = tasks.find((each) => each.threadId === root.id);
+    const tasks = place.taskId === undefined ? [] : await config.store.listTasks(config.tenantId, { projectId: place.projectId });
+    const task = tasks.find((each) => each.id === place.taskId);
 
     if (task === undefined)
     {

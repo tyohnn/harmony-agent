@@ -1,9 +1,8 @@
-import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
+import { THREAD_RESULT_LIMIT } from "@os-playground/agents";
 import { Schema } from "effect";
 
-import { threadOfSession } from "../channel-context";
-import { closeRootSessions } from "../root-sessions";
 import { completeThreadTask, taskActorOf } from "../tasks";
+import { workSessionOf } from "../work-sessions";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { taskRefusalText } from "./task";
@@ -12,7 +11,7 @@ import { taskRefusalText } from "./task";
  * 스레드의 시스템 도구(10c-5). 채널 스레드의 에이전트가 맡은 일을 마쳤다고 판단하면 `thread.done` 으로 결과 한두 줄을 남겨 스레드를 끝낸다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
- * - DB 에 그 스레드를 끝남으로 적는다(`closeThread`). 스레드의 대화에는 「완료했어요: 결과」 한 줄이 선다(화면이 도구의 결과로 세운다).
+ * - DB 에 그 세션을 끝남으로 적는다(`closeSession`, 2026-12-09 부터 뿌리 메시지 없이). 스레드의 대화에는 「완료했어요: 결과」 한 줄이 선다(화면이 도구의 결과로 세운다).
  * - 작업 스레드(2026-11-23)에서 부르면 그 작업의 완료로 센다(`completeThreadTask`, 도메인의 `transition`). 담당자만 끝내고, 끝나지 않은 자식이 있으면
  *   작업도 스레드도 끝내지 않는다. 알림은 부모의 담당자(뿌리 작업이면 하모니)에게 간다(`channel-wake.ts`).
  * - 그 턴이 끝나면 커널이 코디네이터의 채널 세션에 결과와 그 턴의 마지막 답을 알린다(`channel-wake.ts`). 도구를
@@ -34,35 +33,37 @@ export const threadDone = defineTool({
     replays: true,
     run: async (input, caller, config) =>
     {
-        const thread = await threadOfSession(caller.sessionId, config);
+        const thread = await workSessionOf(caller.sessionId, config);
 
-        if (thread === undefined)
+        const projectId = thread?.record.projectId;
+
+        if (thread === undefined || projectId === undefined)
         {
             return fail("스레드의 에이전트만 스레드를 끝낼 수 있어요.");
         }
 
-        const { root, info } = thread;
-        const project = await config.store.getProject(config.tenantId, root.channel.projectId);
-        const task = project === undefined ? { kind: "none" as const } : await completeThreadTask(root, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), input.result.trim(), config, { sessionId: caller.sessionId });
+        const { record } = thread;
+        const project = await config.store.getProject(config.tenantId, projectId);
+        const task = project === undefined
+            ? { kind: "none" as const }
+            : await completeThreadTask({ projectId, ...(record.taskId === undefined ? {} : { taskId: record.taskId }) }, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), input.result.trim(), config, { sessionId: caller.sessionId });
 
         if (task.kind === "refused")
         {
             return fail(`이 작업 스레드를 끝내지 못했어요. ${taskRefusalText(task.reason)}`);
         }
 
-        const closure = await config.store.closeThread(config.tenantId, { messageId: root.id, at: new Date().toISOString(), by: { type: "instance", instanceId: caller.instanceId }, result: input.result.trim() });
+        const closure = await config.store.closeSession(config.tenantId, record.id, { at: new Date().toISOString(), by: { type: "instance", instanceId: caller.instanceId }, result: input.result.trim() });
 
         if (closure === undefined)
         {
             return fail("스레드를 끝내지 못했어요. 그 스레드가 남아 있는지 확인해 주세요.");
         }
 
-        await closeRootSessions(root.id, closure, config);
-
         return ok({
-            thread: root.id,
-            title: threadTitle(root.text, info.roster.map((member) => member.name)),
-            result: closure.result,
+            thread: record.id,
+            title: record.title ?? "",
+            result: input.result.trim(),
             ...(task.kind === "done" ? { task: { id: task.task.id, title: task.task.title, status: task.task.status } } : {}),
         });
     },

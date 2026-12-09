@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { blankConfig, memoryStore, type TriggerTemplate } from "@os-playground/agents";
+import { blankConfig, memoryStore, triggerTitle, type TriggerTemplate } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { removeApp } from "./app-events";
@@ -324,7 +324,7 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
         expect(remote.size).toBe(0);
     });
 
-    it("앱 이벤트는 그 줄의 에이전트를 그 줄의 말로 실행하고, 그 세션은 프로젝트의 「세션」 탭에 선다", async () =>
+    it("앱 이벤트는 그 줄의 에이전트를 그 줄의 말로 실행하고, 그 세션은 채널 본문에 글 없이 프로젝트의 「세션」 탭에 선다", async () =>
     {
         const { instanceId, row } = await seated("카드 정리");
 
@@ -345,10 +345,11 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
         expect(session).not.toHaveProperty("openedBy");
         expect(said).toMatchObject({ text: CARD, attachments: [{ kind: "file", name: "app-event.json", mediaType: "application/json" }] });
 
-        const post = (await channelFeed({ kind: "project", projectId }, config))?.posts.find((each) => each.id === session?.threadId);
+        // ⚠ 2026-12-09 부터 채널 본문에 뿌리 글을 남기지 않고, 스레드는 「세션」 탭의 줄로만 선다
+        const feed = await channelFeed({ kind: "project", projectId }, config);
 
-        expect(post).toMatchObject({ text: CARD, author: { type: "instance", name: "카드 정리" } });
-        expect(post?.threads).toEqual([expect.objectContaining({ sessionId, instanceId })]);
+        expect(feed?.sessions.find((line) => line.sessionId === sessionId)).toMatchObject({ instanceId, agent: "카드 정리", title: triggerTitle(CARD) });
+        expect(feed?.posts.some((post) => post.text === CARD)).toBe(false);
     });
 
     it("꺼 둔 줄 · 권한을 거둔 앱의 이벤트는 실행하지 않는다", async () =>

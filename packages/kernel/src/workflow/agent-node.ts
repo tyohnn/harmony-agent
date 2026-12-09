@@ -5,10 +5,10 @@ import type { SessionEvent } from "@os-playground/session";
 import { agentAnswer, agentOutcome, clipAnswer, LIMITS, type Json, type Outcome, type WorkflowNode } from "@os-playground/workflows";
 
 import { channelInfo } from "../channel-context";
-import { callIntoThread } from "../channels";
 import { kernelFor, kernelEnv, type KernelConfig, type KernelEnv } from "../config";
 import { loggedAs } from "../failure";
 import { instanceWithDefinition } from "../instance-definition";
+import { startWorkSession } from "../work-sessions";
 
 import type { WorkflowRun } from "./durable";
 import { awaitWorkflowWait, openWorkflowWait, settleAgentWait, type WaitOpened, type WaitTimer } from "./waits";
@@ -16,15 +16,15 @@ import { awaitWorkflowWait, openWorkflowWait, settleAgentWait, type WaitOpened, 
 /**
  * 워크플로의 에이전트 노드(2026-11-27, `ctx.agent(이름, 입력)`). 프로젝트의 에이전트에게 스레드를 하나 열어 일을 맡기고, 그 턴이 끝날 때의 답을 코드에 넘긴다.
  *
- * - 노드가 열리면 기다림(`agent`)을 DB 에 열고, 그 에이전트의 이름으로 프로젝트 채널에 뿌리 글을 남긴 뒤 그 아래 스레드 세션을 연다.
+ * - 노드가 열리면 기다림(`agent`)을 DB 에 열고, 그 에이전트의 스레드(일하는 세션)를 연다(2026-12-09 부터 뿌리 글 없이).
  *   맡긴 말에는 실행과 자리(`workflow`)를 적고 보낸 이는 싣지 않는다. 말한 사람이 없는 말이라 사람이 없는 턴이다(`unattendedTurn`).
  * - 그 말로 시작한 턴이 끝나면(`settleAgentTurn`, `turns.ts` 가 부른다) 마지막 답을 `{ text, thread }` 로, 실패하거나 멈췄으면 `agent_failed` 로 기다림을 닫는다.
  *   닫는 길은 승인 · 신호와 같아 훅이나 이 프로세스의 노드를 깨운다. 1시간(`LIMITS.agentMs`) 안에 닫히지 않으면 코드는 `timeout` 을 받는다.
  *
  * ⚠ **맡길 수 있는 이는 그 프로젝트의 구성원 에이전트뿐이다.** 이름은 프로젝트 채널의 명단과 견주고, 코디네이터 · 보관한 고용한 에이전트 · 정의는 맡기지 않는다.
  *   코디네이터의 자기 스레드는 사람이 시작한 턴에서 채널마다 몇 개로만 연다(`threadOpenPlan`). 워크플로가 그 문을 비켜 가지 않게 한다.
- * ⚠ **스레드는 자리마다 하나다.** 뿌리 글의 번호를 실행과 자리에서 정해(`agentThreadId`) 다시 돌리기 · durable 단계의 재시도가 같은 글을 찾는다.
- *   그 아래 세션이 이미 있으면 다시 맡기지 않고, 글만 서고 세션을 열지 못한 채 멈췄으면 재시도가 이어 연다.
+ * ⚠ **스레드는 자리마다 하나다.** 세션의 번호를 실행과 자리에서 정해(`agentThreadId`) 다시 돌리기 · durable 단계의 재시도가 같은 세션을 찾는다.
+ *   그 세션이 이미 있으면 다시 맡기지 않고, 열지 못한 채 멈췄으면 재시도가 다시 연다.
  * ⚠ **맡긴 입력은 말에 넣지 않고 `workflow-input.json` 으로 붙인다.** `ctx.http` 의 응답처럼 밖에서 온 값이 사람 없는 턴의 지시문이 되지 않게 한다(트리거의 `webhook.json` 과 같다).
  * ⚠ 한 실행에서 동시에 맡겨 둘 수 있는 일은 `LIMITS.agentsAtOnce` 개다. 자리 번호가 앞선 열린 일만 세어, 한꺼번에 열린 자리들이 서로를 막지 않는다.
  *   거의 같은 때 열리면 앞 자리의 줄이 아직 없어 몇 개 더 지나갈 수 있다. 상한은 실물 턴이 크게 불어나지 않게 하는 정도의 경계다.
@@ -37,7 +37,7 @@ const failure = (code: string, message: string): Outcome => ({ ok: false, error:
 export { agentOutcome };
 
 /**
- * 그 자리의 뿌리 글 번호. 조직 · 실행 · 자리에서 정해 다시 해도 같은 글을 가리킨다. 표의 열이 uuid 라 그 모양(버전 8)으로 짓는다
+ * 그 자리의 스레드(일하는 세션) 번호. 조직 · 실행 · 자리에서 정해 다시 해도 같은 세션을 가리킨다. 표의 열이 uuid 라 그 모양(버전 8)으로 짓는다
  */
 export const agentThreadId = (run: WorkflowRun, index: number): string =>
 {
@@ -99,32 +99,24 @@ const startAgentThread = async (run: WorkflowRun, index: number, node: AgentNode
     }
 
     const threadId = agentThreadId(run, index);
-    const existing = await config.store.getChannelMessage(config.tenantId, threadId);
+    const existing = await config.store.getSession(config.tenantId, threadId);
 
-    if (existing !== undefined && (await config.store.listSessions(config.tenantId, { threadIds: [threadId], instanceId: member.instanceId })).length > 0)
+    if (existing !== undefined)
     {
         return undefined;
     }
 
-    if (existing === undefined && (await tooManyAgents(run, index, config)))
+    if (await tooManyAgents(run, index, config))
     {
         return failure("busy", `한 실행에서 동시에 맡길 수 있는 일은 ${LIMITS.agentsAtOnce}개까지예요. ctx.each의 concurrency를 ${LIMITS.agentsAtOnce} 이하로 줄여 주세요.`);
     }
 
-    const root = existing ?? await config.store.addChannelMessage(config.tenantId, {
-        id: threadId,
-        channel: { kind: "project", projectId: place.projectId },
-        author: { type: "instance", instanceId: member.instanceId },
-        // ux-writing: 프로젝트 채널에 서는 스레드의 제목
-        text: `「${place.workflowName}」 워크플로가 맡긴 일`,
-        at: now.toISOString(),
-    });
-    const replied = root === undefined
-        ? undefined
-        : await callIntoThread(root.id, member.instanceId, { text: briefOf(place.workflowName), uploads: [inputUpload(node.input)], workflow: { runId: run.runId, index } }, config)
-            .catch(loggedAs(`워크플로가 맡긴 스레드를 열지 못했어요(${run.runId})`, undefined));
+    // ux-writing: 프로젝트의 「세션」 탭에 서는 스레드의 제목
+    const title = `「${place.workflowName}」 워크플로가 맡긴 일`;
+    const started = await startWorkSession(place.projectId, member.instanceId, { text: briefOf(place.workflowName), uploads: [inputUpload(node.input)], workflow: { runId: run.runId, index } }, { title, id: threadId }, config)
+        .catch(loggedAs(`워크플로가 맡긴 스레드를 열지 못했어요(${run.runId})`, undefined));
 
-    return replied?.kind === "started" || replied?.kind === "continued" ? undefined : failure("agent_failed", `「${node.agent}」 에이전트에게 일을 맡기지 못했어요. 잠시 뒤 다시 실행해 주세요.`);
+    return started === undefined ? failure("agent_failed", `「${node.agent}」 에이전트에게 일을 맡기지 못했어요. 잠시 뒤 다시 실행해 주세요.`) : undefined;
 };
 
 /** 열린 에이전트의 기다림에 스레드를 연다(처음이든, 열다 멈춘 자리의 재시도든). 맡기지 못했으면 그 실패로 곧바로 닫는다 */
@@ -182,5 +174,5 @@ export const settleAgentTurn = async (sessionId: string, events: ReadonlyArray<S
 
     const record = await config.store.getSession(config.tenantId, sessionId);
 
-    await settleAgentWait(said.workflow.runId, said.workflow.index, agentAnswer(turnOutcome(events, record?.threadId, said.workflow)), config);
+    await settleAgentWait(said.workflow.runId, said.workflow.index, agentAnswer(turnOutcome(events, record?.id, said.workflow)), config);
 };

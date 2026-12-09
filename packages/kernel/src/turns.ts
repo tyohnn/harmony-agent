@@ -30,7 +30,6 @@ import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 import { seedForSession } from "./repository-seed";
 import { instanceWithDefinition } from "./instance-definition";
-import { tieTaskSession } from "./root-sessions";
 
 /**
  * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹화의 그 턴을(재생) 실행한다.
@@ -294,6 +293,12 @@ export interface StartOptions
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
     readonly title?: string;
+    /** 작업의 세션이면 그 작업(2026-12-09). 세션을 적은 뒤 묶고, 그 작업에 같은 에이전트의 세션이 이미 있으면 묶지 못한다(INV-AGENT-02) */
+    readonly taskId?: string;
+    /** 세션 번호를 부르는 쪽이 정한다(워크플로의 에이전트 노드: 실행과 자리에서 정한 번호라 다시 돌려도 같은 세션을 찾는다) */
+    readonly id?: string;
+    /** 프로젝트의 일하는 세션(스레드)이다(2026-12-09). 그 에이전트가 프로젝트의 구성원인지는 `startWorkSession` 이 먼저 본다. `instanceOptions` 가 걷어 세션 기록에는 적지 않는다 */
+    readonly work?: true;
     /**
      * 고용한 에이전트의 실행으로 연다(「지금 실행」, 2026-11-06). 스케줄러 · 웹훅 · 앱 이벤트로 실행한 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
      * 첫 메시지의 보낸 이(`by`)로만 남아 그 턴의 승인을 한다
@@ -304,14 +309,14 @@ export interface StartOptions
 /** 세션을 연다. 턴은 실행하지 않는다. 머리의 첫 메시지는 `prompt` 다 */
 const openSession = async (prompt: string, config: KernelConfig, options: StartOptions): Promise<LiveSession> =>
 {
-    const id = randomUUID();
+    const id = options.id ?? randomUUID();
     const now = new Date();
     const header = { kind: "header", version: 1, prompt, model: config.model, recordedAt: now.toISOString(), sdkVersion: sdkVersion(config.root) } as const;
 
     await ensureTenant(config);
 
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
-    const { channel, run, ...bindings } = options;
+    const { channel, run, taskId, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
     // ⚠ 고용한 에이전트의 세션은 그 자리(고용한 에이전트 × 채널 · 연 사람)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
@@ -319,7 +324,11 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(스케줄러 · 웹훅 · 앱 이벤트 · 채널 세션)과 고용한 에이전트의 실행(「지금 실행」)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, ...(environmentId === undefined ? {} : { environmentId }), ...opened });
-    await tieTaskSession(record, config);
+    if (taskId !== undefined)
+    {
+        await config.store.setSessionTask(config.tenantId, record.id, taskId);
+    }
+
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
@@ -371,13 +380,13 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "taskId" | "id" | "work">;
 
 /**
  * 인스턴스로 열 때의 묶음. 그 고용한 에이전트의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 에이전트 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` 다.
  *
  * ⚠ 사람이 채널 밖에서 열면 남이 고용한 에이전트 · 그 프로젝트에 없는 에이전트는 없는 인스턴스다(`opensSessionWith`, 보안 리뷰 2026-11-20). 창구는 404 다.
- *    채널의 스레드 세션(`threadId` · `channel`)은 채널의 구성원 판정이 먼저 막아 여기서 다시 보지 않는다.
+ *    프로젝트의 일하는 세션(`work`, 2026-12-09) · 채널 세션(`channel`)은 채널의 구성원 판정이 먼저 막아 여기서 다시 보지 않는다.
  */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
@@ -392,7 +401,9 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
 
     const { instance, definition } = found;
 
-    if (options.threadId === undefined && options.channel === undefined && !await opensSessionWith(instance, options.projectId, config))
+    const { work, ...rest } = options;
+
+    if (work !== true && rest.threadId === undefined && rest.channel === undefined && !await opensSessionWith(instance, rest.projectId, config))
     {
         return undefined;
     }
@@ -400,7 +411,7 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
     // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 자리는 이미 있다
     await startComputer(instanceId, config).catch((error: unknown) => console.error(`[kernel] 고용한 에이전트의 컴퓨터를 세우지 못했어요(${instanceId})`, error));
 
-    return { ...options, instanceId, ...(definition.agentId === undefined ? {} : { agentId: definition.agentId }), agentVersion: definition.version };
+    return { ...rest, instanceId, ...(definition.agentId === undefined ? {} : { agentId: definition.agentId }), agentVersion: definition.version };
 };
 
 /** 인스턴스로 세션을 연다. 그 고용한 에이전트의 컴퓨터를 세우고 에이전트 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
@@ -438,6 +449,12 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
     if (!await controlsSession(id, config))
     {
         return "view-only";
+    }
+
+    // ⚠ 끝난 스레드(일하는 세션)에 사람이 새 말을 남기면 다시 연 것으로 본다(10c-5, 2026-12-09 부터 뿌리 메시지 없이 세션에서). 끝나지 않은 세션이면 아무것도 바꾸지 않는다
+    if (message.relay === undefined && personOf(config) !== undefined)
+    {
+        await config.store.reopenSession(config.tenantId, id);
     }
 
     const prepared = prepare(session, message, config);

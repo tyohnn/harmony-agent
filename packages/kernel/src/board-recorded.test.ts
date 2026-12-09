@@ -85,16 +85,18 @@ describe("녹화 · 프로젝트 보드", () =>
         await vi.waitFor(async () => expect((await me.store.getTask(me.tenantId, child?.id ?? ""))?.status).toBe("done"), { timeout: 90_000, interval: 200 });
 
         const done = await me.store.getTask(me.tenantId, child?.id ?? "");
-        const thread = await me.store.getChannelMessage(me.tenantId, done?.threadId ?? "");
         const info = await channelInfo(channel, me);
         const coordinator = info === undefined ? undefined : await channelSession(info, me);
-        const sessions = await me.store.listSessions(me.tenantId, { threadIds: [thread?.id ?? ""] });
+        const sessions = await me.store.listSessions(me.tenantId, { taskIds: [child?.id ?? ""] });
+        const working = sessions[0];
 
         expect(done).toMatchObject({ assignee: { type: "instance", instanceId: researcher }, result: expect.any(String) });
-        expect(thread).toMatchObject({ author: { type: "instance", instanceId: info?.coordinator?.instanceId }, text: expect.stringContaining(done?.brief ?? "-") });
+        // ⚠ 2026-12-09 부터 작업 스레드는 뿌리 메시지 없이 작업을 가리키는 세션이다. 제목은 작업의 제목이고 브리프는 하모니의 이름으로 첫 말이 된다
         expect(sessions.map((session) => session.instanceId)).toEqual([researcher]);
-        expect((await eventsOf(sessions[0]?.id ?? "")).find((event) => event.kind === "user.said")).toMatchObject({ relay: { via: "task.claim" } });
-        await vi.waitFor(async () => expect((await eventsOf(coordinator?.id ?? "")).some((event) => event.kind === "channel.noted" && event.threadId === thread?.id)).toBe(true), { timeout: 90_000, interval: 200 });
+        expect(working).toMatchObject({ title: done?.title, projectId: channel.projectId, taskId: child?.id });
+        expect(working?.header.channel).toBeUndefined();
+        expect((await eventsOf(working?.id ?? "")).find((event) => event.kind === "user.said")).toMatchObject({ text: done?.brief, relay: { via: "task.claim", from: { instanceId: info?.coordinator?.instanceId } } });
+        await vi.waitFor(async () => expect((await eventsOf(coordinator?.id ?? "")).some((event) => event.kind === "channel.noted" && event.sessionId === working?.id)).toBe(true), { timeout: 90_000, interval: 200 });
         await finished(coordinator?.id ?? "", 2);
     }, 240_000);
 });

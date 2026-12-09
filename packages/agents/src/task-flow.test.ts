@@ -37,19 +37,28 @@ describe("보고가 가는 곳", () =>
 {
     it("보고는 부모의 담당자에게 가고, 뿌리 작업이면 하모니에게 간다 — 보고는 한 방향이다", () =>
     {
-        const tasks = [held("root", harmony), held("branch", lead, { parentId: "root", depth: 2, threadId: "m-branch" }), held("leaf", copy, { parentId: "branch", depth: 3, threadId: "m-leaf" })];
+        const tasks = [held("root", harmony), held("branch", lead, { parentId: "root", depth: 2 }), held("leaf", copy, { parentId: "branch", depth: 3 })];
+        const sessions = [{ sessionId: "s-branch", taskId: "branch", instanceId: "d-lead" }, { sessionId: "s-leaf", taskId: "leaf", instanceId: "d-copy" }];
 
-        expect(reportTarget(tasks[0] ?? task("root"), tasks, "d-harmony")).toEqual({ kind: "coordinator" });
-        expect(reportTarget(tasks[1] ?? task("branch"), tasks, "d-harmony")).toEqual({ kind: "coordinator" });
-        expect(reportTarget(tasks[2] ?? task("leaf"), tasks, "d-harmony")).toEqual({ kind: "lead", instanceId: "d-lead", threadId: "m-branch" });
+        expect(reportTarget(tasks[0] ?? task("root"), tasks, "d-harmony", sessions)).toEqual({ kind: "coordinator" });
+        expect(reportTarget(tasks[1] ?? task("branch"), tasks, "d-harmony", sessions)).toEqual({ kind: "coordinator" });
+        expect(reportTarget(tasks[2] ?? task("leaf"), tasks, "d-harmony", sessions)).toEqual({ kind: "lead", instanceId: "d-lead", sessionId: "s-branch" });
+    });
+
+    it("부모를 담당한 에이전트에게 그 작업의 세션이 없으면 하모니가 받는다. 다른 에이전트의 세션 · 다른 작업의 세션은 보지 않는다 — 보고가 갈 곳 없이 사라지지 않는다", () =>
+    {
+        const tasks = [held("branch", lead), held("leaf", copy, { parentId: "branch", depth: 2 })];
+        const others = [{ sessionId: "s-other", taskId: "branch", instanceId: "d-copy" }, { sessionId: "s-else", taskId: "leaf", instanceId: "d-lead" }];
+
+        expect(reportTarget(tasks[1] ?? task("leaf"), tasks, "d-harmony", others)).toEqual({ kind: "coordinator" });
     });
 
     it("부모의 담당자가 사람이면 보고는 아무도 실행하지 않고, 부모를 아무도 담당하지 않았으면 하모니에게 간다 — 사람은 스레드에서 일하지 않는다", () =>
     {
         const tasks = [held("mine", person), task("open"), held("a", copy, { parentId: "mine", depth: 2 }), held("b", copy, { parentId: "open", depth: 2 })];
 
-        expect(reportTarget(tasks[2] ?? task("a"), tasks, "d-harmony")).toEqual({ kind: "person", userId: "u-1" });
-        expect(reportTarget(tasks[3] ?? task("b"), tasks, "d-harmony")).toEqual({ kind: "coordinator" });
+        expect(reportTarget(tasks[2] ?? task("a"), tasks, "d-harmony", [])).toEqual({ kind: "person", userId: "u-1" });
+        expect(reportTarget(tasks[3] ?? task("b"), tasks, "d-harmony", [])).toEqual({ kind: "coordinator" });
     });
 });
 

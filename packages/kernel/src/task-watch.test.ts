@@ -4,10 +4,9 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, channelTopic, sessionTopic, stopTopic, TASK_WATCH_CONSUMER, taskTopic, threadTopic, type Task } from "@os-playground/agents";
+import { blankConfig, channelTopic, sessionTopic, stopTopic, TASK_WATCH_CONSUMER, taskTopic, type Task } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelInfo, threadLines } from "./channel-context";
 import type { KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { tickClock } from "./scheduler";
@@ -16,7 +15,7 @@ import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { recordStoppedTurn } from "./task-stops";
 import { watchTasks } from "./task-watch";
 import { actOnTask, createProjectTask } from "./tasks";
-import { callTool, eventsIn, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
+import { callTool, eventsIn, mentionedIn, openBoard, saidIn, taskOf, taskSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
@@ -76,7 +75,7 @@ const ledBranch = async (b: Board): Promise<{ readonly branch: string; readonly 
     const branch = taskOf(await call("task.create", { title: "랜딩 개편" }, b.channel)).id;
     const thread = taskOf(await call("task.claim", { task: branch }, await mentionedIn(config, b.scope, cast.lead))).thread ?? "";
 
-    return { branch, lead: { sessionId: (await threadSessionsOf(config, thread))[0]?.id ?? "", instanceId: cast.lead } };
+    return { branch, lead: { sessionId: thread, instanceId: cast.lead } };
 };
 
 /** 그 작업의 담당자가 작업 스레드에서 연 세션 */
@@ -84,7 +83,7 @@ const assigneeSession = async (taskId: string): Promise<ToolCaller> =>
 {
     const task = await taskNow(taskId);
     const instanceId = task?.assignee?.type === "instance" ? task.assignee.instanceId : "";
-    const session = (await config.store.listSessions(config.tenantId, { threadIds: [task?.threadId ?? ""], instanceId }))[0];
+    const session = (await config.store.listSessions(config.tenantId, { taskIds: [taskId], instanceId }))[0];
 
     return { sessionId: session?.id ?? "", instanceId };
 };
@@ -132,7 +131,7 @@ describe("준비된 할 일", () =>
         expect((await said(opened.sessionId))[0]).toMatchObject({ text: "가을 카피 세 줄을 써 줘", relay: { via: "task.claim", from: { instanceId: cast.harmony } } });
         expect((await said(opened.sessionId))[0]?.relay).not.toHaveProperty("onBehalfOf");
         // 하모니는 고르지 않는다. 뿌리는 하모니가 채널 세션에서 이끈다
-        expect(await config.store.listSessions(config.tenantId, { instanceId: cast.harmony, threadIds: [(await taskNow(free.id))?.threadId ?? ""] })).toEqual([]);
+        expect(await config.store.listSessions(config.tenantId, { instanceId: cast.harmony, taskIds: [free.id] })).toEqual([]);
         // 만들기의 답도 감시자가 맡긴 지금의 작업이다
         expect(answered).toMatchObject({ ok: true, data: { task: { status: "in_progress", assignee: "카피" } } });
     }, SCENE_TIMEOUT);
@@ -210,7 +209,7 @@ describe("준비된 할 일", () =>
         // 담당 후보가 그 작업 스레드에서 이미 일해 보았으므로 감시자는 더 맡기지 않는다. 할 일로 남아 사람이나 부모의 담당자가 정한다
         expect(await taskNow(id)).toMatchObject({ status: "todo" });
         expect(await said(copy.sessionId)).toHaveLength(1);
-        expect((await threadSessionsOf(config, (await taskNow(id))?.threadId ?? "")).map((session) => session.instanceId)).toEqual([cast.copy]);
+        expect((await taskSessionsOf(config, id)).map((session) => session.instanceId)).toEqual([cast.copy]);
 
         // 담당 후보가 없는 할 일이면 아직 맡아 보지 않은 쉬고 있는 에이전트에게만 간다
         const free = taskOf(await call("task.create", { title: "배너 만들기", parent: root }, b.channel)).id;
@@ -279,7 +278,7 @@ describe("정리된 자식의 보고", () =>
 
         expect((await said(lead.sessionId)).filter((each) => each.text === "「배너 만들기」 작업이 취소됐어요.")).toHaveLength(1);
         expect(await said(design.sessionId)).toHaveLength(1);
-        expect(await threadSessionsOf(config, (await taskNow(child))?.threadId ?? "")).toHaveLength(1);
+        expect(await taskSessionsOf(config, child)).toHaveLength(1);
     }, SCENE_TIMEOUT);
 });
 
@@ -291,20 +290,13 @@ describe("멈춘 세션", () =>
         const root = await goal(b);
         // 녹화가 없는 브리프라 감시자가 실행한 디자인의 턴은 곧 실패한다
         const id = taskOf(await call("task.create", { title: "로고 그리기", brief: "로고를 그려 줘", parent: root, candidate: "디자인" }, b.channel)).id;
-        const thread = (await taskNow(id))?.threadId ?? "";
-        const design = (await threadSessionsOf(config, thread))[0]?.id ?? "";
+        const design = (await taskSessionsOf(config, id))[0]?.id ?? "";
 
         await vi.waitFor(async () => expect(await taskNow(id)).toMatchObject({ status: "todo" }), { timeout: 10_000 });
         expect(await taskNow(id)).not.toHaveProperty("assignee");
         await vi.waitFor(async () => expect((await eventsIn(config, design)).find((event) => event.kind === "task.stopped")).toMatchObject({ taskId: id, outcome: "released", reason: "담당하던 세션이 오류로 멈췄어요." }));
-
-        const root2 = await config.store.getChannelMessage(config.tenantId, thread);
-        const info = await channelInfo(b.scope, config);
-        const lines = root2 === undefined || info === undefined ? [] : await threadLines(root2, info, config);
-
-        expect(lines.at(-1)).toMatchObject({ role: "notice", text: "「로고 그리기」 작업을 할 일로 돌렸어요. 담당하던 세션이 오류로 멈췄어요." });
-        // ⚠ 실패한 턴의 날것 오류(녹화가 없다는 글)는 다음 담당자의 브리핑에도, 사람이 보는 알림에도 싣지 않는다. 서버 기록에만 남는다
-        expect(JSON.stringify(lines)).not.toContain("녹화");
+        // ⚠ 실패한 턴의 날것 오류(녹화가 없다는 글)는 그 세션에 남는 이유에 싣지 않는다. 서버 기록에만 남는다
+        expect(JSON.stringify((await eventsIn(config, design)).filter((event) => event.kind === "task.stopped"))).not.toContain("녹화");
         // 실패한 에이전트는 그 작업 스레드에 세션이 있어 감시자가 같은 할 일로 다시 실행하지 않는다
         await watchTasks(config);
         expect(await said(design)).toHaveLength(1);
@@ -340,7 +332,7 @@ describe("멈춘 세션", () =>
         await vi.waitFor(async () => expect((await eventsIn(config, first.sessionId)).find((event) => event.kind === "task.stopped")).toMatchObject({ outcome: "blocked", reason: "담당하던 세션을 사람이 멈췄어요." }));
         await watchTasks(config);
         expect(await taskNow(id)).toMatchObject({ status: "blocked", block: { kind: "awaiting_approval", reason: "담당하던 세션을 사람이 멈췄어요." }, assignee: { type: "instance", instanceId: first.instanceId } });
-        expect((await threadSessionsOf(config, (await taskNow(id))?.threadId ?? "")).map((session) => session.instanceId)).toEqual([first.instanceId]);
+        expect((await taskSessionsOf(config, id)).map((session) => session.instanceId)).toEqual([first.instanceId]);
 
         // 사람이 풀면 같은 담당자가 그 작업 스레드에서 잇는다
         expect((await actOnTask(id, { kind: "unblock" }, person, config)).kind).toBe("ok");
@@ -354,13 +346,11 @@ describe("멈춘 세션", () =>
         const root = await goal(b);
         const id = taskOf(await call("task.create", { title: "카피 쓰기", brief: "가을 카피 세 줄을 써 줘", parent: root, candidate: "카피" }, b.channel)).id;
         const copy = await assigneeSession(id);
-        const thread = (await taskNow(id))?.threadId ?? "";
-
         await vi.waitFor(async () => expect((await eventsIn(config, copy.sessionId)).some((event) => event.kind === "session.finished")).toBe(true));
 
         // ⚠ 워크플로의 턴은 멈추기(`interruptRemote`)와 턴의 정리(`settleTurn`)가 같은 멈춘 턴을 함께 알릴 수 있다. 감시자가 넘기기 전에 둘 다 쌓인 것과 같다
         const before = (await config.store.readTenantEvents(config.tenantId, 0, 1)).head;
-        const stopped = { kind: "turn.stopped", topics: [sessionTopic(copy.sessionId), threadTopic(thread), channelTopic(b.scope), stopTopic("interrupted")], at: new Date().toISOString() } as const;
+        const stopped = { kind: "turn.stopped", topics: [sessionTopic(copy.sessionId), channelTopic(b.scope), stopTopic("interrupted")], at: new Date().toISOString() } as const;
 
         await config.store.appendTenantEvent(config.tenantId, stopped);
         await config.store.appendTenantEvent(config.tenantId, stopped);

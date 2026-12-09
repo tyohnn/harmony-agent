@@ -1,4 +1,4 @@
-import { channelTopic, sessionTopic, stopOfTopics, stopTopic, stopVerdict, threadTopic, topicId, transition, type Task, type TaskAction, type TenantEvent, type TurnStop } from "@os-playground/agents";
+import { channelTopic, sessionTopic, stopOfTopics, stopTopic, stopVerdict, topicId, transition, type Task, type TaskAction, type TenantEvent, type TurnStop } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
@@ -51,22 +51,21 @@ const reasonOf = (stop: TurnStop | undefined): string =>
     }
 };
 
-/** 그 세션이 선 작업 스레드의 작업과 그 세션의 에이전트. 작업 스레드의 세션이 아니면 `undefined` 다. 바꿀지는 도메인의 `stopVerdict` 가 정한다 */
-const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{ readonly task: Task; readonly tasks: ReadonlyArray<Task>; readonly threadId: string; readonly projectId: string; readonly instanceId: string } | undefined> =>
+/** 그 세션이 일하는 작업과 그 세션의 에이전트. 작업의 세션이 아니면 `undefined` 다. 바꿀지는 도메인의 `stopVerdict` 가 정한다 */
+const stoppedTaskOf = async (sessionId: string, config: KernelConfig): Promise<{ readonly task: Task; readonly tasks: ReadonlyArray<Task>; readonly projectId: string; readonly instanceId: string } | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
-    const threadId = record?.threadId;
-    const root = threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, threadId);
+    const projectId = record?.projectId;
 
-    if (record?.instanceId === undefined || threadId === undefined || root?.channel.kind !== "project")
+    if (record?.instanceId === undefined || record.taskId === undefined || projectId === undefined)
     {
         return undefined;
     }
 
-    const tasks = await config.store.listTasks(config.tenantId, { projectId: root.channel.projectId });
-    const task = tasks.find((each) => each.threadId === threadId);
+    const tasks = await config.store.listTasks(config.tenantId, { projectId });
+    const task = tasks.find((each) => each.id === record.taskId);
 
-    return task === undefined ? undefined : { task, tasks, threadId, projectId: root.channel.projectId, instanceId: record.instanceId };
+    return task === undefined ? undefined : { task, tasks, projectId, instanceId: record.instanceId };
 };
 
 /**
@@ -94,7 +93,7 @@ export const recordStoppedTurn = async (sessionId: string, turn: ReadonlyArray<S
     // ⚠ 감시자가 DB 에서 그 턴의 끝(실패 · 멈춤)을 다시 읽으므로, 이 세션의 이벤트가 DB 에 다 덧붙은 뒤에 덧붙인다
     await flushSession(sessionId);
 
-    const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "turn.stopped", topics: [sessionTopic(sessionId), threadTopic(found.threadId), channelTopic({ kind: "project", projectId: found.projectId }), stopTopic(stop.kind)], at: now.toISOString() });
+    const appended = await config.store.appendTenantEvent(config.tenantId, { kind: "turn.stopped", topics: [sessionTopic(sessionId), channelTopic({ kind: "project", projectId: found.projectId }), stopTopic(stop.kind)], at: now.toISOString() });
 
     return appended;
 };

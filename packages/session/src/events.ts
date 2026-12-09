@@ -280,7 +280,9 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("channel.noted"),
         id: Schema.String,
         at: Schema.String,
-        threadId: Schema.String,
+        /** 옛 뿌리 메시지. 2026-12-09 부터는 끝난 세션(`sessionId`)을 싣는다 */
+        threadId: Schema.optionalKey(Schema.String),
+        sessionId: Schema.optionalKey(Schema.String),
         title: Schema.String,
         agent: Schema.String,
         line: Schema.String,

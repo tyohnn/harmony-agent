@@ -19,8 +19,8 @@ import { RELAY_TOOLS } from "./relay";
 import { threadOpen } from "./thread-open";
 
 /**
- * 말을 전하는 시스템 도구(10c-4). 코디네이터는 이미 있는 스레드에 말을 전하고(`thread.send`), 스레드의 에이전트는 코디네이터에게 말을
- * 전한다(`coordinator.send`, 그날 채널 세션에 닿는다). 사람이 끼지 않은 전하기는 사람의 메시지 하나 뒤에 세 번까지다. 재생으로 실행한다.
+ * 말을 전하는 시스템 도구(10c-4). 코디네이터는 이미 있는 스레드(일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)에 말을 전하고(`thread.send`),
+ * 스레드의 에이전트는 코디네이터에게 말을 전한다(`coordinator.send`, 채널 세션에 닿는다). 재생으로 실행한다.
  *
  * 마케팅 프로젝트: 팀장(코디네이터) · 카피 · 조사. 디자인 프로젝트: 디자이너(코디네이터).
  */
@@ -63,21 +63,16 @@ const eventsOf = (sessionId: string): ReadonlyArray<SessionEvent> => live().get(
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-/** 채널 본문의 메시지 하나를 남기고 그 아래 스레드에서 그 고용한 에이전트가 답한 세션 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
-const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }, messageId: string = randomUUID()): Promise<{ readonly messageId: string; readonly sessionId: string }> =>
+/** 프로젝트에 그 고용한 에이전트의 스레드(일하는 세션, 뿌리 메시지 없이) 하나를 DB 에 적는다. 첫 메시지에 꼬리표를 주면 전한 말로 시작한 턴이다 */
+const threadSession = async (channel: ChannelScope, instanceId: string, opening: { readonly text: string; readonly relay?: Relay; readonly options?: { readonly model: string } } = { text: "가을 카피 정리해 줘" }): Promise<{ readonly sessionId: string }> =>
 {
     const sessionId = randomUUID();
 
-    if ((await config.store.getChannelMessage(config.tenantId, messageId)) === undefined)
-    {
-        await config.store.addChannelMessage(config.tenantId, { id: messageId, channel, author: { type: "user", userId: "00000000-0000-4000-8000-000000000101" }, text: "가을 카피 정리해 줘", at: "2026-11-05T05:00:00.000Z" });
-    }
-
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: opening.text, model: "m", recordedAt: "2026-11-05T05:00:00.000Z", sdkVersion: "0" }, createdAt: new Date().toISOString(), threadId: messageId, instanceId });
+    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: opening.text, model: "m", recordedAt: "2026-11-05T05:00:00.000Z", sdkVersion: "0" }, createdAt: new Date().toISOString(), projectId: channel.projectId, title: opening.text, instanceId });
     await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: opening.text, ...(opening.relay === undefined ? {} : { relay: opening.relay }), ...(opening.options === undefined ? {} : { options: opening.options }) } }, "2026-11-05T05:00:00.000Z");
     await config.store.appendEvent(sessionId, { kind: "event", at: 10, event: { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage, result: "정리했어요." } }, "2026-11-05T05:00:00.000Z");
 
-    return { messageId, sessionId };
+    return { sessionId };
 };
 
 const relayOf = (hops: number, origin = "o-human#0"): Relay => ({ via: "thread.send", from: { instanceId: cast.lead, name: "팀장" }, sessionId: "s-day", origin, hops });
@@ -115,7 +110,7 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
             kind: "user.said",
             text: "근거 자료가 필요해요",
             options: { model: "haiku-5.5" },
-            relay: { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: thread.sessionId, threadId: thread.messageId },
+            relay: { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: thread.sessionId },
         });
     });
 
@@ -126,10 +121,10 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         const outcome = await call("coordinator.send", { text: "출처 둘을 찾았어요" }, { sessionId: thread.sessionId, instanceId: cast.research });
         const info = await channelInfo(marketing, config);
         const record = info === undefined ? undefined : await channelSession(info, config);
-        const relayed = eventsOf(record?.id ?? "").flatMap((event) => (event.kind === "user.said" || event.kind === "user.queued" ? [event.relay?.threadId] : []));
+        const relayed = eventsOf(record?.id ?? "").flatMap((event) => (event.kind === "user.said" || event.kind === "user.queued" ? [event.relay?.sessionId] : []));
 
         expect(data(outcome)).toMatchObject({ to: "팀장", sessionId: record?.id });
-        expect(relayed).toContain(thread.messageId);
+        expect(relayed).toContain(thread.sessionId);
     });
 
     it("채널 스레드가 아닌 세션 · 코디네이터 자신은 보내지 못하고 고칠 길을 알린다", async () =>
@@ -143,47 +138,29 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
 
 describe("스레드에 전하기(thread.send)", () =>
 {
-    it("코디네이터가 보내면 그 스레드의 그 에이전트 세션이 그 말로 이어지고, 스레드를 읽으면 코디네이터가 전한 말로 선다", async () =>
+    it("코디네이터가 스레드 번호(세션 번호)로 보내면 그 세션이 코디네이터가 전한 말로 이어지고, 받는 이는 늘 그 스레드의 에이전트다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.research);
         const caller = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
-        const outcome = await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, member: "조사", text: "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요." }, caller);
+        const text = "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요.";
+        const outcome = await call("thread.send", { channel: keyOf(marketing), thread: thread.sessionId, text }, caller);
 
-        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.messageId, to: "조사", sessionId: thread.sessionId } });
-        await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ relay: { via: "thread.send", from: { name: "팀장" } } }));
-
-        const read = await call("project.read", { channel: keyOf(marketing), thread: thread.messageId }, caller);
-        const lines = Array.isArray(data(read).lines) ? data(read).lines : [];
-
-        expect(lines).toContainEqual(expect.objectContaining({ who: "팀장", role: "relay", text: "카피가 근거 자료를 찾고 있어요. 찾은 출처를 이 스레드에 답해 주세요." }));
+        expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), thread: thread.sessionId, to: "조사" } });
+        await vi.waitFor(() => expect(eventsOf(thread.sessionId).find((event) => event.kind === "user.said" && event.relay !== undefined)).toMatchObject({ text, relay: { via: "thread.send", from: { name: "팀장" }, sessionId: caller.sessionId } }));
     });
 
-    it("member 를 비우면 그 스레드에서 마지막으로 연 다른 에이전트에게 가고, 답하는 다른 에이전트가 없으면 이름을 달라고 한다", async () =>
-    {
-        const marketing = scope(scopes.marketing);
-        const first = await threadSession(marketing, cast.copy);
-
-        await threadSession(marketing, cast.research, undefined, first.messageId);
-        await threadSession(marketing, cast.lead, undefined, first.messageId);
-
-        const lonely = await threadSession(marketing, cast.lead);
-        const caller = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
-
-        expect(data(await call("thread.send", { channel: keyOf(marketing), thread: first.messageId, text: "정리해 주세요" }, caller))).toMatchObject({ to: "조사" });
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: lonely.messageId, text: "정리해 주세요" }, caller)).toEqual({ ok: false, message: expect.stringContaining("받을 구성원의 이름을 알려 주세요") });
-    });
-
-    it("코디네이터가 아닌 구성원 · 다른 채널의 스레드 · 자기 자신은 거절한다", async () =>
+    it("코디네이터가 아닌 구성원 · 다른 프로젝트의 스레드 · 자기 자신의 스레드는 거절한다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.copy);
         const elsewhere = await threadSession(scope(scopes.design), cast.designer);
+        const own = await threadSession(marketing, cast.lead);
         const lead = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
 
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 코디네이터만 쓸 수 있는 도구예요." });
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: elsewhere.messageId, text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("스레드를 찾지 못했어요") });
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, member: "팀장", text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
+        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.sessionId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 코디네이터만 쓸 수 있는 도구예요." });
+        expect(await call("thread.send", { channel: keyOf(marketing), thread: elsewhere.sessionId, text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("스레드를 찾지 못했어요") });
+        expect(await call("thread.send", { channel: keyOf(marketing), thread: own.sessionId, text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
     });
 });
 

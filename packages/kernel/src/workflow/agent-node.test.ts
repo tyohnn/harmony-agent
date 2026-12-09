@@ -66,8 +66,12 @@ const opened = async (name: string): Promise<{ readonly board: Board; readonly r
 
 const agentNode = (agent: string) => ({ kind: "agent", agent, input: { 주제: "경쟁사" } }) as const;
 
-/** 그 프로젝트 채널에 선 글 */
-const rootsIn = async (board: Board) => me.store.listChannelMessages(me.tenantId, board.scope);
+/** 그 프로젝트의 스레드(일하는 세션, 2026-12-09 부터 뿌리 글 없이). 코디네이터의 채널 세션은 빼고 */
+const threadsIn = async (board: Board) => (await me.store.listSessions(me.tenantId, { projectId: board.scope.projectId })).filter((session) => session.header.channel === undefined);
+
+/** 그 세션의 이벤트 */
+const eventsOf = async (sessionId: string): Promise<ReadonlyArray<SessionEvent>> =>
+    (await me.store.readEvents(sessionId)).flatMap((entry) => (entry.kind === "event" ? [entry.event] : []));
 
 /** 그 자리의 기다림이 닫힐 때까지 기다린다 */
 const closedWait = async (run: WorkflowRun, index: number) =>
@@ -120,52 +124,50 @@ describe("워크플로의 에이전트 노드", () =>
     it("프로젝트의 에이전트가 아닌 이름이면 스레드를 열지 않고 agent_missing 으로 돌려준다", async () =>
     {
         const { board, run } = await opened("이름");
-        const before = (await rootsIn(board)).length;
+        const before = (await threadsIn(board)).length;
 
         const wait = await openAgentWait(run, 0, agentNode("없는 이"));
 
         expect(agentOutcome(wait?.answer)).toMatchObject({ ok: false, error: { code: "agent_missing" } });
         expect(JSON.stringify(wait?.answer)).toContain("「이름 리서처」");
-        expect(await rootsIn(board)).toHaveLength(before);
+        expect(await threadsIn(board)).toHaveLength(before);
     });
 
     it("보관한 고용한 에이전트면 스레드를 열지 않고 inactive 로 돌려준다", async () =>
     {
         const { board, researcher, run } = await opened("보관");
         await me.store.updateAgentInstance(me.tenantId, researcher, { status: "archived" }, new Date().toISOString());
-        const before = (await rootsIn(board)).length;
+        const before = (await threadsIn(board)).length;
 
         const wait = await openAgentWait(run, 0, agentNode("보관 리서처"));
 
         expect(agentOutcome(wait?.answer)).toMatchObject({ ok: false, error: { code: "inactive" } });
-        expect(await rootsIn(board)).toHaveLength(before);
+        expect(await threadsIn(board)).toHaveLength(before);
     });
 
     it("코디네이터에게는 맡기지 않고 agent_missing 으로 돌려준다(자기 스레드는 사람이 시작한 턴에서만 연다)", async () =>
     {
         const { board, run } = await opened("코디");
-        const before = (await rootsIn(board)).length;
+        const before = (await threadsIn(board)).length;
 
         const wait = await openAgentWait(run, 0, agentNode("코디 코디네이터"));
 
         expect(agentOutcome(wait?.answer)).toMatchObject({ ok: false, error: { code: "agent_missing" } });
         expect(JSON.stringify(wait?.answer)).not.toContain("「코디 코디네이터」,");
-        expect(await rootsIn(board)).toHaveLength(before);
+        expect(await threadsIn(board)).toHaveLength(before);
     });
 
-    it("그 에이전트의 이름으로 프로젝트 채널에 뿌리 글을 남기고, 그 아래 스레드 세션을 사람이 없는 턴으로 연다", async () =>
+    it("그 에이전트의 스레드를 실행과 자리에서 정한 번호 · 「워크플로가 맡긴 일」 제목으로 열고, 그 첫 턴은 사람이 없는 턴이다", async () =>
     {
         const { board, researcher, run } = await opened("맡김");
 
         await openAgentWait(run, 0, agentNode("맡김 리서처"));
 
-        const root = (await rootsIn(board)).find((message) => message.author.type === "instance" && message.author.instanceId === researcher);
-        expect(root?.text).toBe("「본보기」 워크플로가 맡긴 일");
-        expect(root?.id).toBe(agentThreadId(run, 0));
+        const session = (await threadsIn(board)).find((each) => each.instanceId === researcher);
+        expect(session?.id).toBe(agentThreadId(run, 0));
+        expect(session?.title).toBe("「본보기」 워크플로가 맡긴 일");
 
-        const [session] = await me.store.listSessions(me.tenantId, { threadIds: [root?.id ?? ""], instanceId: researcher });
-        const events = session === undefined ? [] : (await me.store.readEvents(session.id)).flatMap((entry) => (entry.kind === "event" ? [entry.event] : []));
-        const said = events.find((event) => event.kind === "user.said");
+        const said = (await eventsOf(session?.id ?? "")).find((event) => event.kind === "user.said");
 
         expect(said).toMatchObject({ workflow: { runId: run.runId, index: 0 } });
         expect(said).not.toHaveProperty("by");
@@ -177,26 +179,11 @@ describe("워크플로의 에이전트 노드", () =>
 
         await openAgentWait(run, 0, agentNode("첨부 리서처"));
 
-        const root = (await rootsIn(board)).find((message) => message.author.type === "instance" && message.author.instanceId === researcher);
-        const [session] = await me.store.listSessions(me.tenantId, { threadIds: [root?.id ?? ""], instanceId: researcher });
-        const events = session === undefined ? [] : (await me.store.readEvents(session.id)).flatMap((entry) => (entry.kind === "event" ? [entry.event] : []));
-        const said = events.find((event) => event.kind === "user.said");
+        const session = (await threadsIn(board)).find((each) => each.instanceId === researcher);
+        const said = (await eventsOf(session?.id ?? "")).find((event) => event.kind === "user.said");
 
         expect(said?.kind === "user.said" ? said.text : "경쟁사").not.toContain("경쟁사");
         expect(said?.kind === "user.said" ? said.attachments?.map((each) => each.name) : []).toEqual(["workflow-input.json"]);
-    });
-
-    it("뿌리 글만 서고 세션을 열지 못한 채 멈춘 자리는 다시 열 때 그 글 아래 세션을 연다", async () =>
-    {
-        const { board, researcher, run } = await opened("이어");
-        await bareAgentWait(run, 0);
-        await me.store.addChannelMessage(me.tenantId, { id: agentThreadId(run, 0), channel: board.scope, author: { type: "instance", instanceId: researcher }, text: "「본보기」 워크플로가 맡긴 일", at: new Date().toISOString() });
-
-        await openAgentWait(run, 0, agentNode("이어 리서처"));
-
-        const roots = (await rootsIn(board)).filter((message) => message.author.type === "instance" && message.author.instanceId === researcher);
-        expect(roots).toHaveLength(1);
-        expect(await me.store.listSessions(me.tenantId, { threadIds: [agentThreadId(run, 0)], instanceId: researcher })).toHaveLength(1);
     });
 
     it(`한 실행에서 앞 자리의 맡긴 일이 ${LIMITS.agentsAtOnce}개 열려 있으면 스레드를 열지 않고 busy 로 돌려준다`, async () =>
@@ -206,12 +193,12 @@ describe("워크플로의 에이전트 노드", () =>
         {
             await bareAgentWait(run, index);
         }
-        const before = (await rootsIn(board)).length;
+        const before = (await threadsIn(board)).length;
 
         const wait = await openAgentWait(run, LIMITS.agentsAtOnce, agentNode("많이 리서처"));
 
         expect(agentOutcome(wait?.answer)).toMatchObject({ ok: false, error: { code: "busy" } });
-        expect(await rootsIn(board)).toHaveLength(before);
+        expect(await threadsIn(board)).toHaveLength(before);
     });
 
     it("같은 자리를 다시 열어도 스레드와 세션은 하나다", async () =>
@@ -221,9 +208,8 @@ describe("워크플로의 에이전트 노드", () =>
         await openAgentWait(run, 0, agentNode("다시 리서처"));
         await openAgentWait(run, 0, agentNode("다시 리서처"));
 
-        const roots = (await rootsIn(board)).filter((message) => message.author.type === "instance" && message.author.instanceId === researcher);
-        expect(roots).toHaveLength(1);
-        expect(await me.store.listSessions(me.tenantId, { threadIds: roots.map((root) => root.id) })).toHaveLength(1);
+        const threads = (await threadsIn(board)).filter((session) => session.instanceId === researcher);
+        expect(threads.map((session) => session.id)).toEqual([agentThreadId(run, 0)]);
     });
 
     it("그 턴이 끝나면 마지막 답이 코드가 받는 값이 된다", async () =>
@@ -235,7 +221,7 @@ describe("워크플로의 에이전트 노드", () =>
         await settleAgentTurn(thread.sessionId, turnOf(run, 1, [finished("경쟁사는 세 곳이에요")]), me);
 
         const wait = await closedWait(run, 1);
-        expect(agentOutcome(wait.answer)).toEqual({ ok: true, value: { text: "경쟁사는 세 곳이에요", thread: thread.messageId } });
+        expect(agentOutcome(wait.answer)).toEqual({ ok: true, value: { text: "경쟁사는 세 곳이에요", thread: thread.sessionId } });
     });
 
     it("그 턴이 실패하거나 멈추면 코드는 agent_failed 를 받고, 실패의 원문은 싣지 않는다", async () =>
@@ -280,10 +266,10 @@ describe("워크플로의 에이전트 노드", () =>
     {
         const { board, run } = await opened("끝");
         await endWorkflowRun(run, { kind: "done", output: null });
-        const before = (await rootsIn(board)).length;
+        const before = (await threadsIn(board)).length;
 
         expect(await openAgentWait(run, 0, agentNode("끝 리서처"))).toBeUndefined();
-        expect(await rootsIn(board)).toHaveLength(before);
+        expect(await threadsIn(board)).toHaveLength(before);
     });
 
     it("그 스레드의 다음 턴은 기다림에 다시 넣지 않는다", async () =>
