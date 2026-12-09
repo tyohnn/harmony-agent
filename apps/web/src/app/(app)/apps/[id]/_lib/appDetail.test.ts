@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chosenFile, connectsOnAdd, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, storeConnectsOnAdd, tabOfPath, tabsFor } from "./appDetail";
+import { chosenFile, connectsOnAdd, githubAppOf, orgFiles, pathOfSegments, signInLabel, skillNameOf, standaloneFiles, storeConnectsOnAdd, tabOfPath, tabsFor } from "./appDetail";
 
 const file = (path: string) => ({ path, size: 1, sha256: path, mediaType: "text/markdown" });
 
@@ -100,5 +100,15 @@ describe("추가한 뒤의 연결", () =>
         expect(storeConnectsOnAdd("oauth")).toBe(true);
         expect(storeConnectsOnAdd("none")).toBe(false);
         expect(storeConnectsOnAdd("unknown")).toBe(false);
+    });
+});
+
+describe("깃허브 앱 카드", () =>
+{
+    it("운영 카탈로그의 깃허브 커넥터 개요에만 서고, 같은 슬러그의 개발자 커넥터 · 다른 커넥터에는 서지 않는다", () =>
+    {
+        expect(githubAppOf({ slug: "github", owner: { kind: "platform" } })).toBe(true);
+        expect(githubAppOf({ slug: "github", owner: { kind: "publisher" } })).toBe(false);
+        expect(githubAppOf({ slug: "notion", owner: { kind: "platform" } })).toBe(false);
     });
 });

@@ -1,6 +1,6 @@
 import { STORE_CATEGORIES } from "@os-playground/apps";
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=store&q=`)에서 읽는다. 알 수 없는 값은 내 항목 · 빈 검색이다 */
+/** 앱 화면의 「내 항목 / 스토어」와 검색을 주소(`?view=store&q=`)에서 읽는다. 알 수 없는 값은 내 항목 · 빈 검색이다 */
 export interface ViewParams
 {
     readonly view: "mine" | "store";

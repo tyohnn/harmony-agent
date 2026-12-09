@@ -18,7 +18,7 @@ import { StoreApps } from "./StoreApps";
 import { StoreCardsPending } from "./StoreCardsPending";
 
 /**
- * 스토어(7c). 사용자 지정 › 커넥터와 앱 › 앱의 「스토어」 보기가 한 종류씩 쓴다. 커넥터는 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
+ * 스토어(7c). 「앱」의 「스토어」 보기가 갈래(앱 · 커넥터)마다 한 종류씩 쓴다. 커넥터는 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
  * 선택하면 상세에서 설치하고 연결한다. 앱 탭은 심사를 지나 게시된 앱 패키지이다.
  *
  * ⚠ 카드의 값은 서버가 읽어 넘긴다(`StoreData`, `apps/_lib/loadConnectors.ts` · `loadApps.ts`, 2026-11-12). 읽지 못했으면 `rows` 가 `undefined` 이고 한 줄로 알린다.
@@ -90,7 +90,7 @@ export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind
     );
 }
 
-/** 프레임 없이 스토어 한 종류의 카드만. 사용자 지정의 커넥터 탭이 공통 프레임 안에 끼운다 */
+/** 프레임 없이 스토어 한 종류의 카드만. 「앱」의 스토어 보기가 공통 프레임 안에 끼운다 */
 export function StoreBody({ data, query = "" }: { readonly data: StoreData; readonly query?: string })
 {
     return data.kind === "connectors" ? <StoreConnectors rows={data.rows} query={query} /> : <StoreApps rows={data.rows} query={query} />;

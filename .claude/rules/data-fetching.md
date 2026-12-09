@@ -55,7 +55,7 @@ paths:
   프로젝트 화면 앱 · 컨텍스트 · 예정됨 탭의 값(에이전트 정의의 앱 · 연결 · 켜기 · 목적 · 규칙 · 트리거)은 탭을 연 주소로 서버가 읽습니다(위 「탭과 창」).
   공유 대화 상자의 공유 정책 읽기(`components/apps/PublicLink.tsx`)는 대화 상자를 연 뒤에 읽으므로 그대로 둡니다.
 - 앱 · 커넥터 · 스토어 · 깃허브 · 공유 목록(2026-11-12): 설치한 앱(줄마다의 연결을 `Promise.all` 로 함께) · 앱 열기(설치하지 않은 앱이면 서버가 스토어로 `redirect`) · 스토어의 앱 · 커넥터 목록과 상세(연결 · 도구 권한 · 쓰는 에이전트) ·
-  앱 › 내 앱의 「내 연결」(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 깃허브(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts`, `customize/github/_lib/loadGithub.ts`, `drive/_lib/loadShares.ts`),
+  앱 › 내 앱의 「내 연결」(표와 「앱 연결」 목록이 「내 연결」 읽기를 나눠 쓴다) · 기본 앱 · 앱 › 깃허브의 「깃허브 앱」(상태와 저장소를 함께) · 「공유한 화면」을 서버가 읽어 넘기고(`apps/_lib/loadApps.ts` · `loadConnectors.ts` · `loadLinkDefaults.ts` · `loadGithub.ts`, `drive/_lib/loadShares.ts`),
   바꾸기는 Server Action 이다: 설치 · 삭제하기 · 권한 저장 · 스토어 앱 설치와 업데이트 · 도구 권한 · 기본 앱 잊기(`appActions.ts`), 연결 끊기 · 에이전트 계정 · 커넥터 설치 · 이름 바꾸기(`connectionActions.ts`), 새 세션 열기(`sessionActions.ts`),
   공유 · 공개 링크 · 거두기(`shareActions.ts`), 연결 삭제하기(`githubActions.ts`), 채널의 스위치(`toggleActions.ts`). 도구 권한 칸과 채널 스위치는 먼저 그린다(`useOptimistic`).
   연결 단추(`AppConnection`)는 상태를 읽지 않고 받은 값을 그리며(`initial`), 프로젝트 화면의 「앱」 탭도 탭을 연 주소로 서버가 읽은 목록을 받는다. 공유 · 공개 링크는 대화 상자의 상태를 액션의 답으로 맞추고 다시 그리지 않는다.

@@ -102,13 +102,13 @@ describe("실물 턴 앞의 작업 폴더", () =>
         const deployment = await deploy("비밀 비서", await environmentWith("비밀", { type: "github", owner: "pax-humana", name: "secret" }));
         const turn = dmTurn(deployment, "사람-1");
 
-        expect(await prepareTurnFolders(turn, config, fake.github, fake.deps)).toEqual({ kind: "unavailable", reason: "깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요." });
+        expect(await prepareTurnFolders(turn, config, fake.github, fake.deps)).toEqual({ kind: "unavailable", reason: "깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 앱 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요." });
         expect(existsSync(turn.cwd)).toBe(false);
 
         await store.clearGithubInstallation(config.tenantId);
 
         expect(await prepareTurnFolders(dmTurn(await deploy("웹 비서 둘", await environmentWith("웹 둘", web)), "사람-1"), config, fake.github, fake.deps))
-            .toEqual({ kind: "unavailable", reason: "조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 사용자 지정 › 깃허브에서 설치해 주세요." });
+            .toEqual({ kind: "unavailable", reason: "조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 앱 › 깃허브에서 설치해 주세요." });
     });
 
     it("컴퓨터가 뜬 설정의 저장소를 따르고, 다시 띄우면 새로 서는 자리부터 새 저장소이며 이미 선 자리는 그대로다", async () =>

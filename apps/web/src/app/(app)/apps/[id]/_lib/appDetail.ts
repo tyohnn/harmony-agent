@@ -10,6 +10,9 @@ import type { AppDetail } from "./loadAppDetail";
  * ⚠ 「권한」은 추가한 앱 가운데 다룰 것(커넥터의 도구 · 허용한 권한 · 에이전트 계정)이 있는 앱에만 선다. 추가하기 전의 동의는 「추가」 창이 받는다.
  * ⚠ 「파일」은 파일이 있는 앱에만 서고 이름에 파일 수가 붙는다(「파일 · 13」).
  */
+/** 조직의 깃허브 앱이 서는 커넥터 카탈로그의 슬러그(`packages/apps/src/connector-catalog.ts` 의 `github`, `paths.github()`) */
+export const GITHUB_APP_SLUG = "github";
+
 export type DetailTab = "overview" | "permissions" | "files";
 
 export interface AppFile
@@ -126,6 +129,13 @@ export const permissionsOf = (detail: AppDetail): boolean =>
             return false;
     }
 };
+
+/**
+ * 개요에 조직의 「깃허브 앱」 카드가 서는가(2026-12-09, 옛 사용자 지정 › 깃허브). 운영 카탈로그의 `github` 커넥터의 상세일 때만이다.
+ * 같은 슬러그를 개발자가 들고 있어도(`publisher`) 서지 않는다.
+ */
+export const githubAppOf = (connector: { readonly slug: string; readonly owner: { readonly kind: string } }): boolean =>
+    connector.slug === GITHUB_APP_SLUG && connector.owner.kind === "platform";
 
 /** 탭 줄. 개요는 늘 맨 앞이고, 권한 · 파일은 설 때만 선다 */
 export const tabsFor = (input: { readonly permissions: boolean; readonly files: number | undefined }): ReadonlyArray<TabLink> => [
