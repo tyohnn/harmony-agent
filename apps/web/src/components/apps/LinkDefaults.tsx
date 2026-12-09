@@ -53,7 +53,7 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
 
     if (rows === undefined)
     {
-        return <ErrorText>기본 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
+        return <ErrorText>기본 앱을 불러오지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     if (rows.length === 0)
@@ -61,15 +61,15 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
         return (
             <EmptyState
                 media={<ExternalLink className="size-6" aria-hidden />}
-                title="선택한 기본 앱이 없어요"
-                description="드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」를 켜고 앱을 선택하면 여기에 모여요."
+                title="아직 기본 앱이 없어요"
+                description="드라이브에서 「항상 이 앱으로 열기」로 앱을 고르면 여기에 모여요."
             />
         );
     }
 
     return (
         <div data-slot="link-defaults" data-reveal="" className="flex flex-col gap-3">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">드라이브에서 링크나 파일을 열 때 묻지 않고 바로 여는 앱이에요. 삭제하면 다음에 열 때 다시 물어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">삭제하면 다음에 열 때 다시 물어요.</p>
             {error === null ? null : <ErrorText>{error}</ErrorText>}
             <ul aria-label="기본 앱" className="flex flex-col gap-2">
                 {rows.map((row) => (
@@ -87,7 +87,7 @@ export function LinkDefaults({ rows }: { readonly rows: ReadonlyArray<LinkDefaul
                             </div>
                             {row.usable ? null : (
                                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                    {row.appName === undefined ? "이 앱은 설치돼 있지 않아요." : `${row.appName}에서 「드라이브 링크 열기」를 허용하지 않았어요.`} 열 때는 다시 물어요.
+                                    {row.appName === undefined ? "" : `${row.appName}에서 「드라이브 링크 열기」를 허용하지 않았어요. `}열 때는 다시 물어요.
                                 </p>
                             )}
                         </Card>
