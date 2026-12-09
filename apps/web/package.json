@@ -34,7 +34,7 @@
         "effect": "4.0.0-rc.112",
         "jszip": "3.10.2",
         "minimatch": "11.0.5",
-        "next": "16.4.5",
+        "next": "16.5.1",
         "pdfjs-dist": "6.4.299",
         "pretendard": "1.3.9",
         "react": "19.3.0",
