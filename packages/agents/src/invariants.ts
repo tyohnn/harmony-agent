@@ -14,4 +14,13 @@ export const AGENT_INVARIANTS: readonly Invariant[] =
         status: "enforced",
         apps: ["shell"],
     },
+    {
+        id: "INV-AGENT-02",
+        statement: "프로젝트의 일하는 세션은 (작업, 고용한 에이전트)마다 하나이고, 세션은 같은 프로젝트의 작업만 가리킨다.",
+        rationale: "담당자가 작업을 놓았다 다시 담당해도 그 작업의 제 세션을 다시 실행하지 않고, 작업 감시자가 그 작업에 세션이 있는 에이전트를 다시 고르지 않는 것(보안 리뷰 2026-11-23)이 이 하나에 기댄다. 같은 프로젝트인지는 외래 키 `(task_id, tenant_id, project_id)` 가 지킨다.",
+        kind: "데이터",
+        enforcedAt: "유일 인덱스",
+        status: "enforced",
+        apps: ["shell"],
+    },
 ];

@@ -9,6 +9,7 @@ import {
 import type { SpeakerRef } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
+import { reopenRootSessions } from "./root-sessions";
 import { reportUp, settleThread } from "./task-reports";
 import { openTaskThread, type TaskThread } from "./task-thread-open";
 import { runAssignee } from "./task-unblock";
@@ -62,6 +63,7 @@ export const afterTaskChange = async (change: TaskChange, config: KernelConfig, 
             if (task.threadId !== undefined)
             {
                 await config.store.reopenThread(config.tenantId, task.threadId);
+                await reopenRootSessions(task.threadId, config);
             }
 
             return undefined;

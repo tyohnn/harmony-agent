@@ -149,7 +149,7 @@ export { workflowDueAt, workflowScheduleIssue, workflowTriggerInput, type Workfl
 export type { NewTriggeredRun, NewWorkflowRun, NewWorkflowVersion, ScheduledWorkflow, TriggeredRunStart, Workflow, WorkflowRun, WorkflowRunEnd, WorkflowRunStarter, WorkflowRunStatus, WorkflowStep, WorkflowSummary, WorkflowVersion } from "./workflow-record";
 export { PROJECT_TRIGGER_KINDS, TRIGGER_SUBSCRIPTIONS, runKey, triggerDueAt, triggerEditIssue, triggersFromTemplates, triggerTitle } from "./project-trigger";
 export type { NewProjectTrigger, ProjectTrigger, ProjectTriggerKind, ProjectTriggerPatch, TriggerEditIssue, TriggerSubscription } from "./project-trigger";
-export type { SessionRecordStore } from "./store-sessions";
+export type { SessionClosure, SessionRecordStore, SessionTaskOutcome } from "./store-sessions";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
 export type { AgendaStore } from "./store-agenda";

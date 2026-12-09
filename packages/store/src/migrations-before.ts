@@ -10,6 +10,8 @@ import { readdirSync } from "node:fs";
 const ADDITIVE: ReadonlyArray<string> = [
     // 프로젝트의 드라이브 자리 · 공간의 색인 커서 · Higgs 의 몸 칸(2026-11-25). 칸과 검사 제약만 더한다
     "20261125000000_higgs_drive.sql",
+    // 세션의 작업 · 끝남 칸(2026-12-09). 칸과 제약만 더한다. 세션을 만드는 저장소 코드가 `task_id` 를 쓴다
+    "20261209000000_session_task_closure.sql",
 ];
 
 /** `name` 앞의 마이그레이션과, 그 뒤라도 칸을 더하기만 하는 마이그레이션을 차례대로 */

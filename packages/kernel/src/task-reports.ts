@@ -4,6 +4,7 @@ import { channelInfo, type ChannelInfo } from "./channel-context";
 import { channelSession, sendToChannel } from "./channel-session";
 import { callIntoThread } from "./channels";
 import type { KernelConfig } from "./config";
+import { closeRootSessions } from "./root-sessions";
 import { loadSession } from "./registry";
 import { relayMark, turnOptions } from "./system-tools/relay-chain";
 import { callableOf, scopeOf } from "./task-thread-open";
@@ -136,6 +137,11 @@ export const settleThread = async (task: Task, by: Actor, sessionId: string | un
     const result = failed ? `실패: ${task.result ?? "이유를 적지 않았어요"}` : (task.result ?? "");
     const closure = await config.store.closeThread(config.tenantId, { messageId: task.threadId, at: now.toISOString(), by, result: [...result].slice(0, THREAD_RESULT_LIMIT).join("") });
     const inThread = sessionId !== undefined && (await config.store.getSession(config.tenantId, sessionId))?.threadId === task.threadId;
+
+    if (closure !== undefined)
+    {
+        await closeRootSessions(task.threadId, closure, config);
+    }
 
     if (closure !== undefined && !inThread)
     {

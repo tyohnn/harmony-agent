@@ -5,6 +5,7 @@ import { actorOfTask, canCreate, channelAgents, readiness, transition, type Acto
 import type { SpeakerRef } from "@os-playground/session";
 
 import { personOf, type KernelConfig } from "./config";
+import { tieRootSessions } from "./root-sessions";
 import { turnPerson } from "./system-tools/relay-chain";
 import { applyTaskAction, projectOf, projectTasks, taskActorOf, type TaskActExtra, type TaskOutcome } from "./task-act";
 import { raisedThreadAgent } from "./task-thread-open";
@@ -168,6 +169,8 @@ const createIn = async (projectId: string, draft: TaskDraft, by: Actor, config: 
 
         return updated.kind === "conflict" ? updated : { kind: "refused", reason: taken ? "thread_taken" : "thread_missing" };
     }
+
+    await tieRootSessions(draft.threadId, updated.task.id, config);
 
     return { kind: "ok", task: updated.task, thread: { messageId: draft.threadId } };
 };

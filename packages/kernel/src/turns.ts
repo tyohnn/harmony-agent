@@ -30,6 +30,7 @@ import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 import { seedForSession } from "./repository-seed";
 import { instanceWithDefinition } from "./instance-definition";
+import { tieTaskSession } from "./root-sessions";
 
 /**
  * 턴. 사람의 메시지 하나로 SDK 를(실물) 또는 녹화의 그 턴을(재생) 실행한다.
@@ -318,6 +319,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(스케줄러 · 웹훅 · 앱 이벤트 · 채널 세션)과 고용한 에이전트의 실행(「지금 실행」)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, ...(environmentId === undefined ? {} : { environmentId }), ...opened });
+    await tieTaskSession(record, config);
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     // ⚠ 실물 모드에서 환경이 저장소를 선택했으면 여기서 펼치지 않는다. 저장소는 첫 실물 턴이 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.

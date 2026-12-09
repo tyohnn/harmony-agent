@@ -92,6 +92,5 @@
     "SessionRecordStore.createSession",
     "SessionRecordStore.deleteSession",
     "SessionRecordStore.getSession",
-    "SessionRecordStore.listSessions",
     "SessionRecordStore.updateSession"
 ]

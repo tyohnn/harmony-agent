@@ -224,6 +224,33 @@ describe("보드와 작업 스레드", () =>
         expect(await call("thread.done", { result: "다 했어요" }, inThread)).toEqual({ ok: false, message: expect.stringContaining("끝나지 않은 하위 작업이 있어요. 하위 작업을 끝내거나 취소한 뒤 완료해 주세요.") });
         expect((await config.store.listThreadClosures(config.tenantId, [claimed.thread ?? ""]))).toEqual([]);
     }, SCENE_TIMEOUT);
+
+    it("뿌리 메시지 층을 걷는 동안 세션에도 함께 적는다: 작업 스레드의 세션은 그 작업을 가리키고, 스레드가 끝나면 그 아래 세션도 같은 끝남을 받으며, 사람이 답해 다시 열리면 함께 다시 열린다", async () =>
+    {
+        const b = await board("양쪽 쓰기");
+        const leaf = await freeRoot(b);
+        const copy = await mentioned(b.scope, cast.copy);
+        const claimed = taskOf(await call("task.claim", { task: leaf }, copy));
+        const sessionId = (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "";
+
+        expect(await config.store.getSession(config.tenantId, sessionId)).toMatchObject({ taskId: leaf });
+        expect((await config.store.listSessions(config.tenantId, { taskIds: [leaf] })).map((session) => session.id)).toEqual([sessionId]);
+        expect((await call("thread.done", { result: "카피 세 줄을 썼어요" }, { sessionId, instanceId: cast.copy })).ok).toBe(true);
+        expect((await config.store.getSession(config.tenantId, sessionId))?.closure).toMatchObject({ by: { type: "instance", instanceId: cast.copy }, result: "카피 세 줄을 썼어요" });
+
+        await replyInThread(claimed.thread ?? "", { text: "한 줄만 더 써 줘" }, config);
+
+        expect((await config.store.getSession(config.tenantId, sessionId))?.closure).toBeUndefined();
+    }, SCENE_TIMEOUT);
+
+    it("하모니가 스레드를 작업으로 올리면 그 스레드의 세션도 그 작업을 가리킨다", async () =>
+    {
+        const b = await board("올려 묶기");
+        const design = await mentioned(b.scope, cast.design);
+        const raised = taskOf(await call("task.create", { title: "시안 다듬기", thread: design.messageId }, b.channel));
+
+        expect((await config.store.getSession(config.tenantId, design.sessionId))?.taskId).toBe(raised.id);
+    }, SCENE_TIMEOUT);
 });
 
 describe("깨우는 규칙", () =>
