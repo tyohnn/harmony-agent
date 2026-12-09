@@ -33,16 +33,16 @@ const zip = (appId: string, version: string, openai: Readonly<Record<string, unk
 });
 
 /** 프로필을 만들고 버전을 올린다. 기본 묶음은 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
-const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly upload: (version: string, openai?: Readonly<Record<string, unknown>>) => Promise<string> }> =>
+const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly upload: (version: string, openai?: Readonly<Record<string, unknown>>, now?: Date) => Promise<string> }> =>
 {
     const config = person(tenant);
     const appId = `d-${crypto.randomUUID().slice(0, 8)}`;
 
     await savePublisherProfile({ displayName: "임팩터스" }, config);
 
-    const upload = async (version: string, openai: Readonly<Record<string, unknown>> = { review: { test_cases: { positive, negative } } }): Promise<string> =>
+    const upload = async (version: string, openai: Readonly<Record<string, unknown>> = { review: { test_cases: { positive, negative } } }, now?: Date): Promise<string> =>
     {
-        const uploaded = await uploadBundle(zip(appId, version, openai), config);
+        const uploaded = await uploadBundle(zip(appId, version, openai), config, now);
 
         if (!uploaded.ok)
         {
@@ -189,8 +189,9 @@ describe("초안 삭제하기", () =>
     it("최신 버전만 삭제할 수 있고, 삭제하면 버전과 초안이 사라져 버전 목록에서 빠진다", async () =>
     {
         const dev = await developer();
-        const first = await dev.upload("1.0.0");
-        const latest = await dev.upload("1.1.0");
+        // ⚠ 최신은 올린 때로 가린다. 같은 밀리초에 올리면 번호 차례로 갈려 시험이 흔들리니 때를 나눠 준다
+        const first = await dev.upload("1.0.0", undefined, new Date("2026-11-08T00:00:00.000Z"));
+        const latest = await dev.upload("1.1.0", undefined, new Date("2026-11-08T00:00:01.000Z"));
         const bundleId = (await dev.config.store.bundleByAppId(dev.appId))?.id ?? "";
 
         await saveReviewDraft(latest, { releaseNotes: "삭제할 초안" }, dev.config);
