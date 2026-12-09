@@ -4,21 +4,16 @@ import { navigation, paths } from "./paths";
 
 describe("사이드바의 메뉴", () =>
 {
-    it("루트 메뉴는 에이전트 · 드라이브 · 앱 · 사용자 지정 턴이고 팀과 스킬은 루트가 아니다", () =>
+    it("루트 메뉴는 에이전트 · 드라이브 · 앱 셋이고 팀 · 스킬 · 사용자 지정은 루트가 아니다", () =>
     {
-        expect(navigation.roots.map((item) => item.label)).toEqual(["에이전트", "드라이브", "앱", "사용자 지정"]);
-        expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "drive", "apps", "customize"]);
+        expect(navigation.roots.map((item) => item.label)).toEqual(["에이전트", "드라이브", "앱"]);
+        expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "drive", "apps"]);
     });
 
-    it("사용자 지정 메뉴는 기본 앱 하나다 — 스킬 · 커넥터 · 깃허브는 앱 한 곳으로 옮겼고 팀 템플릿은 팀과 함께 걷었다", () =>
+    it("깃허브 · 기본 앱은 앱 아래에 선다 — 사용자 지정은 걷었다", () =>
     {
-        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/defaults"]);
-        expect(navigation.roots.find((item) => item.root === "customize")?.href).toBe("/customize/defaults");
-    });
-
-    it("조직의 깃허브 앱은 앱 › 깃허브(카탈로그 커넥터)의 개요다", () =>
-    {
-        expect(paths.github()).toBe(paths.app("github"));
+        expect([paths.github(), paths.linkDefaults()]).toEqual([paths.app("github"), "/apps/defaults"]);
+        expect(Object.keys(navigation)).not.toContain("customize");
     });
 
     it("앱은 들어간 겹의 메뉴가 없다", () =>
@@ -27,7 +22,7 @@ describe("사이드바의 메뉴", () =>
     });
 });
 
-describe("사용자 지정 · 앱의 주소", () =>
+describe("앱의 주소", () =>
 {
     it("스킬 · 커넥터의 목록은 앱 아래에 선다", () =>
     {

@@ -69,7 +69,7 @@ function StickyBody({ width, head, children }: { readonly width: ScreenWidth; re
 }
 
 /**
- * `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`).
+ * `toolbar` 는 제목 밑의 한 줄이다(앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`).
  * `back` 이 있으면 제목 위에 「← 이름」 링크가 선다(한 묶음만 펼친 목록처럼 한 겹 들어간 화면).
  * `width` 는 본문 칸의 폭이다(`ScreenWidth`). 비우면 `wide` 다. `sticky` 면 머리가 위에 붙고 본문만 굴러간다(`StickyBody`).
  */

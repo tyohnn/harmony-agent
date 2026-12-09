@@ -166,8 +166,8 @@ export function AppsToolbar({ place = "index", sources }: { readonly place?: Pla
 }
 
 /**
- * 「앱」 · 「내 앱」 제목 오른쪽의 `···`(2026-11-17, 실물 Claude 의 플러그인 화면): 「제출」(개발자 콘솔의 제출 목록) · 「스토어」.
- * 심사자에게만 구분선 아래 「심사」(스킬과 마켓플레이스의 에이전트, 2026-11-23)가 더 선다. 연결은 앱마다의 상세와 줄의 `···` 에서, 기본 앱은 사용자 지정에서 다룬다.
+ * 「앱」 · 「내 앱」 제목 오른쪽의 `···`(2026-11-17, 실물 Claude 의 플러그인 화면): 「제출」(개발자 콘솔의 제출 목록) · 「스토어」 · 「기본 앱」(2026-12-09, 옛 사용자 지정).
+ * 심사자에게만 구분선 아래 「심사」(스킬과 마켓플레이스의 에이전트, 2026-11-23)가 더 선다. 연결은 앱마다의 상세와 줄의 `···` 에서 다룬다.
  */
 export function AppsMenu({ reviewer = false }: { readonly reviewer?: boolean })
 {
@@ -179,6 +179,7 @@ export function AppsMenu({ reviewer = false }: { readonly reviewer?: boolean })
             <DropdownMenuContent align="end" className="min-w-44">
                 <DropdownMenuItem onClick={() => window.location.assign(paths.consoleSubmissions())}><Send aria-hidden />제출</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(paths.store())}><Globe aria-hidden />스토어</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(paths.linkDefaults())}><LinkIcon aria-hidden />기본 앱</DropdownMenuItem>
                 {reviewer
                     ? (
                         <>

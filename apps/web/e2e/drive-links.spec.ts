@@ -101,7 +101,7 @@ test.describe("드라이브의 링크", () =>
         await expect(viewOf(file).getByRole("listitem").filter({ hasText: host })).toBeVisible();
 
         // 2. 기본 앱 화면에 그 호스트의 줄이 서고, 어느 앱으로 여는지 적힌다
-        await page.goto("/customize/defaults");
+        await page.goto("/apps/defaults");
 
         const row = page.getByRole("list", { name: "기본 앱" }).getByRole("listitem").filter({ hasText: `${host} 링크` });
 

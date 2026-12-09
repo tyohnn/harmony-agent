@@ -11,16 +11,15 @@ describe("사이드바의 겹", () =>
         expect(["/apps", "/apps/mine", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
     });
 
-    it("드라이브만 2차 사이드바로 들어가고, 에이전트 · 사용자 지정 · 앱은 맨 위 겹을 그대로 둔다", () =>
+    it("드라이브만 2차 사이드바로 들어가고, 에이전트 · 앱은 맨 위 겹을 그대로 둔다", () =>
     {
-        expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, false, true]);
+        expect((["home", "agents", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, true]);
     });
 
-    it("기본 앱은 사용자 지정 겹이고, 깃허브 · 앱 상세의 탭과 파일은 앱 겹이다", () =>
+    it("깃허브 · 기본 앱 · 앱 상세의 탭과 파일은 앱 겹이고, 걷은 사용자 지정의 주소는 맨 위 겹이다", () =>
     {
-        expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review", "/apps/github"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps", "apps"]);
-        expect(["/customize/github", "/customize/defaults"].map(layerOf)).toEqual(["customize", "customize"]);
-        expect(layerOf("/customizex")).toBe("home");
+        expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review", "/apps/github", "/apps/defaults"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps", "apps", "apps"]);
+        expect(["/customize", "/customize/defaults"].map(layerOf)).toEqual(["home", "home"]);
     });
 
     it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>

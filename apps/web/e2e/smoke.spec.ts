@@ -21,7 +21,7 @@ test.describe("창", () =>
         await expectCurrentOrg(page, "Playground");
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "찾기", exact: true })).toBeVisible();
-        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱", "사용자 지정"]);
+        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "드라이브", "앱"]);
         // 사이드바의 목록은 프로젝트 줄뿐이다(2026-12-07, 카드는 2026-11-17). 다이렉트 메시지 · 팀 묶음은 걷었다(2026-11-17). 「템플릿으로 새 프로젝트」는 팀 템플릿과 함께 걷었다(2026-11-20)
         await expect(page.getByRole("list", { name: "프로젝트", exact: true })).toBeAttached();
         await expect(page.getByRole("link", { name: "템플릿으로 새 프로젝트" })).toHaveCount(0);

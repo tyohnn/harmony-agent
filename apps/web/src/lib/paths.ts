@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, Layers, Link, Share, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, Layers, Share } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -11,7 +11,7 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
-/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
+/** 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
 export type CustomizeView = "store";
 
 /** 스토어의 갈래(2026-11-16). 주소의 `?kind=` 이고 없으면 앱이다 */
@@ -32,7 +32,7 @@ const CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "") === "" ? "http://loc
 export const paths = {
     /** 개발자 콘솔. 사이드바의 「개발자 콘솔」이 간다 */
     console: (): string => CONSOLE,
-    /** 개발자 콘솔의 제출 목록. 「앱」 제목 옆 `···` 의 「제출」이 간다 */
+    /** 개발자 콘솔의 제출 목록. 「앱」 제목 옆 `···` 의 「제출 목록」이 간다 */
     consoleSubmissions: (): string => `${CONSOLE}/submissions`,
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
@@ -113,8 +113,8 @@ export const paths = {
     storeSkill: (slug: string): string => `/apps/${enc(slug)}?from=skills`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
-    /** 사용자 지정 › 기본 앱(2026-11-17 에 앱에서 옮겼다). 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
-    linkDefaults: (): string => "/customize/defaults",
+    /** 앱 › 기본 앱(2026-12-09, 사용자 지정을 걷고 옮겼다). 「항상 이 앱으로 열기」로 선택한 앱을 모아 보고 삭제한다 */
+    linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 삭제한다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /**
@@ -373,7 +373,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 프로젝트 줄이 선다(2026-12-07, 카드는 2026-11-17). 맨 위의 「프로젝트 만들기」와 「찾기」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 깃허브는 앱 › 깃허브로 옮겼다(2026-12-09). 드라이브 겹은 프로젝트 · 에이전트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다, `nav.ts` 의 `driveSections`).
+ * - `drive`: 들어간 겹의 메뉴. 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이다. 「사용자 지정」은 2026-12-09 에 걷고 깃허브 · 기본 앱을 「앱」 아래로 옮겼다. 드라이브 겹은 프로젝트 · 에이전트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다, `nav.ts` 의 `driveSections`).
  *   팀은 2026-11-20 에 걷었다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -384,15 +384,10 @@ export const navigation = {
         { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
-        { root: "customize", label: "사용자 지정", href: paths.linkDefaults(), icon: SlidersHorizontal },
-    ],
-    customize: [
-        { label: "기본 앱", href: paths.linkDefaults(), icon: Link },
     ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
 } as const satisfies {
-    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
-    readonly customize: ReadonlyArray<NavItem>;
+    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "apps" | "drive" }>;
     readonly drive: ReadonlyArray<NavItem>;
 };
 
