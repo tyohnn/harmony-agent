@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { projectSessionGroups, searchSessionGroups, sessionOfThread, sessionStateOf } from "./projectSessions";
 
-const thread = (sessionId: string, status: "starting" | "running" | "waiting" | "finished" | "failed", updatedAt: string, extra: Record<string, unknown> = {}) => ({
+const line = (sessionId: string, status: "starting" | "running" | "waiting" | "finished" | "failed", updatedAt: string, extra: Record<string, unknown> = {}) => ({
     sessionId,
-    name: `에이전트 ${sessionId}`,
+    agent: `에이전트 ${sessionId}`,
+    title: `${sessionId} 의 제목`,
     status,
     summary: `${sessionId} 의 마지막 말`,
     said: 3,
@@ -13,27 +14,19 @@ const thread = (sessionId: string, status: "starting" | "running" | "waiting" | 
     ...extra,
 });
 
-const post = (id: string, text: string, threads: ReadonlyArray<ReturnType<typeof thread>>, done = false) => ({
-    id,
-    at: "2026-11-17T00:00:00Z",
-    text,
-    author: { type: "user" as const, name: "김지수" },
-    threads,
-    legacy: false,
-    ...(done ? { done: { at: "2026-11-17T01:00:00Z", type: "user" as const, by: "김지수", result: "끝" } } : {}),
-});
+const closed = { at: "2026-11-17T01:00:00Z", type: "user" as const, by: "김지수", result: "" };
 
 describe("프로젝트의 세션 묶음", () =>
 {
-    const posts = [
-        post("m-1", "20대 캠핑 인구 조사해 줘\n자세히", [thread("s-run", "running", "2026-11-17T09:00:00Z")]),
-        post("m-2", "어느 브리프부터 쓸까", [thread("s-wait", "waiting", "2026-11-17T08:00:00Z")]),
-        post("m-3", "썸네일 세 장", [thread("s-fin", "finished", "2026-11-17T07:00:00Z"), thread("s-fail", "failed", "2026-11-17T10:00:00Z")]),
-        post("m-4", "코디네이터에게 한 말", [thread("s-channel", "running", "2026-11-17T11:00:00Z", { lines: [] })]),
-        post("m-5", "끝낸 스레드", [thread("s-closed", "waiting", "2026-11-17T06:00:00Z")], true),
-        post("m-6", "시작하는 중", [thread("s-start", "starting", "2026-11-17T12:00:00Z")]),
+    const sessions = [
+        line("s-run", "running", "2026-11-17T09:00:00Z", { threadId: "m-1", title: "20대 캠핑 인구 조사해 줘\n자세히" }),
+        line("s-wait", "waiting", "2026-11-17T08:00:00Z", { threadId: "m-2" }),
+        line("s-fin", "finished", "2026-11-17T07:00:00Z", { threadId: "m-3" }),
+        line("s-fail", "failed", "2026-11-17T10:00:00Z", { threadId: "m-3" }),
+        line("s-closed", "waiting", "2026-11-17T06:00:00Z", { closed }),
+        line("s-start", "starting", "2026-11-17T12:00:00Z", { task: { id: "k1", status: "in_progress", root: true } }),
     ];
-    const groups = projectSessionGroups(posts);
+    const groups = projectSessionGroups(sessions);
 
     it("세션은 답을 기다리는 것 · 실행 중인 것(시작하는 중 포함) · 쉬는 것(턴이 끝났거나 실패) · 사람이 완료한 것으로 묶이고, 묶음 안은 최근에 움직인 차례다", () =>
     {
@@ -43,18 +36,16 @@ describe("프로젝트의 세션 묶음", () =>
         expect(groups.done.map((row) => row.sessionId)).toEqual(["s-closed"]);
     });
 
-    it("코디네이터의 채널 세션(코디네이터의 줄)은 가운데에 서므로 세션 묶음에 들지 않는다", () =>
-    {
-        expect([...groups.waiting, ...groups.running, ...groups.idle, ...groups.done].map((row) => row.sessionId)).not.toContain("s-channel");
-    });
-
-    it("사람이 끝낸 스레드의 세션은 상태와 상관없이 끝난 묶음이다", () =>
+    it("끝낸 세션은 실행 상태와 상관없이 「해결됨」이고, 다시 열린 세션은 실행 상태대로 돌아간다", () =>
     {
         expect(groups.done.find((row) => row.sessionId === "s-closed")?.state).toBe("done");
+        expect(projectSessionGroups([line("s-closed", "waiting", "2026-11-17T06:00:00Z")]).waiting.map((row) => row.sessionId)).toEqual(["s-closed"]);
     });
 
-    it("줄의 제목은 뿌리 메시지의 첫 줄이고, 답하고 완료할 스레드(뿌리 메시지의 번호) · 맡은 에이전트 · 마지막 말 · 메시지 수를 함께 든다", () =>
+    it("줄의 제목은 세션 제목의 첫 줄이고, 답할 스레드(뿌리 메시지의 번호) · 작업 · 맡은 에이전트 · 마지막 말 · 메시지 수를 함께 든다", () =>
     {
+        expect(groups.running.find((row) => row.sessionId === "s-start")).toMatchObject({ taskId: "k1" });
+        expect(groups.running.find((row) => row.sessionId === "s-start")?.threadId).toBeUndefined();
         expect(groups.running.find((row) => row.sessionId === "s-run")).toMatchObject({
             threadId: "m-1",
             title: "20대 캠핑 인구 조사해 줘",
@@ -65,11 +56,10 @@ describe("프로젝트의 세션 묶음", () =>
         });
     });
 
-    it("받은편지함의 스레드 주소(?thread=)는 그 스레드의 세션을 연다. 세션이 여럿이면 최근에 움직인 것이고, 코디네이터의 스레드 · 모르는 스레드는 열지 않는다", () =>
+    it("받은편지함의 옛 스레드 주소(?thread=)는 그 스레드의 세션을 연다. 세션이 여럿이면 최근에 움직인 것이고, 모르는 스레드는 열지 않는다", () =>
     {
         expect(sessionOfThread(groups, "m-2")).toBe("s-wait");
         expect(sessionOfThread(groups, "m-3")).toBe("s-fail");
-        expect(sessionOfThread(groups, "m-4")).toBeUndefined();
         expect(sessionOfThread(groups, "m-404")).toBeUndefined();
         expect(sessionOfThread(groups, undefined)).toBeUndefined();
     });

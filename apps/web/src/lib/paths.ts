@@ -77,7 +77,8 @@ export const paths = {
     /** 공개 링크로 여는 공유한 화면(3b). 셸 밖이고 로그인 없이 열린다 */
     publicWidget: (token: string): string => `/p/${enc(token)}`,
     projects: (): string => "/projects",
-    project: (id: string): string => `/projects/${enc(id)}`,
+    /** 프로젝트. `session` 을 주면 「세션」 탭에 그 세션을 연 채로 연다(2026-12-09) */
+    project: (id: string, open?: { readonly session: string }): string => `/projects/${enc(id)}${open === undefined ? "" : `?session=${enc(open.session)}`}`,
     /** 프로젝트 화면의 서버 탭(`?tab=apps` · `?tab=context` · `?tab=scheduled`, `lib/projectTabs.ts`) */
     projectTab: (id: string, tab: "apps" | "context" | "scheduled"): string => `/projects/${enc(id)}?tab=${tab}`,
     agents: (): string => "/agents",
@@ -357,6 +358,7 @@ export const paths = {
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
+    sessionCompleteApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/complete`,
 };
 
 /** 사이드바의 메뉴 한 줄. `exact` 면 주소가 같을 때만 켜지고, 아니면 그 아래 주소에서도 켜진다 */

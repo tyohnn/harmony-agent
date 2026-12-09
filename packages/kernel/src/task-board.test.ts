@@ -10,6 +10,7 @@ import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
 import { TASK_TOOLS, taskRefusalText } from "./system-tools/task";
 import { actOnTask } from "./tasks";
 import { watchTasks } from "./task-watch";
+import { completeSession } from "./project-sessions";
 import { deliverThreadNotes } from "./thread-notes";
 import { callTool, mentionedIn, openBoard, saidIn, taskOf, threadSessionsOf, type Board } from "./testing/board";
 import { tempRoot, type TempRoot } from "./testing/root";
@@ -241,6 +242,22 @@ describe("보드와 작업 스레드", () =>
         await replyInThread(claimed.thread ?? "", { text: "한 줄만 더 써 줘" }, config);
 
         expect((await config.store.getSession(config.tenantId, sessionId))?.closure).toBeUndefined();
+    }, SCENE_TIMEOUT);
+
+    it("프로젝트의 세션 줄은 채널 세션을 넣지 않고, 작업의 세션은 그 작업을 싣는다. 사람이 「완료하기」를 누르면 끝낸 이는 그 사람이고 결과는 비며, 채널 세션은 완료하지 못한다", async () =>
+    {
+        const b = await board("세션 줄");
+        const leaf = await freeRoot(b);
+        const copy = await mentioned(b.scope, cast.copy);
+        const claimed = taskOf(await call("task.claim", { task: leaf }, copy));
+        const working = (await threadSessions(claimed.thread ?? ""))[0]?.id ?? "";
+        const lines = (await channelFeed(b.scope, config))?.sessions ?? [];
+
+        expect(lines.map((line) => line.sessionId).sort()).toEqual([copy.sessionId, working].sort());
+        expect(lines.find((line) => line.sessionId === working)).toMatchObject({ agent: "카피", task: { id: leaf, status: "in_progress", root: true } });
+        expect(await completeSession(b.channel.sessionId, config)).toEqual({ kind: "missing" });
+        expect(await completeSession(copy.sessionId, config)).toMatchObject({ kind: "completed", closure: { by: { type: "user" }, result: "" } });
+        expect((await channelFeed(b.scope, config))?.sessions.find((line) => line.sessionId === copy.sessionId)?.closed).toMatchObject({ type: "user", result: "" });
     }, SCENE_TIMEOUT);
 
     it("하모니가 스레드를 작업으로 올리면 그 스레드의 세션도 그 작업을 가리킨다", async () =>

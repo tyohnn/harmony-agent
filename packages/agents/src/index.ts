@@ -257,5 +257,7 @@ export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from ".
 export { readyRuns, settledReport, stopVerdict, STOPPED_BY_PERSON, TASK_WATCH_CONSUMER } from "./task-watch";
 export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
 export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
+export { rootTitle, withSessionWork } from "./session-legacy";
+export type { SessionWorkRows } from "./session-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard } from "./task-flow";

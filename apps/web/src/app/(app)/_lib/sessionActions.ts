@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import type { Answers, Decision } from "@os-playground/session";
 
 import { DELETE as sessionDelete, PATCH as sessionPatch } from "@/app/api/sessions/[id]/route";
+import { POST as completePost } from "@/app/api/sessions/[id]/complete/route";
 import { POST as interruptPost } from "@/app/api/sessions/[id]/interrupt/route";
 import { POST as messagesPost } from "@/app/api/sessions/[id]/messages/route";
 import { POST as permissionsPost } from "@/app/api/sessions/[id]/permissions/route";
@@ -125,4 +126,16 @@ export async function archiveSessionAction(sessionId: string): Promise<Sent<unkn
 export async function deleteSessionAction(sessionId: string): Promise<Sent<unknown>>
 {
     return readRoute(Schema.Unknown, sessionDelete, paths.sessionApi(sessionId), { method: "DELETE", params: { id: sessionId } });
+}
+
+const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
+
+/** 사람의 「완료하기」. 프로젝트의 일하는 세션을 끝낸다(2026-12-09). 「세션」 탭의 묶음이 바뀌므로 다시 그린다 */
+export async function completeSessionAction(sessionId: string): Promise<Sent<typeof Completed.Type>>
+{
+    const sent = await readRoute(Completed, completePost, paths.sessionCompleteApi(sessionId), { method: "POST", params: { id: sessionId }, body: {} });
+
+    refresh();
+
+    return sent;
 }

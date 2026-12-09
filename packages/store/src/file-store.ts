@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, withSessionWork, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -295,7 +295,10 @@ export const fileStore = (dir: string): Store & UpkeepStore =>
             triggerSecrets: teamless.triggerSecrets ?? {},
         });
 
-        return memoryStore({ ...emptyLedger(), ...teamless, tasks, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents }, {
+        // ⚠ 뿌리 메시지(채널 스레드)의 끝남 · 작업 · 프로젝트 · 제목은 2026-12-09 부터 그 아래 세션이 든다. 열 때마다 비어 있는 칸만 채운다(Postgres 는 20261209001000)
+        const sessions = withSessionWork({ sessions: ownedAgents.sessions, channelMessages: teamless.channelMessages ?? [], threadClosures: teamless.threadClosures ?? {}, tasks });
+
+        return memoryStore({ ...emptyLedger(), ...teamless, tasks, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents, sessions }, {
             turnShelf: shelf,
             save: (state) =>
             {

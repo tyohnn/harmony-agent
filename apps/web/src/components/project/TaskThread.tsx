@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@os-playground/ui/components/button";
 import { ArrowLeft } from "@os-playground/ui/icons";
 
-import type { Post } from "@/lib/channelApi";
+import type { SessionLine } from "@/lib/channelApi";
 import { taskPanel, type BoardTask } from "@/lib/board";
 
 import { ProjectSessionOpen, ProjectSessionView } from "./ProjectSessionView";
@@ -14,7 +14,7 @@ import { TaskHead } from "./TaskHead";
 
 /**
  * 보드에서 연 작업의 스레드 패널(2026-11-23, 보드 4단계). 맨 위에 작업 머리(상태 · 담당자 · 손잡이)가 서고, 그 아래는 에이전트가 담당한 작업 스레드면
- * 그 세션의 대화(「세션」 탭이 여는 것과 같은 `ProjectSessionView`), 사람이 담당했거나 스레드가 없으면 작업의 내용이다(`taskPanel`).
+ * 그 작업에서 일하는 세션의 대화(「세션」 탭이 여는 것과 같은 `ProjectSessionView`), 사람이 담당했거나 그 작업의 세션이 없으면 작업의 내용이다(`taskPanel`).
  *
  * ⚠ 작업 스레드의 머리에는 스레드의 「완료하기」를 세우지 않는다. 작업 머리의 「완료하기」가 결과 한 줄과 함께 같은 일(작업과 스레드를 끝낸다)을 한다.
  */
@@ -35,24 +35,24 @@ export function TaskThreadTitle({ title, onBack }: { readonly title: string; rea
     );
 }
 
-export function TaskThreadTools({ task, posts }: { readonly task: BoardTask; readonly posts: ReadonlyArray<Post> })
+export function TaskThreadTools({ task, sessions }: { readonly task: BoardTask; readonly sessions: ReadonlyArray<SessionLine> })
 {
-    const panel = taskPanel(task, posts);
+    const panel = taskPanel(task, sessions);
 
-    return panel.kind === "thread" ? <ProjectSessionOpen sessionId={panel.sessionId} threadId={undefined} done /> : null;
+    return panel.kind === "thread" ? <ProjectSessionOpen sessionId={panel.sessionId} completable={false} /> : null;
 }
 
-export function TaskThreadBody({ projectId, task, board, posts, viewOnly, onOpen }: {
+export function TaskThreadBody({ projectId, task, board, sessions, viewOnly, onOpen }: {
     readonly projectId: string;
     readonly task: BoardTask;
     readonly board: Board;
-    readonly posts: ReadonlyArray<Post>;
+    readonly sessions: ReadonlyArray<SessionLine>;
     readonly viewOnly: boolean;
     /** 내용의 앞선 작업 · 하위 작업을 누르면 그 작업을 연다 */
     readonly onOpen: (taskId: string) => void;
 })
 {
-    const panel = taskPanel(task, posts);
+    const panel = taskPanel(task, sessions);
 
     return (
         <div data-slot="task-thread" className="flex h-full min-h-0 flex-col">

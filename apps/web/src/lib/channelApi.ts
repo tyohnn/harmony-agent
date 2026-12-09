@@ -54,6 +54,26 @@ const Post = Schema.Struct({
 
 export type Post = typeof Post.Type;
 
+/** 프로젝트의 일하는 세션 한 줄(2026-12-09, 커널의 `ProjectSessionLine`). 「세션」 탭과 작업의 패널이 읽는다 */
+const SessionLine = Schema.Struct({
+    sessionId: Schema.String,
+    instanceId: Schema.optionalKey(Schema.String),
+    agent: Schema.String,
+    title: Schema.String,
+    status: Status,
+    summary: Schema.String,
+    said: Schema.Number,
+    startedAt: Schema.String,
+    updatedAt: Schema.String,
+    /** 뿌리 메시지 아래 선 세션이면 그 뿌리. 답하기가 아직 이 번호로 간다 */
+    threadId: Schema.optionalKey(Schema.String),
+    /** 끝난 세션이면 끝낸 때 · 결과와, 끝낸 이가 조직에 있으면 그 종류와 이름 */
+    closed: Schema.optionalKey(Schema.Struct({ at: Schema.String, type: Schema.optionalKey(Schema.Literals(["user", "instance"])), by: Schema.optionalKey(Schema.String), result: Schema.String })),
+    task: Schema.optionalKey(Schema.Struct({ id: Schema.String, status: Schema.String, root: Schema.Boolean })),
+});
+
+export type SessionLine = typeof SessionLine.Type;
+
 /** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
 const ChannelSession = Schema.Struct({
     sessionId: Schema.String,
@@ -74,6 +94,7 @@ export const ChannelFeed = Schema.Struct({
     roster: Schema.Array(Callable),
     mentionable: Schema.Array(ChannelCandidate),
     posts: Schema.Array(Post),
+    sessions: Schema.Array(SessionLine),
 });
 
 export type ChannelFeed = typeof ChannelFeed.Type;

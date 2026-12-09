@@ -24,7 +24,7 @@ import { TaskSessionBody, TaskThreadBody, TaskThreadTitle, TaskThreadTools } fro
 import { PendingLines } from "@/components/screen/Pending";
 import { useUrlParams } from "@/components/screen/useUrlParams";
 import type { InstanceChoice } from "@/lib/agentsApi";
-import { isUnfinished, taskOfThread } from "@/lib/board";
+import { isUnfinished, taskOfSession } from "@/lib/board";
 import type { ChannelFeed } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import { projectAgents } from "@/lib/projectAgents";
@@ -52,7 +52,7 @@ import { ProjectScheduledPanel } from "./ProjectScheduledPanel";
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
  *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
  *
- * ⚠ 「세션」 탭은 채널 본문의 스레드를 상태별로 묶는다(`projectSessionGroups`). 줄을 누르면 오른쪽 칸이 그 세션의 대화가 되고 주소에 `?session=` 이 선다.
+ * ⚠ 「세션」 탭은 프로젝트의 일하는 세션을 상태별로 묶는다(`projectSessionGroups`, 2026-12-09 부터 채널 본문이 아니라 `feed.sessions`). 줄을 누르면 오른쪽 칸이 그 세션의 대화가 되고 주소에 `?session=` 이 선다.
  *   열고 닫힘은 화면의 상태가 정하고, 주소는 서버를 다시 부르지 않고 따라 바꾼다(`useUrlParams` 의 `load: false`).
  * ⚠ 프로젝트는 만든 사람만 다룬다(2026-11-18). 다른 조직원(`feed.member` 가 거짓)은 가운데와 오른쪽 세션 모두 보기만 한다(`viewOnly`).
  * ⚠ 바뀌었다는 신호는 채널 화면과 같은 길(`useChannelLive`)이다. 스레드가 서거나 상태가 바뀌면 서버가 다시 그려 묶음이 따라온다.
@@ -153,10 +153,10 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     const feed = view.feed.value;
     // ⚠ 프로젝트 채널의 `member` 는 만든 사람에게만 참이다(커널의 `channelStanding`)
     const viewOnly = !feed.member;
-    const groups = projectSessionGroups(feed.posts);
+    const groups = projectSessionGroups(feed.sessions);
     const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
     const total = all.length;
-    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", threadId: undefined, agent: undefined, state: undefined };
+    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", threadId: undefined, taskId: undefined, agent: undefined, state: undefined };
     const open = (sessionId: string | undefined): void =>
     {
         setOpened(sessionId);
@@ -170,7 +170,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         setOpenedTask(taskId);
         setParams({ tab: "board", [TASK_PARAM]: taskId }, { load: false });
     };
-    const sessionTask = taskOfThread(board.tasks, shown?.threadId);
+    const sessionTask = taskOfSession(board.tasks, shown?.taskId);
 
     const agents = staffing === undefined ? { coordinator: undefined, members: [], addable: [] } : projectAgents(staffing, choices);
     const sessionsShown: Shown = shown === undefined
@@ -180,7 +180,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
             head: {
                 title: <ProjectSessionTitle title={shown.title} onBack={() => open(undefined)} />,
                 // ⚠ 작업 스레드면 스레드의 「완료하기」 대신 작업 머리의 「완료하기」가 선다
-                tools: <ProjectSessionOpen sessionId={shown.sessionId} threadId={sessionTask === undefined ? shown.threadId : undefined} done={shown.state === "done"} viewOnly={viewOnly} />,
+                tools: <ProjectSessionOpen sessionId={shown.sessionId} completable={sessionTask === undefined && shown.state !== "done"} viewOnly={viewOnly} />,
             },
             body: sessionTask === undefined
                 ? <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} />
@@ -191,8 +191,8 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         ? { label: "보드", body: <BoardPanel projectId={id} tasks={board.tasks} names={board.names} editable={board.editable} agents={candidates} opened={openedTask} onOpen={openTask} /> }
         : {
             label: shownTask.title,
-            head: { title: <TaskThreadTitle title={shownTask.title} onBack={() => openTask(undefined)} />, tools: <TaskThreadTools task={shownTask} posts={feed.posts} /> },
-            body: <TaskThreadBody key={shownTask.id} projectId={id} task={shownTask} board={board} posts={feed.posts} viewOnly={viewOnly} onOpen={openTask} />,
+            head: { title: <TaskThreadTitle title={shownTask.title} onBack={() => openTask(undefined)} />, tools: <TaskThreadTools task={shownTask} sessions={feed.sessions} /> },
+            body: <TaskThreadBody key={shownTask.id} projectId={id} task={shownTask} board={board} sessions={feed.sessions} viewOnly={viewOnly} onOpen={openTask} />,
         };
     const panels: Record<ProjectTab, Shown> = {
         sessions: sessionsShown,
