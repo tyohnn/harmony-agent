@@ -132,18 +132,23 @@ export interface UploadBody
     readonly data: string;
 }
 
+/** `send` 의 선택: 함께 보낼 파일과 고용한 에이전트의 이름. 이름을 주지 않으면 「비서 ○○」다 */
+export interface SendOptions
+{
+    readonly uploads?: ReadonlyArray<UploadBody>;
+    readonly agentName?: string;
+}
+
 /**
  * 새 고용한 에이전트 하나를 새 프로젝트에 더하고 그 고용한 에이전트에게 첫 메시지를 보내 세션을 연 뒤 그 세션 화면으로 간다(2026-11-17). DM 을 걷어 세션은 프로젝트
  * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 고용한 에이전트라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
  * 짝지어지므로 DM 으로 뜬 테이프도 같은 말이면 재생된다. 연 세션의 번호를 돌려준다.
  */
-export const send = async (page: Page, text: string, uploads: ReadonlyArray<UploadBody> = [], agentName?: string): Promise<string> =>
+export const send = async (page: Page, text: string, { uploads = [], agentName }: SendOptions = {}): Promise<string> =>
 {
     const stamp = crypto.randomUUID().slice(0, 8);
     const deployment = await deploy(page.request, agentName ?? `비서 ${stamp}`);
-    const project = await (await page.request.post("/api/projects", { data: { name: `세션 ${stamp}` } })).json() as { readonly id: string };
-
-    expect((await page.request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment } } })).status()).toBe(201);
+    const project = await openProject(page.request, { name: `세션 ${stamp}` }, [deployment]);
 
     const opened = await page.request.post("/api/sessions", { data: { text, instanceId: deployment, projectId: project.id, ...(uploads.length === 0 ? {} : { uploads }) } });
 
@@ -291,7 +296,7 @@ export const openProject = async (
 
     for (const instanceId of agents)
     {
-        expect((await request.post(`/api/projects/${made.id}/invitees`, { data: { invitee: { type: "instance", instanceId } } })).ok()).toBe(true);
+        expect((await request.post(`/api/projects/${made.id}/invitees`, { data: { invitee: { type: "instance", instanceId } } })).status()).toBe(201);
     }
 
     return made;
