@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openProject } from "./helpers";
+import { openProject, serverActionDone } from "./helpers";
 
 /**
  * 켜기(2026-11-11). 독립 스킬을 만들면 붙이지 않아도 팀 채널의 「커넥터와 스킬」에 켜진 채로 서고, 끄면 다시 열어도 꺼져 있다. 세션이 싣는 것은
@@ -89,8 +89,13 @@ test.describe("스킬", () =>
         await page.goto(`/projects/${project.id}?tab=apps`);
         await expect(toggleOf()).toBeChecked();
         await page.screenshot({ path: test.info().outputPath("channel-toggles.png") });
+
+        // ⚠ 스위치는 저장을 기다리지 않고 먼저 꺼진다(`useOptimistic`). 저장의 답을 받기 전에 다시 열면 저장이 끊기므로 답을 기다린다
+        const saved = serverActionDone(page);
+
         await toggleOf().click();
         await expect(toggleOf()).not.toBeChecked();
+        await saved;
         await page.goto(`/projects/${project.id}?tab=apps`);
         await expect(toggleOf()).not.toBeChecked();
     });
