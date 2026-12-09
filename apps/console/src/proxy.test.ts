@@ -17,14 +17,20 @@ const transports = (path: string): ReadonlyArray<string> => [`${path}.rsc`, `${p
 
 describe("프록시가 지나는 주소", () =>
 {
-    it("콘솔의 화면은 지나고, 창구 · Next 의 파일 · 아이콘은 지나지 않는다", () =>
+    it("콘솔의 화면은 지나고, 창구 · Next 의 파일은 지나지 않는다", () =>
     {
         expect(guarded("/")).toBe(true);
         expect(guarded("/apps")).toBe(true);
         expect(guarded("/review")).toBe(true);
         expect(guarded("/api/me")).toBe(false);
         expect(guarded("/_next/static/chunk.js")).toBe(false);
+    });
+
+    it("아이콘은 그 파일 하나만 지나지 않고, 그 이름으로 시작하는 다른 주소는 지난다", () =>
+    {
         expect(guarded("/favicon.ico")).toBe(false);
+        expect(guarded("/favicon.icox")).toBe(true);
+        expect(guarded("/favicon.ico/apps")).toBe(true);
     });
 
     it.each([
