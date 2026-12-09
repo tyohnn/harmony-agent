@@ -8,7 +8,7 @@ import { approveUntilIdle, BLANK, README, transcript } from "./helpers";
  * 실행하기 · 프로젝트의 웹훅(2026-11-18). 「앱이 먼저 실행하기」: 사람이 호출하지 않았는데 들어온 웹훅이 프로젝트의 에이전트를 실행한다.
  * 스케줄러 · 웹훅 · 앱 이벤트는 고용한 에이전트가 아니라 프로젝트가 갖는다. 에이전트 정의에 웹훅 트리거가 있는 에이전트를 프로젝트에 더하면 그 트리거가 프로젝트의 트리거로 복사된다.
  *
- * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 프로젝트 화면 「설정」 탭의 「비밀 보기」에서 읽는다.
+ * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 프로젝트 화면 「컨텍스트」 탭의 「비밀 보기」에서 읽는다.
  * ⚠ 웹훅이 연 세션은 README 테이프로 실행되고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
  * ⚠ 일정이 실행하는 길과 복사 · 빼기 · 꺼 둔 줄 · 한 번만 실행은 시계를 넣어 커널 테스트(`packages/kernel/src/project-triggers.test.ts`)가 잰다.
  *    여기서는 브라우저에서만 보이는 것(설정 창의 주소 · 비밀 · 켜기)과 실행한 세션이 프로젝트의 「세션」 탭에 서는 긴 흐름을 잰다.
@@ -26,7 +26,7 @@ const json = async <T>(response: Promise<{ json: () => Promise<unknown> }>): Pro
 
 test.describe("실행하기", () =>
 {
-    test("에이전트 정의에 웹훅 트리거가 있는 에이전트를 프로젝트에 더하면 프로젝트의 「설정」 탭에 웹훅이 서고, 맞는 서명의 웹훅이 그 에이전트를 실행해 그 세션이 「세션」 탭에 서며, 틀린 서명과 꺼 둔 웹훅은 받지 않는다", async ({ page, request }) =>
+    test("에이전트 정의에 웹훅 트리거가 있는 에이전트를 프로젝트에 더하면 프로젝트의 「컨텍스트」 탭에 웹훅이 서고, 맞는 서명의 웹훅이 그 에이전트를 실행해 그 세션이 「세션」 탭에 서며, 틀린 서명과 꺼 둔 웹훅은 받지 않는다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `웹훅 리뷰 ${stamp}`;
@@ -36,12 +36,12 @@ test.describe("실행하기", () =>
 
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 
-        await page.goto(`/projects/${project.id}?tab=settings`);
+        await page.goto(`/projects/${project.id}?tab=context`);
 
         const row = page.getByRole("listitem", { name: `${name} 웹훅` });
 
         await expect(row).toContainText(README);
-        // ⚠ 「설정」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 비밀이 설 때까지 다시 누른다
+        // ⚠ 「컨텍스트」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 비밀이 설 때까지 다시 누른다
         await expect(async () =>
         {
             await row.getByRole("button", { name: "비밀 보기" }).click();

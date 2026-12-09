@@ -19,7 +19,7 @@ import { SavedTrigger, TriggerSecret, type TriggerPatch } from "@/lib/triggersAp
 import { readRoute } from "./route";
 
 /**
- * 프로젝트의 바꾸기(Server Action, 2026-11-12). 프로젝트 만들기 · 팀 채널의 「프로젝트 만들기」와 프로젝트 화면 「에이전트」 · 「설정」 탭의 더하기 · 빼기 · 규칙 · 트리거가 호출한다
+ * 프로젝트의 바꾸기(Server Action, 2026-11-12). 프로젝트 만들기 · 팀 채널의 「프로젝트 만들기」와 프로젝트 화면 「에이전트」 · 「컨텍스트」 탭의 더하기 · 빼기 · 규칙 · 트리거가 호출한다
  * (`.claude/rules/data-fetching.md`). 프로젝트 고정은 `channelActions.ts` 의 `pinProjectAction` 이다.
  *
  * ⚠ **액션도 공개된 진입점이다.** 커널을 바로 호출하지 않고 창구의 처리기를 그대로 호출한다. 연 팀 · 코디네이터의 판정(404 · 400)이 창구와 한 길이다.

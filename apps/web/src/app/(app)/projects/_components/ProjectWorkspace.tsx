@@ -18,7 +18,6 @@ import { CoordinatorIdle, CoordinatorSession } from "@/components/project/Coordi
 import { ProjectSessionOpen, ProjectSessionTitle, ProjectSessionView } from "@/components/project/ProjectSessionView";
 import { ProjectAgentsPanel } from "@/components/project/ProjectAgentsPanel";
 import { ProjectAppsPanel } from "@/components/project/ProjectAppsPanel";
-import { ProjectDrivePanel } from "@/components/project/ProjectDrivePanel";
 import { ProjectSessionsPanel } from "@/components/project/ProjectSessionsPanel";
 import { ProjectSidePanel, type SideHead, type SideTab } from "@/components/project/ProjectSidePanel";
 import { TaskSessionBody, TaskThreadBody, TaskThreadTitle, TaskThreadTools } from "@/components/project/TaskThread";
@@ -37,18 +36,18 @@ import { pinProjectAction } from "../../_lib/channelActions";
 import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectTabValues } from "../_lib/loadProjectTab";
 
-import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
+import { ProjectContextPanel } from "./ProjectContextPanel";
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 탭이다. 디자인 캔버스 「우리 조합」의
- * A 프레임 모양이다. 탭은 「세션 · 보드 · 에이전트 · 드라이브 · 앱 · 설정」 순서다(2026-11-18, 보드는 2026-11-23, `lib/projectTabs.ts`).
+ * A 프레임 모양이다. 탭은 「세션 · 보드 · 에이전트 · 컨텍스트 · 앱」 순서다(2026-11-18, 보드는 2026-11-23, 드라이브 · 설정을 컨텍스트로 묶은 것은 2026-12-09, `lib/projectTabs.ts`).
  * ⚠ 탭은 사이드 패널의 머리 한 줄에 선다(2026-12-09, 클로드 데스크톱 앱 Code 탭의 오른쪽 패널, `ProjectSidePanel`). 가운데 머리에는 이름 · 코디네이터와,
  *   패널을 닫았을 때만 「사이드 패널 열기」, 그리고 ⋯ 이 선다. 다시 열면 마지막에 연 탭으로 연다. 패널의 「크게 보기」는 가운데 대화를 내리고 패널이 창을 다 쓴다.
  * 옛 채널 화면(「채널로 보기」 `?view=channel`)과 ⋯ 메뉴의 「프로젝트 설정」 · 「연결」 창은 이 탭들로 옮기고 걷었다. ⋯ 메뉴에는 고정만 남는다.
  * ⚠ 「보드」 탭(2026-11-23, 보드 4단계)은 옛 채널 화면 「계획」의 자리다. 작업 트리(`BoardPanel`)가 서고 줄을 누르면 같은 오른쪽 칸이 그 작업의 스레드 패널이 되며
  *   (`TaskThreadBody`: 작업 머리 + 작업 스레드의 대화나 작업의 내용) 주소에 `?tab=board&task=` 가 선다. 「세션」 탭에서 연 세션이 작업 스레드여도 같은 작업 머리가 선다.
  *   뿌리 작업의 한 줄 카드는 가운데 대화의 그 때에 선다(`CoordinatorPane`). 보드의 값은 채널과 함께 읽고(`loadChannel`) 같은 신호로 따라온다.
- * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「드라이브」로 연다(`initialTab`).
+ * ⚠ 탭은 화면의 상태다. 서버가 따로 읽을 것이 있는 탭만 주소(`?tab=`)에 두고, 주소가 파일을 가리키면(`?file=`) 「컨텍스트」로 연다(`initialTab`).
  * ⚠ 코디네이터는 늘 하모니다(2026-11-17). 「에이전트」 탭에서 더한 에이전트에게 하모니가 일을 맡기고, 그 에이전트의 세션이 「세션」 탭에 선다.
  *   프로젝트에 사람이 들어오는 길은 걷을 것이라 머리에 참여자 배지를 두지 않는다.
  *
@@ -198,18 +197,16 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         sessions: sessionsShown,
         board: boardShown,
         agents: { label: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} viewOnly={viewOnly} /> },
-        drive: { label: "드라이브", body: <ProjectDrivePanel projectId={id} view={view} /> },
+        context: { label: "컨텍스트", body: <ProjectContextPanel projectId={id} view={view} values={tabs.context} /> },
         apps: { label: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} viewOnly={viewOnly} /> },
-        settings: { label: "설정", body: <ProjectSettingsPanel projectId={id} values={tabs.settings} /> },
     };
     const waiting = groups.waiting.length;
     const sideTabs: ReadonlyArray<SideTab> = [
         { key: "sessions", label: "세션", count: total, ...(waiting > 0 ? { alert: `내 답변을 기다리는 세션 ${waiting}개` } : {}) },
         { key: "board", label: "보드", count: board.tasks.filter(isUnfinished).length },
         { key: "agents", label: "에이전트", count: agents.members.length + (agents.coordinator === undefined ? 0 : 1) },
-        { key: "drive", label: "드라이브" },
+        { key: "context", label: "컨텍스트" },
         { key: "apps", label: "앱" },
-        { key: "settings", label: "설정" },
     ];
     /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
     const choose = (next: ProjectTab | undefined): void =>
@@ -258,7 +255,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     );
 }
 
-const PENDING_TABS = ["세션", "보드", "에이전트", "드라이브", "앱", "설정"] as const;
+const PENDING_TABS = ["세션", "보드", "에이전트", "컨텍스트", "앱"] as const;
 
 /**
  * 주소의 번호를 기다리는 동안의 프로젝트 화면. 같은 머리와 오른쪽 패널의 탭 줄 · 「세션」 칸이 서고, 이름과 값 자리만 막대로 선다.
