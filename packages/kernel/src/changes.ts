@@ -1,4 +1,4 @@
-import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent, type TenantLogRead } from "@os-playground/agents";
+import { channelOfKey, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent, type TenantLogRead } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -140,13 +140,6 @@ const refTopics = (store: Store) =>
             const channel = record === undefined ? undefined : channelOfRecord(record);
 
             return record === undefined ? [] : sessionTopics({ id: record.id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }), ...(channel === undefined ? {} : { channel }) });
-        }
-
-        if ("thread" in ref)
-        {
-            const root = await store.getChannelMessage(tenantId, ref.thread);
-
-            return root === undefined ? [] : [channelTopic(root.channel)];
         }
 
         if ("widgetThread" in ref)

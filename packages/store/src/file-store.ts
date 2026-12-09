@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withPlanTasks, withSessionWork, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, withOrgApps, withoutOrgScoped, withOwnedAgents, withOwnedEnvironments, withoutTaskThreads, withPlanTasks, withSessionWork, isTenantEvent, isTranscriptEntry, memoryStore, storedConfig, turnShelf, type Actor, type DriveBody, type DriveFile, type FileVersion, type AgentInstance, type LedgerState, type LegacySession, type LegacyThreadClosure, type Store, type StoredPlanItem, type TenantEvent, type UpkeepStore } from "@os-playground/agents";
 import { readConnectorAuth, withoutRetiredKeys, type AppGrant, type Connector } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -63,7 +63,7 @@ const withoutTeams = <T extends { spaces?: LedgerState["spaces"]; driveShares?: 
     const spaces = Object.entries(stored.spaces ?? {});
     const gone = new Set(spaces.filter(([, space]) => isTeam(space.scope)).map(([id]) => id));
     const teamRoots = new Set((stored.channelMessages ?? []).filter((message) => isTeam(message.channel)).map((message) => message.id));
-    const teamSession = (session: LedgerState["sessions"][string]): boolean =>
+    const teamSession = (session: LegacySession): boolean =>
         (session.header.channel?.key.startsWith("team:") ?? false) || (session.threadId !== undefined && teamRoots.has(session.threadId));
 
     return {
@@ -96,6 +96,8 @@ type StoredLedger = Omit<LedgerState, "projects" | "agentInstances" | "driveFile
     appSubscriptions?: unknown;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
+    /** 2026-12-09 전의 뿌리 메시지마다의 끝남. 열 때 세션으로 옮기고(`withSessionWork`), 다음 저장부터는 적지 않는다 */
+    threadClosures?: Record<string, LegacyThreadClosure>;
     appGrants?: Record<string, Omit<AppGrant, "shareConversations" | "userId"> & Partial<Pick<AppGrant, "shareConversations" | "userId">>>;
 };
 
@@ -296,9 +298,11 @@ export const fileStore = (dir: string): Store & UpkeepStore =>
         });
 
         // ⚠ 뿌리 메시지(채널 스레드)의 끝남 · 작업 · 프로젝트 · 제목은 2026-12-09 부터 그 아래 세션이 든다. 열 때마다 비어 있는 칸만 채운다(Postgres 는 20261209001000)
-        const sessions = withSessionWork({ sessions: ownedAgents.sessions, channelMessages: teamless.channelMessages ?? [], threadClosures: teamless.threadClosures ?? {}, tasks });
+        // ⚠ 뿌리 메시지의 번호(세션 · 작업의 `threadId`)와 끝남 표는 2026-12-09 에 걷었다(Postgres 는 20261209002000). 옮긴 뒤 버리고, 프로젝트를 채우지 못한 스레드 세션은 지운다
+        const { threadClosures, ...kept } = teamless;
+        const sessions = withSessionWork({ sessions: ownedAgents.sessions, channelMessages: teamless.channelMessages ?? [], threadClosures: threadClosures ?? {}, tasks });
 
-        return memoryStore({ ...emptyLedger(), ...teamless, tasks, driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents, sessions }, {
+        return memoryStore({ ...emptyLedger(), ...kept, tasks: withoutTaskThreads(tasks), driveFiles: withoutSpaces(driveFiles, gone), driveLog: withoutSpaces(driveLog, gone), appGrants, connectors, ...moved, ...personOnly, ...owned, ...ownedAgents, sessions }, {
             turnShelf: shelf,
             save: (state) =>
             {

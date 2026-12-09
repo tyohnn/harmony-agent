@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { actorOfTask, type AssigneeActor, type Task, type TaskActor } from "./task";
-import { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+import { downwardWrite, reportTarget, rootTaskCards } from "./task-flow";
 
 /**
  * 작업이 누구를 실행하는가(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「소통」). 깨우는 규칙 가운데 판정 하나로 내릴 수 있는 것을 잰다.
@@ -86,38 +86,19 @@ describe("아래로 쓰는 말", () =>
     });
 });
 
-describe("작업 스레드에 쓴 말을 받는 이", () =>
-{
-    const roster = [{ instanceId: "d-harmony", name: "하모니" }, { instanceId: "d-copy", name: "카피" }, { instanceId: "d-design", name: "디자인" }];
-    const coordinator = roster[0];
-
-    it("작업 스레드에 멘션 없이 쓴 말은 담당자만 받는다 — 마지막으로 답한 이가 코디네이터여도", () =>
-    {
-        const sessions = [{ sessionId: "s-copy", instanceId: "d-copy", at: "1" }, { sessionId: "s-channel", instanceId: "d-harmony", at: "2" }];
-
-        expect(taskThreadReplyOf("이 기준으로 다시 해 줘", roster, sessions, coordinator, "d-copy")).toEqual({ kind: "continue", sessionId: "s-copy", text: "이 기준으로 다시 해 줘" });
-        expect(taskThreadReplyOf("이어서 해 줘", roster, [], coordinator, "d-copy")).toEqual({ kind: "start", agent: roster[1], text: "이어서 해 줘" });
-    });
-
-    it("사람이 멘션하면 멘션한 에이전트가 받는다 — 멘션은 사람만 한다", () =>
-    {
-        expect(taskThreadReplyOf("@디자인 시안도 붙여 줘", roster, [], coordinator, "d-copy")).toEqual({ kind: "start", agent: roster[2], text: "시안도 붙여 줘" });
-    });
-});
-
 describe("채널 본문의 카드", () =>
 {
     it("뿌리 작업만 채널 본문의 한 줄 카드가 되고, 최근에 바뀐 것이 뒤에 선다 — 작은 작업은 보드에서만 본다", () =>
     {
         const tasks = [
-            held("goal", harmony, { title: "가을 캠페인", updatedAt: "2026-11-23T02:00:00.000Z", threadId: "m-goal" }),
+            held("goal", harmony, { title: "가을 캠페인", updatedAt: "2026-11-23T02:00:00.000Z" }),
             held("child", copy, { parentId: "goal", depth: 2, updatedAt: "2026-11-23T03:00:00.000Z" }),
             task("later", { title: "겨울 캠페인", updatedAt: "2026-11-23T01:00:00.000Z" }),
         ];
 
         expect(rootTaskCards(tasks)).toEqual([
             { taskId: "later", title: "겨울 캠페인", status: "todo", at: "2026-11-23T01:00:00.000Z" },
-            { taskId: "goal", title: "가을 캠페인", status: "in_progress", at: "2026-11-23T02:00:00.000Z", assignee: { type: "instance", instanceId: "d-harmony" }, threadId: "m-goal" },
+            { taskId: "goal", title: "가을 캠페인", status: "in_progress", at: "2026-11-23T02:00:00.000Z", assignee: { type: "instance", instanceId: "d-harmony" } },
         ]);
     });
 });

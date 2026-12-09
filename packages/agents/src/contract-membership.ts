@@ -135,11 +135,9 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         await store.inviteToProject(A, project?.id ?? "", { type: "user", userId: peer }, at(1));
 
         const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "project", projectId: team.id }, author: { type: "user", userId: peer }, text: "남긴 말", at: at(2) });
-        const closure = await store.closeThread(A, { messageId: message?.id ?? "", at: at(3), by: { type: "user", userId: peer }, result: "끝" });
         const header = { kind: "header", version: 1, prompt: "내 DM", model: "m", recordedAt: at(0), sdkVersion: "0" } as const;
         const session = await store.createSession({ id: id(), tenantId: A, header, createdAt: at(0), openedBy: peer });
 
-        expect(closure).toBeDefined();
         expect(await store.removeMember(A, peer, at(4))).toBe(true);
         expect(await store.removeMember(A, peer, at(5))).toBe(false);
 
@@ -148,7 +146,6 @@ export const membershipContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.getProject(A, team.id))?.invitees).toEqual([]);
         expect(await store.getProject(A, project?.id ?? "")).toMatchObject({ invitees: [], coordinator });
         expect((await store.listChannelMessages(A, { kind: "project", projectId: team.id })).map((row) => row.id)).toEqual([message?.id]);
-        expect(await store.listThreadClosures(A, [message?.id ?? ""])).toHaveLength(1);
         expect(await store.getSession(A, session.id)).toMatchObject({ openedBy: peer });
         expect((await store.listMembers(B)).map((member) => member.userId)).toContain(peer);
     });

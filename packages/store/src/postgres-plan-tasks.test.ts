@@ -86,6 +86,10 @@ afterAll(async () =>
     await admin.end();
 });
 
+/** 작업 줄의 옛 칸 `thread_id`. 지금 저장소 코드는 그 칸을 읽지 않아(`20261209002000` 이 지웠다) 붓던 DB 에서 바로 읽는다 */
+const threadIds = async (client: pg.Client, tenant: string): Promise<ReadonlyMap<string, string | null>> =>
+    new Map((await client.query<{ id: string; thread_id: string | null }>("select id, thread_id from os.task where tenant_id = $1", [tenant])).rows.map((row) => [row.id, row.thread_id]));
+
 /** 마이그레이션의 옮기는 몸. 표시 사이의 글이다 */
 const body = (): string =>
 {
@@ -143,11 +147,14 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
         await client.query(body());
         // ⚠ 두 번 실행해도 하나씩만 선다
         await client.query(body());
+
+        const threads = await threadIds(client, tenant);
+
         await client.end();
 
         const tasks = await store.listTasks(tenant, { projectId: project.id });
 
-        expect(tasks.map((task) => [task.id, task.title, task.status, task.depth, task.assignee ?? null, task.threadId ?? null])).toEqual([
+        expect(tasks.map((task) => [task.id, task.title, task.status, task.depth, task.assignee ?? null, threads.get(task.id) ?? null])).toEqual([
             [rows.pending, "자료 모으기", "todo", 1, null, null],
             [rows.working, "카피 쓰기", "in_progress", 1, { type: "instance", instanceId: lead.instanceId }, thread],
             [rows.ownerless, "맡은 이 없이 하던 일", "todo", 1, null, null],
@@ -193,10 +200,13 @@ describe.skipIf(url === undefined)("Postgres 의 마이그레이션 202611230020
         await plan(rows.theirs, theirs, 4);
         await plan(rows.gone, id(), 5);
         await client.query(body());
+
+        const threads = await threadIds(client, tenant);
+
         await client.end();
 
         const tasks = await store.listTasks(tenant, { projectId: project.id });
 
-        expect(tasks.map((task) => [task.id, task.threadId ?? null])).toEqual([[rows.first, own], [rows.second, null], [rows.elsewhere, null], [rows.theirs, null], [rows.gone, null]]);
+        expect(tasks.map((task) => [task.id, threads.get(task.id) ?? null])).toEqual([[rows.first, own], [rows.second, null], [rows.elsewhere, null], [rows.theirs, null], [rows.gone, null]]);
     });
 });

@@ -218,7 +218,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(events.filter((event) => event.kind === "user.said").at(-1)).toMatchObject({ text: "이번 주 할 일을 정리해 줘", inbound: { person: { userId: LOCAL_USER.id } } });
         expect(events.filter((event) => event.kind === "user.said").at(-1)).not.toHaveProperty("inbound.threadId");
         expect(briefing?.text).toMatch(/- 보낸 이: [^\n(]+\(사람\)/);
-        expect(briefing?.text).toContain("- 답: 이 턴의 답은 어느 스레드에도 서지 않는다.");
+        expect(briefing?.text).toContain("- 답: 이 턴의 답은 이 세션에만 서고 어느 스레드에도 서지 않는다.");
     });
 
     it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 싣는다", async () =>

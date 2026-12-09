@@ -25,7 +25,8 @@ describe("조직의 이벤트 로그", () =>
         // ⚠ 팀의 쓰기는 2026-11-20 에 걷어 로그에 남지 않는다
         expect(eventOfWrite("createTeam", ["tenant", { id: "t1", name: "보안팀", createdAt: NOW }], undefined)).toBeUndefined();
         expect(eventOfWrite("appendEvent", ["s1", { kind: "event", at: 1, event: { kind: "assistant.delta", text: "안" } }, NOW], undefined)).toBeUndefined();
-        expect(eventOfWrite("closeThread", ["tenant", { messageId: "m1", at: NOW, by: { type: "user", userId: "u1" }, result: "" }], undefined)).toBeUndefined();
+        // ⚠ 뿌리 메시지의 끝남(closeThread · reopenThread)은 2026-12-09 에 걷었다. 지난 이벤트의 종류 thread.reopened 는 읽으려고 둔다
+        expect(eventOfWrite("reopenThread", ["tenant", "m1"], undefined)).toBeUndefined();
     });
 
     it("이벤트에는 번호 · 때 · 종류 · 토픽만 있고 글 · 제목 · 이름은 없다 — 받는 쪽이 들어온 사람의 관문으로 다시 읽는다", () =>

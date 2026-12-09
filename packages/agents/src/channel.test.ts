@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, replyOf, routeOf, sameChannel, threadOpenPlan, threadReplyOf, withoutMention, type ChannelScope } from "./channel";
+import { channelAgents, coordinatedChannels, coordinatorOf, decodeChannel, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, routeOf, sameChannel, threadOpenPlan, withoutMention, type ChannelScope } from "./channel";
 
 const AT = "2026-11-05T00:00:00.000Z";
 
@@ -103,66 +103,6 @@ describe("채널 본문의 말을 받는 이", () =>
     it("본문에서 코디네이터를 멘션하면 멘션 없는 말처럼 코디네이터가 받고(10c-5), 넘기는 글에서 멘션을 뺀다", () =>
     {
         expect(routeOf("@카피 라이터 이번 주 일을 정리해 줘", { kind: "project", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "이번 주 일을 정리해 줘" });
-    });
-});
-
-describe("스레드의 답을 받는 이", () =>
-{
-    const sessions = [{ sessionId: "s-1", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
-
-    it("스레드에 세션이 있는 에이전트를 멘션하면 그 세션을 잇는다. 세션은 (스레드, 에이전트)마다 하나다", () =>
-    {
-        expect(replyOf("@카피 라이터 더 짧게", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-1", text: "더 짧게" });
-    });
-
-    it("스레드에 세션이 없는 에이전트를 멘션하면 그 에이전트의 세션을 새로 연다", () =>
-    {
-        expect(replyOf("@리서처 2 그림도 찾아 줘", roster, sessions)).toEqual({ kind: "start", agent: researcher2, text: "그림도 찾아 줘" });
-    });
-
-    it("아무도 호출하지 않으면 마지막으로 호출한 세션을 잇고, 세션이 없으면 아무도 받지 않는다", () =>
-    {
-        expect(replyOf("고마워요", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-2", text: "고마워요" });
-        expect(replyOf("고마워요", roster, [])).toEqual({ kind: "nobody" });
-    });
-});
-
-describe("스레드의 답을 받는 이와 코디네이터의 채널 세션(10c-5)", () =>
-{
-    // ⚠ 코디네이터(카피 라이터)는 스레드에 세션이 없고, 그 스레드에서 받은 말은 채널 세션(s-channel)에 있다. 연 턴에 그 자리가 선다
-    const sessions = [{ sessionId: "s-channel", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
-
-    it("스레드에서 코디네이터를 멘션하면 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 가고, 넘기는 글에서 멘션을 뺀다", () =>
-    {
-        expect(threadReplyOf("@카피 라이터 정리해 줘", roster, sessions, writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });
-        expect(threadReplyOf("@카피 라이터 정리해 줘", roster, [], writer)).toEqual({ kind: "coordinator", agent: writer, text: "정리해 줘" });
-    });
-
-    it("아무도 호출하지 않았는데 그 스레드에서 마지막으로 호출한 이가 코디네이터면 코디네이터의 채널 세션으로 간다", () =>
-    {
-        expect(threadReplyOf("고마워요", roster, sessions.slice(0, 1), writer)).toEqual({ kind: "coordinator", agent: writer, text: "고마워요" });
-    });
-
-    it("다른 구성원을 멘션하거나 마지막으로 호출한 이가 다른 구성원이면 지금처럼 (스레드, 에이전트) 세션을 잇거나 연다", () =>
-    {
-        expect(threadReplyOf("고마워요", roster, sessions, writer)).toEqual({ kind: "continue", sessionId: "s-2", text: "고마워요" });
-        expect(threadReplyOf("@리서처 2 그림도 찾아 줘", roster, sessions, writer)).toEqual({ kind: "start", agent: researcher2, text: "그림도 찾아 줘" });
-        expect(threadReplyOf("고마워요", roster, [], writer)).toEqual({ kind: "nobody" });
-    });
-
-    it("코디네이터가 없는 채널은 지금의 규칙 그대로다", () =>
-    {
-        expect(threadReplyOf("@카피 라이터 정리해 줘", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-channel", text: "정리해 줘" });
-    });
-
-    it("코디네이터의 자기 스레드에 사람이 답하면 그 스레드 세션이 받는다. 채널 세션으로 가지 않는다", () =>
-    {
-        // ⚠ 코디네이터가 thread.open 을 맡을 이 없이 호출해 연 스레드다. 그 세션에는 `own` 이 선다
-        const own = [{ sessionId: "s-own", instanceId: "d-3", own: true }];
-
-        expect(threadReplyOf("고마워요", roster, own, writer)).toEqual({ kind: "continue", sessionId: "s-own", text: "고마워요" });
-        expect(threadReplyOf("@카피 라이터 정리해 줘", roster, own, writer)).toEqual({ kind: "continue", sessionId: "s-own", text: "정리해 줘" });
-        expect(threadReplyOf("@리서처 그림도 찾아 줘", roster, own, writer)).toEqual({ kind: "start", agent: researcher, text: "그림도 찾아 줘" });
     });
 });
 

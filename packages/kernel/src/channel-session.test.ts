@@ -105,7 +105,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(config.principal.kind).toBe("person");
         expect(record).toMatchObject({ instanceId: cast.lead, title: "마케팅 · 코디네이터", header: { channel: { key: info.key } } });
         expect(record?.header.channel).not.toHaveProperty("day");
-        expect(record?.threadId).toBeUndefined();
+        expect(record).not.toHaveProperty("threadId");
         expect(record?.openedBy).toBeUndefined();
         expect(record?.header.computer).toMatchObject({ environmentId: record?.environmentId, spec: expect.stringMatching(/^[0-9a-f]{12}$/) });
         expect(eventsOf(sessionId)[0]).toEqual({ kind: "user.said", text: "근거 자료가 필요해요", relay: relay(1), options: { model: "opus-5.5" } });

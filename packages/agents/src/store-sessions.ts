@@ -3,7 +3,7 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 import type { Actor } from "./roster";
 
 /**
- * 세션이 끝났다는 기록(2026-12-09, 뿌리 메시지마다이던 `ThreadClosure` 를 세션마다로 옮긴다). 에이전트가 `thread.done` 으로 끝내거나 사람이 「완료하기」를 누르면 선다.
+ * 세션이 끝났다는 기록(2026-12-09, 뿌리 메시지마다이던 끝남을 세션마다로 옮겼다). 에이전트가 `thread.done` 으로 끝내거나 사람이 「완료하기」를 누르면 선다.
  * DB 의 `os.session` 의 `closed_*` 칸과 짝이다(`20261209000000_session_task_closure.sql`, 결과의 길이는 `THREAD_RESULT_LIMIT` 와 같은 300자).
  */
 export interface SessionClosure
@@ -28,8 +28,6 @@ export interface SessionRecord
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
-    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 고용한 에이전트)마다 하나다. ⚠ 뿌리 메시지 층을 걷는 중이다(2026-12-09): 작업은 `taskId`, 끝남은 `closure` 로 옮긴다 */
-    readonly threadId?: string;
     /** 작업의 세션이면 그 작업. 같은 프로젝트의 작업이고, 세션은 (작업, 고용한 에이전트)마다 하나다(INV-AGENT-02) */
     readonly taskId?: string;
     /** 끝난 세션이면 그 기록 */
@@ -65,14 +63,13 @@ export interface SessionRecordStore
 {
     createSession(session: NewSession): Promise<SessionRecord>;
     getSession(tenantId: string, id: string): Promise<SessionRecord | undefined>;
-    /** `threadIds` 를 주면 그 스레드들의 세션만, `taskIds` 를 주면 그 작업들의 세션만 돌려준다 */
+    /** `taskIds` 를 주면 그 작업들의 세션만 돌려준다 */
     listSessions(
         tenantId: string,
         filter?: {
             readonly projectId?: string;
             readonly archived?: boolean;
             readonly instanceId?: string;
-            readonly threadIds?: ReadonlyArray<string>;
             readonly taskIds?: ReadonlyArray<string>;
         },
     ): Promise<ReadonlyArray<SessionRecord>>;

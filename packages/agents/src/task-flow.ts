@@ -1,4 +1,4 @@
-import { mentionOf, threadReplyOf, type Callable, type ThreadAnswer, type ThreadSession } from "./channel";
+import { mentionOf, type Callable } from "./channel";
 import type { Actor } from "./roster";
 import { byId, decidesFor, isFinished, type Task, type TaskActor, type TaskStatus } from "./task";
 
@@ -84,24 +84,6 @@ export const downwardWrite = (task: Task, actor: TaskActor, tasks: ReadonlyArray
     return by[task.status];
 };
 
-/**
- * 작업 스레드에 사람이 남긴 답을 받는 이. 멘션이 없으면 담당자이고(그 스레드의 세션이 있으면 잇고, 없으면 연다), 마지막으로 답한 이가 코디네이터여도 그렇다.
- * 사람이 멘션하면 `threadReplyOf` 그대로 멘션한 이다. 담당자가 그 채널의 에이전트 구성원이 아니면(사람이 담당했다) `threadReplyOf` 그대로다.
- */
-export const taskThreadReplyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>, coordinator: T | undefined, assigneeId: string | undefined): ThreadAnswer<T> =>
-{
-    const assignee = roster.find((member) => member.instanceId === assigneeId);
-
-    if (assignee === undefined || mentionOf(text, roster) !== undefined)
-    {
-        return threadReplyOf(text, roster, sessions, coordinator);
-    }
-
-    const existing = sessions.find((session) => session.instanceId === assignee.instanceId);
-
-    return existing === undefined ? { kind: "start", agent: assignee, text: text.trim() } : { kind: "continue", sessionId: existing.sessionId, text: text.trim() };
-};
-
 /** 채널 본문에 서는 뿌리 작업의 한 줄 카드 */
 export interface RootTaskCard
 {
@@ -111,7 +93,6 @@ export interface RootTaskCard
     /** 마지막으로 바뀐 때. 카드는 이 때에 선다 */
     readonly at: string;
     readonly assignee?: Actor;
-    readonly threadId?: string;
 }
 
 /**
@@ -126,6 +107,5 @@ export const rootTaskCards = (tasks: ReadonlyArray<Task>): ReadonlyArray<RootTas
             status: task.status,
             at: task.updatedAt,
             ...(task.assignee === undefined ? {} : { assignee: task.assignee }),
-            ...(task.threadId === undefined ? {} : { threadId: task.threadId }),
         }))
         .sort((left, right) => left.at.localeCompare(right.at) || left.taskId.localeCompare(right.taskId));

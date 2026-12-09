@@ -253,7 +253,8 @@ describe("파일 DB", () =>
         const store = fileStore(dir);
         const tasks = await store.listTasks(tenantId, { projectId });
 
-        expect(tasks.map((task) => [task.id, task.status, task.threadId ?? null])).toEqual([["p-project", "todo", "m2"], ["p-stray", "todo", null]]);
+        // ⚠ 작업의 뿌리 메시지 칸(`threadId`)은 2026-12-09 에 걷어 옮긴 작업에도 남지 않는다
+        expect(tasks.map((task) => [task.id, task.status, "threadId" in task])).toEqual([["p-project", "todo", false], ["p-stray", "todo", false]]);
         expect(await store.getTask(tenantId, "p-team")).toBeUndefined();
         await store.ensureTenant({ id: tenantId, name: "가" }, at);
         expect(Object.keys(JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")) as Record<string, unknown>).filter((key) => /team|template|planItems/i.test(key))).toEqual([]);
@@ -284,7 +285,9 @@ describe("파일 DB", () =>
 
         expect(await store.getSession(tenantId, "s-team-channel")).toBeUndefined();
         expect(await store.getSession(tenantId, "s-team-thread")).toBeUndefined();
-        expect(await store.getSession(tenantId, "s-project-thread")).toMatchObject({ threadId: "m2" });
+        // ⚠ 프로젝트 채널의 뿌리 아래 세션은 그 프로젝트를 받고 뿌리의 번호는 버린다(2026-12-09)
+        expect(await store.getSession(tenantId, "s-project-thread")).toMatchObject({ projectId, title: "프로젝트의 말" });
+        expect(await store.getSession(tenantId, "s-project-thread")).not.toHaveProperty("threadId");
         expect(await store.getSession(tenantId, "s-project-channel")).toBeDefined();
     });
 
