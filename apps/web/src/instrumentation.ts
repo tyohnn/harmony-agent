@@ -30,7 +30,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, installByteStore, installChangeBus, installDurable, installHiggs, installStore, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, kernelEnv, prepareAuth, seedDemo, startScheduler, sweepAllBytes, workflowHost } = await import("@os-playground/kernel");
+    const { ensureHarmonyAndDefaultProjects, ensureOperatorListings, installByteStore, installChangeBus, installDurable, installHiggs, installStore, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, kernelEnv, prepareAuth, seedDemo, soloSeed, startScheduler, sweepAllBytes, workflowHost } = await import("@os-playground/kernel");
     const { broadcastChangeBus, changeKeys, chooseChangeBus } = await import("./lib/changeBus");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const { higgsFromEnv } = await import("@os-playground/higgs");
@@ -62,7 +62,7 @@ export async function register(): Promise<void>
     {
         console.error(`[shell] 바이트 저장소를 닫았어요: ${bytes.reason}`);
     }
-    // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
+    // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 셋을 세운다(`LOCAL_SEED=solo` 면 Playground 와 김지수 하나)(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
     // ⚠ 맞추기 재료의 포트는 조직을 가리지 않는 읽기라 커널의 설정에 싣지 않고 DB 를 고른 답(`ledger.store`)을 여기서만 넘긴다(2026-11-24)
     const auth = await prepareAuth(kernelEnv(), ledger.store);
 
@@ -80,7 +80,8 @@ export async function register(): Promise<void>
     void ensureOperatorListings(kernelEnv().store, new Date()).catch((error: unknown) => console.error("[shell] 운영의 마켓 게시본을 맞추지 못했어요", error));
 
     // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포한 서버 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
-    if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off")
+    //    혼자 쓰는 시드(`LOCAL_SEED=solo`, 2026-12-09)도 채우지 않는다. 데모는 사람 다섯이 있는 조직이라 「한 사람만 쓴다」는 시험과 맞지 않는다
+    if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off" && !soloSeed())
     {
         const demo = await seedDemo(kernelEnv());
 
