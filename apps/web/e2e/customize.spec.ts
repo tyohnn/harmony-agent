@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
  * 갈래를 오가는 동안 본문이 읽히는 중에도 같은 자리에 서 있다.
  *
  * ⚠ 기다림이 보이도록 「앱」의 RSC 응답을 늦춘다. 화면이 그리는 모든 틀(프레임 하나)마다 도구 줄의 위치를 적어 두고, 갈래를 오간 뒤 한 번에 견준다.
+ * ⚠ 채운 화면의 검색칸은 드롭다운을 거느린 combobox 다(`AppsSearch`). 그 이름으로 기다려 본문이 채워진 뒤에 견준다.
  */
 test.describe("앱의 위 줄", () =>
 {
@@ -20,7 +21,7 @@ test.describe("앱의 위 줄", () =>
             await route.continue();
         });
         await page.goto("/apps?view=store");
-        await expect(page.getByRole("textbox", { name: "앱 찾기" })).toBeVisible();
+        await expect(page.getByRole("combobox", { name: "앱 찾기" })).toBeVisible();
 
         // 틀마다 도구 줄(검색칸)의 자리를 적는다. 없으면 `null` 이다
         const log: Array<string | null> = [];
@@ -45,7 +46,7 @@ test.describe("앱의 위 줄", () =>
         for (const [kind, label] of [["커넥터", "커넥터 찾기"], ["스킬", "스킬 찾기"], ["전체", "앱 찾기"]] as const)
         {
             await kinds.getByRole("link", { name: kind, exact: true }).click();
-            await expect(page.getByRole("textbox", { name: label })).toBeVisible();
+            await expect(page.getByRole("combobox", { name: label })).toBeVisible();
             await expect(page.locator("[aria-busy]")).toHaveCount(0);
         }
 
