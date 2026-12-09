@@ -18,6 +18,10 @@ import { supabaseConfig, supabaseOn } from "@/lib/supabase";
  *    누구인지는 여기서 정하지 않고 관문이 JWKS 로 확인한다. 창구(`/api/**`)는 지나지 않으므로, 오래 열어 둔 화면은 다음 화면 이동에서 새로 고친다.
  * ⚠ **프로젝트 화면으로 오는 이동이면 마지막에 연 프로젝트의 쿠키를 적는다**(2026-11-20, `lib/lastProject.ts`). 「홈」이 그 프로젝트로 간다. 미리 읽기는 적지 않는다.
  * ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)로 온 요청은 건드리지 않는다. 그 출처의 주소는 rewrites 가 샌드박스 프록시로 실행한다.
+ * ⚠ **matcher 의 지나지 않는 항목은 경계까지 적는다.** 화면 하나는 `이름(?:/|$|\.rsc$|\.segments/.+\.segment\.rsc$)`, 하위 주소만 여는 것은
+ *    `이름/` 이다. 맨 이름(`login`)만 적으면 `/login-history` 같은 다른 주소도 로그인 없이 열린다. `.rsc` · `.segments/….segment.rsc` 는 Next 가
+ *    matcher 뒤에 붙여 같은 화면으로 보는 전송 꼴이라, 빼면 그 꼴만 관문에 걸린다. Next 는 이 값을 빌드에서 그대로 읽으므로 상수로 묶지 못한다.
+ *    항목을 더하면 `proxy.test.ts` 의 표에도 그 주소와 비슷한 이름을 더한다.
  */
 const SANDBOX_TEMPLATE = (process.env.WIDGET_SANDBOX_ORIGIN ?? "") === "" ? "http://{label}.sandbox.localhost:{port}" : (process.env.WIDGET_SANDBOX_ORIGIN ?? "");
 const SANDBOX_HOST = SANDBOX_TEMPLATE.replace(/^[a-z]+:\/\//, "").replace(/[:/].*$/, "").replace(/^\{label\}\./, "");
@@ -80,5 +84,5 @@ export async function proxy(request: NextRequest): Promise<NextResponse>
 }
 
 export const config = {
-    matcher: ["/((?!api/|_next/|\\.well-known/workflow/|sandbox|oauth/|connector-logos/|login|no-access|welcome|invite/|p/|drive-preview|docs(?:/|$)|favicon\\.ico).*)"],
+    matcher: ["/((?!api/|_next/|\\.well-known/workflow/|sandbox(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|oauth/|connector-logos/|login(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|no-access(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|welcome(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|invite/|p/|drive-preview(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|docs(?:/|$|\\.rsc$|\\.segments/.+\\.segment\\.rsc$)|favicon\\.ico).*)"],
 };
