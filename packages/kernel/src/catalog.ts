@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { MEMORY_DIR, type SessionRecord } from "@os-playground/agents";
+import { MEMORY_DIR, type SessionClosure, type SessionRecord } from "@os-playground/agents";
 import { fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { seatOf, seesSeat, visibleRecords } from "./access";
@@ -41,6 +41,10 @@ export interface SessionSummary
     readonly instanceId?: string;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
     readonly threadId?: string;
+    /** 그 세션이 일하는 작업(2026-12-09, INV-AGENT-02) */
+    readonly taskId?: string;
+    /** 끝난 세션이면 그 끝남(2026-12-09). 사람이 「완료하기」를 눌렀으면 결과가 비었다 */
+    readonly closure?: SessionClosure;
     /** 코디네이터의 채널 세션이면 그 채널(10c-5, 하루치 채널 세션이면 날짜도). 「최근 세션」과 DM 은 이 세션을 뺀다 */
     readonly channel?: { readonly key: string; readonly day?: string };
     /** 인스턴스로 연 세션이 고정한 에이전트 정의의 버전 */
@@ -79,6 +83,8 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
         ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
+        ...(record.taskId === undefined ? {} : { taskId: record.taskId }),
+        ...(record.closure === undefined ? {} : { closure: record.closure }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,

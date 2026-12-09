@@ -5,6 +5,7 @@ import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, cha
 import { listSessions, type SessionSummary } from "./catalog";
 import { coordinatorThreadsOf, ownThread, type ChannelInfo } from "./channel-context";
 import { notifyMentionsAfter } from "./channel-mention-notice";
+import { projectSessionLines, type ProjectSessionLine } from "./project-sessions";
 import { channelMentionCandidates } from "./channel-mentions";
 import { sendToChannel } from "./channel-session";
 import { coordinatorReplies } from "./channel-thread";
@@ -88,6 +89,8 @@ export interface ChannelFeed
     /** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트 턴이다(`channel-mentions.ts`) */
     readonly mentionable: ReadonlyArray<ChannelMentionCandidate>;
     readonly posts: ReadonlyArray<ChannelPost>;
+    /** 프로젝트의 일하는 세션(2026-12-09). 「세션」 탭과 작업의 패널이 이 줄에서 읽는다(`project-sessions.ts`) */
+    readonly sessions: ReadonlyArray<ProjectSessionLine>;
     /** 뿌리 작업의 한 줄 카드(2026-11-23, 도메인의 `rootTaskCards`). 상태가 바뀐 때에 선다 */
     readonly taskCards: ReadonlyArray<RootTaskCard>;
 }
@@ -211,6 +214,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
         mentionable,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),
+        sessions: await projectSessionLines(channel.projectId, context.names, tasks, config),
         taskCards: rootTaskCards(tasks),
     };
 };

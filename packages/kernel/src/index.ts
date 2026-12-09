@@ -202,3 +202,5 @@ export { HiggsUnavailable } from "./higgs";
 export type { HiggsInstall } from "./higgs";
 export { actWorkflowNode, agentOutcome, describeWorkflow, endWorkflowRun, expireWorkflowWait, openAgentWait, installWorkflowHost, installWorkflowLauncher, installWorkflowResumer, openWorkflowWait, projectWorkflowHookSecret, receiveWorkflowHook, recordWorkflowStep, runWorkflow, tickProjectWorkflows, tickWorkflowRun, workflowHost, workflowToken } from "./workflow";
 export type { ActHost, ActHostFactory, DurableTick, RunError as WorkflowRunError, RunResult as WorkflowRunResult, WorkflowHost, WorkflowLauncher, WorkflowResumer, WorkflowRun } from "./workflow";
+export { completeSession, projectSessionLines } from "./project-sessions";
+export type { ProjectSessionLine, SessionCompleted } from "./project-sessions";
