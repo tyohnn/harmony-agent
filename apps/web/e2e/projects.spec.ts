@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { composer, deploy, deployChannelAgent, transcript } from "./helpers";
 
@@ -11,6 +11,14 @@ import { composer, deploy, deployChannelAgent, transcript } from "./helpers";
  *    테이프에 이름표로 적혀 재생할 때 지금의 번호로 바뀌는데, 이름과 순서가 뜰 때와 같아야 맞는다(2026-11-10).
  */
 const ASK = "리서처에게 20대 캠핑 인구에 대해 아는 것을 세 줄로 정리해 달라고 맡겨 줘. 리서처는 웹을 쓰지 말고 아는 것만 세 줄로 답하면 돼. 스레드는 내가 확인하고 끝낼게.";
+
+/**
+ * 코디네이터가 적힌 프로젝트의 가운데 머리.
+ *
+ * ⚠ 기다리는 얼굴(`ProjectWorkspacePending`)도 같은 `project-header` 를 세우고, 스트리밍으로 화면이 드러나는 동안은 숨은 진짜 머리와 잠깐
+ *    함께 있다. 둘을 만나면 strict 위반이 재시도 없이 터지므로(전체 e2e 에서 흔들리던 실패, 2026-12-09) 코디네이터가 적힌 머리만 고른다.
+ */
+const projectHeader = (page: Page): Locator => page.locator('[data-slot="project-header"]').filter({ hasText: "하모니 · 코디네이터" });
 
 test.describe("프로젝트", () =>
 {
@@ -30,7 +38,7 @@ test.describe("프로젝트", () =>
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: researcherId } } })).status()).toBe(201);
 
         await page.goto(`/projects/${project.id}`);
-        await expect(page.locator('[data-slot="project-header"]')).toContainText("하모니 · 코디네이터");
+        await expect(projectHeader(page)).toBeVisible();
         await expect(page.getByRole("region", { name: "코디네이터 소개" })).toContainText("하모니에게 일을 맡기면");
 
         // 「에이전트」 탭: 하모니가 맨 위이고 더한 리서처가 이 프로젝트의 에이전트다
@@ -95,7 +103,7 @@ test.describe("프로젝트", () =>
         await dialog.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(name);
         await dialog.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-        await expect(page.locator('[data-slot="project-header"]')).toContainText("하모니 · 코디네이터");
+        await expect(projectHeader(page)).toBeVisible();
     });
 
     test("코디네이터를 넘겨 열면 400 이고, 연 프로젝트의 코디네이터는 바꿀 수 없어 409 이며, 사람을 프로젝트에 초대하는 창구는 없어 404 다", async ({ request }) =>
