@@ -15,7 +15,7 @@ import type { ProjectContextValues } from "../_lib/loadProjectTab";
  *
  * ⚠ 탭은 주소(`?tab=context`)에 있고, 목적 · 규칙은 서버가 탭을 열 때 읽어 넘긴다(`values`). 읽는 동안 그 칸만 기다리는 얼굴이다.
  *   파일 목록과 연 파일은 페이지가 채널과 함께 읽어(`view`) 기다리지 않는다.
- * ⚠ 칸은 저장된 목적 · 규칙을 키로 다시 선다. 다시 열 때 지난 값이 먼저 서도, 서버가 새로 읽은 값이 오면 칸이 그 값으로 바뀐다.
+ * ⚠ 칸은 저장된 목적 · 규칙을 키로 다시 선다. 둘 다 비어도 키가 겹치지 않게 칸마다 접두(`purpose:` · `rules:`)를 붙인다. 다시 열 때 지난 값이 먼저 서도, 서버가 새로 읽은 값이 오면 칸이 그 값으로 바뀐다.
  */
 export function ProjectContextPanel({ projectId, view, values }: {
     readonly projectId: string;
@@ -30,8 +30,8 @@ export function ProjectContextPanel({ projectId, view, values }: {
                     ? <PendingLines lines={3} />
                     : (
                         <>
-                            <PurposeField key={values.purpose?.purpose ?? ""} kind="project" id={projectId} purpose={values.purpose} />
-                            <RulesField key={(values.rules?.rules ?? []).join("\n")} projectId={projectId} rules={values.rules} />
+                            <PurposeField key={`purpose:${values.purpose?.purpose ?? ""}`} kind="project" id={projectId} purpose={values.purpose} />
+                            <RulesField key={`rules:${(values.rules?.rules ?? []).join("\n")}`} projectId={projectId} rules={values.rules} />
                         </>
                     )}
             </section>
