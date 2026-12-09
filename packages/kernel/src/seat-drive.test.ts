@@ -32,7 +32,6 @@ const maker = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
 const threadDrive = async (): Promise<SeatDrive> =>
 {
-    const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: ids.campaign }, author: { type: "user", userId: people.minji }, text: "@기획봇 시안을 다듬어 줘", at: "2026-11-06T01:00:00.000Z" });
     const id = randomUUID();
 
     await config.store.createSession({
@@ -41,7 +40,7 @@ const threadDrive = async (): Promise<SeatDrive> =>
         header: { kind: "header", version: 1, prompt: "시안을 다듬어 줘", model: "m", recordedAt: "2026-11-06T01:00:00.000Z", sdkVersion: "0" },
         createdAt: "2026-11-06T01:00:00.000Z",
         instanceId: ids.planner,
-        threadId: root?.id ?? "",
+        projectId: ids.campaign,
         openedBy: people.minji,
     });
 

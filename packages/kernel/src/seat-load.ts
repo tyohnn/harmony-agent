@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { appsToLoad, channelOfKey, currentVersionOf, toggleSeatKey, turnedOffOf, validSkillName, validSkillPath, type ChannelScope, type DroppedApp, type SkillVersion, type ToggleSeat, type TurnedOff } from "@os-playground/agents";
 import { validAppId, type AppManifest } from "@os-playground/apps";
 
-import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
 import { myInstallations } from "./installations";
 import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
+import { workSessionOf } from "./work-sessions";
 
 /**
  * 세션 턴이 싣는 앱과 독립 스킬(2026-11-11, `docs/decisions/2026-11-11-앱과-스킬은-설치-연결-켜기의-세-층이고-자리마다-끈-것만-적는다.md`).
@@ -44,10 +44,10 @@ export interface SeatLoad
     readonly missing: ReadonlyArray<string>;
 }
 
-/** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
+/** 세션이 선 채널. 스레드(프로젝트의 일하는 세션)는 그 프로젝트의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
 const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<ChannelScope | undefined> =>
 {
-    const thread = await threadOfSession(sessionId, config);
+    const thread = await workSessionOf(sessionId, config);
 
     if (thread !== undefined)
     {

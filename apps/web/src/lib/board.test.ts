@@ -166,13 +166,13 @@ describe("작업을 연 스레드 패널", () =>
             line("s-other", "a2", "디자인", "2026-11-23T02:00:00.000Z", "k"),
             line("s-copy", "a1", "카피", "2026-11-23T01:00:00.000Z", "k"),
             line("s-elsewhere", "a1", "카피", "2026-11-23T05:00:00.000Z", "x"),
-            { ...line("s-rooted", "a3", "리드", "2026-11-23T00:00:00.000Z", "r"), threadId: "m1" },
+            line("s-rooted", "a3", "리드", "2026-11-23T00:00:00.000Z", "r"),
         ];
 
         expect(taskPanel(task("k", { status: "in_progress", assignee: agent("a1") }), sessions)).toEqual({ kind: "thread", sessionId: "s-copy", agent: "카피" });
         expect(taskPanel(task("k"), sessions)).toEqual({ kind: "thread", sessionId: "s-other", agent: "디자인" });
         expect(taskPanel(task("k", { status: "in_progress", assignee: agent("a9") }), sessions)).toEqual({ kind: "thread", sessionId: "s-other", agent: "디자인" });
-        expect(taskPanel(task("r"), sessions)).toEqual({ kind: "thread", sessionId: "s-rooted", threadId: "m1", agent: "리드" });
+        expect(taskPanel(task("r"), sessions)).toEqual({ kind: "thread", sessionId: "s-rooted", agent: "리드" });
         expect(taskPanel(task("none"), sessions)).toEqual({ kind: "content" });
     });
 

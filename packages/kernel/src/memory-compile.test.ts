@@ -54,14 +54,10 @@ const scripted = (facts: ReadonlyArray<ExtractedFact>, rewrite: (input: RewriteI
 
 const failing: Compiler = { extract: async () => Promise.reject(new Error("모델이 답하지 않았어요")), rewrite: async () => Promise.reject(new Error("모델이 답하지 않았어요")) };
 
-const threadIn = async (channel: ChannelSeat): Promise<string> =>
-    (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" }))?.id ?? "";
-
 /** 그 자리에서 끝난 턴 하나를 날것으로 쌓는다 */
 const turnIn = async (seat: { readonly channel?: ChannelSeat; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
-    const threadId = seat.channel === undefined ? undefined : await threadIn(seat.channel);
 
     await config.store.createSession({
         id: sessionId,
@@ -69,7 +65,7 @@ const turnIn = async (seat: { readonly channel?: ChannelSeat; readonly openedBy?
         header: { kind: "header", version: 1, prompt: said, model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0" },
         createdAt: NOW.toISOString(),
         instanceId: cast.copy,
-        ...(threadId === undefined ? {} : { threadId }),
+        ...(seat.channel === undefined ? {} : { projectId: seat.channel.projectId }),
         ...(seat.openedBy === undefined ? {} : { openedBy: seat.openedBy }),
     });
 

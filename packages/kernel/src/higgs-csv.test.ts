@@ -43,7 +43,6 @@ describe("Higgs 의 형식 엔진으로 합치는 턴 끝", () =>
     /** 그 에이전트가 프로젝트 채널의 스레드에서 연 세션의 드라이브 */
     const threadDrive = async (instanceId: string, name: string): Promise<SeatDrive> =>
     {
-        const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: ids.project }, author: { type: "user", userId: LOCAL_USER.id }, text: `@${name} 표를 고쳐 줘`, at: "2026-11-25T01:00:00.000Z" });
         const id = randomUUID();
 
         await config.store.createSession({
@@ -52,7 +51,7 @@ describe("Higgs 의 형식 엔진으로 합치는 턴 끝", () =>
             header: { kind: "header", version: 1, prompt: "표를 고쳐 줘", model: "m", recordedAt: "2026-11-25T01:00:00.000Z", sdkVersion: "0" },
             createdAt: "2026-11-25T01:00:00.000Z",
             instanceId,
-            threadId: root?.id ?? "",
+            projectId: ids.project,
             openedBy: LOCAL_USER.id,
         });
 

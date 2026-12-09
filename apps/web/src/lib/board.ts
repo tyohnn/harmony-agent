@@ -195,12 +195,11 @@ interface TaskSessionRow
     readonly instanceId?: string;
     readonly agent: string;
     readonly updatedAt: string;
-    readonly threadId?: string;
     readonly task?: { readonly id: string };
 }
 
 export type TaskPanel =
-    | { readonly kind: "thread"; readonly sessionId: string; readonly threadId?: string; readonly agent: string }
+    | { readonly kind: "thread"; readonly sessionId: string; readonly agent: string }
     | { readonly kind: "content" };
 
 /**
@@ -221,7 +220,7 @@ export const taskPanel = (task: Pick<Task, "id" | "assignee">, sessions: Readonl
 
     return picked === undefined
         ? { kind: "content" }
-        : { kind: "thread", sessionId: picked.sessionId, ...(picked.threadId === undefined ? {} : { threadId: picked.threadId }), agent: picked.agent };
+        : { kind: "thread", sessionId: picked.sessionId, agent: picked.agent };
 };
 
 /** 그 작업의 번호로 작업을 찾는다. 「세션」 탭에서 연 세션이 작업의 세션이면 그 머리에 작업을 세운다 */

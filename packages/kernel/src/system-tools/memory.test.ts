@@ -41,8 +41,8 @@ const NOTE = "---\nname: 말투\ndescription: 보고서의 말투\n---\n보고�
 
 const me = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
-/** 그 고용한 에이전트가 연 세션 하나. 스레드를 주면 그 채널에, 연 사람만 주면 그 사람의 옛 DM 자리에 선다 */
-const sessionOf = async (instanceId: string, seat: { readonly threadId?: string; readonly openedBy?: string } = {}): Promise<ToolCaller> =>
+/** 그 고용한 에이전트가 연 세션 하나. 프로젝트를 주면 그 채널에, 연 사람만 주면 그 사람의 옛 DM 자리에 선다 */
+const sessionOf = async (instanceId: string, seat: { readonly projectId?: string; readonly openedBy?: string } = {}): Promise<ToolCaller> =>
 {
     const id = randomUUID();
 
@@ -58,12 +58,9 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
     return { sessionId: id, instanceId };
 };
 
-const threadIn = async (channel: { readonly kind: "project"; readonly projectId: string }): Promise<string> =>
-    (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" }))?.id ?? "";
-
 /** 그 프로젝트의 스레드에 선 세션 */
 const inProject = async (instanceId: string, projectId: string = cast.campaign): Promise<ToolCaller> =>
-    sessionOf(instanceId, { threadId: await threadIn({ kind: "project", projectId }), openedBy: LOCAL_USER.id });
+    sessionOf(instanceId, { projectId, openedBy: LOCAL_USER.id });
 
 beforeAll(async () =>
 {
@@ -168,9 +165,8 @@ describe("메모리 도구 묶음", () =>
 
     it("프로젝트의 MEMORY.md 는 그 프로젝트의 코디네이터(하모니)만 고치고, 어림 2천 토큰을 넘으면 거절한다. 다른 에이전트는 그 프로젝트의 다른 메모리 파일에 쓴다", async () =>
     {
-        const thread = await threadIn({ kind: "project", projectId: cast.campaign });
-        const copy = await sessionOf(cast.copy, { threadId: thread, openedBy: LOCAL_USER.id });
-        const harmony = await sessionOf(cast.harmony, { threadId: thread, openedBy: LOCAL_USER.id });
+        const copy = await sessionOf(cast.copy, { projectId: cast.campaign, openedBy: LOCAL_USER.id });
+        const harmony = await sessionOf(cast.harmony, { projectId: cast.campaign, openedBy: LOCAL_USER.id });
 
         expect(await call("memory.create", { path: "/memories/project/MEMORY.md", file_text: "- 카피가 적음" }, copy)).toEqual({ ok: false, message: NOT_COORDINATOR });
         expect(await call("memory.create", { path: "/memories/project/MEMORY.md", file_text: "- 마감은 금요일" }, harmony)).toMatchObject({ ok: true });

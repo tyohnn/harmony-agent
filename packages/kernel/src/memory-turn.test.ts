@@ -24,7 +24,7 @@ const me = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
 const said: SessionEvent = { kind: "user.said", text: "이어 가자" };
 
-const sessionOf = async (threadId?: string): Promise<string> =>
+const sessionOf = async (projectId?: string): Promise<string> =>
 {
     const id = randomUUID();
 
@@ -34,7 +34,7 @@ const sessionOf = async (threadId?: string): Promise<string> =>
         header: { kind: "header", version: 1, prompt: "도와줘", model: "m", recordedAt: "2026-11-17T05:00:00.000Z", sdkVersion: "0" },
         createdAt: "2026-11-17T05:00:00.000Z",
         instanceId: cast.copy,
-        ...(threadId === undefined ? {} : { threadId, openedBy: LOCAL_USER.id }),
+        ...(projectId === undefined ? {} : { projectId, openedBy: LOCAL_USER.id }),
     });
 
     return id;
@@ -112,8 +112,7 @@ describe("턴의 메모리", () =>
 
     it("프로젝트의 대화도 시스템 프롬프트(안내)를 고정하고, 브리핑에 실린 뒤 바뀐 프로젝트의 메모리를 「바뀐 메모리」로 싣는다", async () =>
     {
-        const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: cast.campaign }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-17T05:00:00.000Z" });
-        const talk = conversation(await sessionOf(root?.id ?? ""));
+        const talk = conversation(await sessionOf(cast.campaign));
         const first = await talk.turn();
 
         await writeDriveFile({ kind: "project", projectId: cast.campaign }, { path: "memory/launch.md", content: "---\nname: 출시\ndescription: 출시 장소\n---\n성수동" }, me, config);

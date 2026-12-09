@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, turnReply, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type ThreadLine } from "@os-playground/agents";
-import { taskStopNotice, type Relay, type SessionEvent, type TurnOptions } from "@os-playground/session";
+import { channelAgents, channelKey, coordinatorOf, mediaTypeOf, rhythmOf, SETTINGS_PATH, turnReply, type Callable, type ChannelRhythm, type ChannelScope, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type ThreadLine } from "@os-playground/agents";
+import { taskStopNotice, type SessionEvent } from "@os-playground/session";
 
-import { channelSession } from "./channel-session";
-import { UNSTAFFED_NAME } from "./channels";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile } from "./drive-bytes";
 import { live } from "./registry";
@@ -13,13 +11,18 @@ import { live } from "./registry";
 export const PERSON = "사람";
 
 /**
+ * 고용한 에이전트 없이 연 세션(코디네이터 v0)의 이름. 2026-11-06 전에 코디네이터에게 한 말로 연 세션만 그렇다.
+ * 새로 그런 세션을 여는 길은 없고 지난 DB 의 세션을 읽느라 남긴다
+ */
+export const UNSTAFFED_NAME = "코디네이터";
+
+/**
  * 채널의 문맥(10c). 채널 도구 · 브리핑 · 일지가 함께 읽는 것: 고용한 에이전트가 구성원인 채널, 스레드에 선 말, 채널 공간의 파일.
  *
  * ⚠ **구성원인지는 도메인의 `channelAgents` 하나로 정한다.** 채널은 프로젝트 채널뿐이고(팀은 2026-11-20 에 걷었다), 구성원은 초대받은 이와
  *    코디네이터다. 에이전트는 자기가 구성원인 채널만 읽고 찾는다(사람의 결정).
- * ⚠ **스레드의 말은 그 스레드 세션들의 이벤트에서 모은다.** 스레드에 따로 쌓이는 메시지 표는 없다(`2026-11-05-채널-메시지와-스레드-세션의-표.md`).
- *    사람의 메시지는 `user.said`, 에이전트의 답은 턴 끝의 `session.finished.result` 다. 본문에서 연 세션의 첫 메시지는 뿌리 메시지에서 멘션만
- *    뺀 것이라 한 번만 적는다.
+ * ⚠ **스레드의 말은 그 세션의 이벤트에서 모은다.** 스레드는 프로젝트의 일하는 세션 하나다(2026-12-09). 사람의 메시지는 `user.said`,
+ *    에이전트의 답은 턴 끝의 `session.finished.result` 다.
  * ⚠ 채널 공간의 파일은 커널의 자격으로 바로 읽고 쓴다(`readChannelFile` · `writeChannelFile`). 에이전트의 자격으로 쓰는 길은 드라이브
  *    API 이고, 이 둘은 그날 일지처럼 커널이 이벤트에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
  */
@@ -120,45 +123,11 @@ export const timelineOf = async (record: SessionRecord, config: KernelConfig): P
 
 const iso = (timeline: Timeline, at: number): string => new Date(timeline.startedAt + at).toISOString();
 
-const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
-
-/** 본문에서 연 세션의 첫 메시지인가. 받는 이에게는 멘션을 뺀 뿌리 메시지가 가므로 멘션을 빼고 견준다 */
-const echoesRoot = (text: string, root: ChannelMessage, names: ReadonlyArray<string>): boolean =>
-    flat(stripMentions(text, names)) === flat(stripMentions(root.text, names));
-
-/** 뿌리 메시지를 스레드의 첫 메시지로 옮긴다 */
-export const rootLine = (root: ChannelMessage, info: ChannelInfo): ThreadLine => ({
-    at: root.at,
-    who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? PERSON,
-    role: "root",
-    text: root.text,
-});
-
-/**
- * 코디네이터가 그 고용한 에이전트에게 넘긴 스레드인가. `thread.open` 이 남긴 뿌리 메시지(`@구성원 제목`)를 그 채널의 코디네이터가 썼으면 그렇다.
- *
- * ⚠ 쓴 이만 보지 않고 첫 멘션까지 본다. 코디네이터는 소개(11b)처럼 일을 넘기지 않는 말도 본문에 쓰고, 사람이 그 스레드에서 구성원 에이전트를 멘션하면
- *    그 말은 위임장이 아니라 사람의 메시지이다.
- */
-export const delegatedBy = (root: ChannelMessage, info: ChannelInfo, instanceId: string): Callable | undefined =>
-{
-    const coordinator = info.coordinator;
-    const member = info.roster.find((each) => each.instanceId === instanceId);
-
-    return coordinator !== undefined && member !== undefined && member.instanceId !== coordinator.instanceId
-        && root.author.type === "instance" && root.author.instanceId === coordinator.instanceId && root.text.startsWith(`@${member.name} `)
-        ? coordinator
-        : undefined;
-};
-
-/** 세션 하나에 선 스레드의 말. 사람의 메시지(코디네이터가 연 스레드의 첫 메시지는 위임장, 코디네이터가 전한 말은 그 이의 말)와 턴마다의 답(그 턴에 쓴 글 모두, `turnReply`)이다 */
-export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: ChannelInfo): ReadonlyArray<ThreadLine> =>
+/** 세션 하나에 선 스레드의 말. 사람의 메시지(맡긴 말로 연 스레드의 첫 메시지는 위임장, 에이전트가 전한 말은 그 이의 말)와 턴마다의 답(그 턴에 쓴 글 모두, `turnReply`)이다 */
+export const sessionLines = (timeline: Timeline, info: ChannelInfo): ReadonlyArray<ThreadLine> =>
 {
     const instanceId = timeline.record.instanceId;
     const agent = instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(instanceId) ?? UNSTAFFED_NAME);
-    const delegator = instanceId === undefined ? undefined : delegatedBy(root, info, instanceId);
-    const names = info.roster.map((member) => member.name);
-    let said = 0;
     let turn: Array<SessionEvent> = [];
 
     return timeline.events.flatMap(({ at, event }): ReadonlyArray<ThreadLine> =>
@@ -168,23 +137,15 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
         if (event.kind === "user.said")
         {
             turn = [event];
-            const first = said === 0;
 
-            said += 1;
-
-            // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 메시지가 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 메시지는 위임장이다
+            // ⚠ 전한 말(10c-4)은 사람의 메시지가 아니라 전한 이의 말로 선다. 새 스레드를 열며 맡긴 메시지는 위임장이다
             if (event.relay !== undefined)
             {
                 return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" || event.relay.via === "task.claim" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
             }
 
-            if (first && delegator !== undefined)
-            {
-                return [{ at: iso(timeline, at), who: delegator.name, role: "coordinator", text: event.text, sessionId: timeline.record.id }];
-            }
-
             // ⚠ 공유 스레드에는 여러 사람이 답한다(12b). 말에 보낸 이가 있으면 그 사람, 없으면(12b 전의 말) 세션을 연 사람이다
-            return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
+            return [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
         }
 
         // ⚠ 담당한 세션이 멈춰 커널이 작업을 할 일로 돌리거나 막았다는 알림은 그 이유와 함께 스레드에 선다(2026-11-23, 3단계)
@@ -197,57 +158,6 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
 
         return reply === "" ? [] : [{ at: iso(timeline, at), who: agent, role: "agent", text: reply, sessionId: timeline.record.id }];
     });
-};
-
-/** 스레드의 세션들. 연 턴이다 */
-export const threadSessions = async (messageId: string, config: KernelConfig): Promise<ReadonlyArray<SessionRecord>> =>
-    [...await config.store.listSessions(config.tenantId, { threadIds: [messageId] })].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-
-/** 채널의 코디네이터가 그 채널 세션에서 스레드마다 받은 말과 답(10c-5). 채널 세션이 없으면 빈 것이다 */
-export interface CoordinatorThreads
-{
-    readonly sessionId?: string;
-    readonly threads: ReadonlyMap<string, CoordinatorThread>;
-}
-
-export const coordinatorThreadsOf = async (info: ChannelInfo, config: KernelConfig): Promise<CoordinatorThreads> =>
-{
-    const record = await channelSession(info, config);
-
-    return record === undefined || info.coordinator === undefined
-        ? { threads: new Map() }
-        : { sessionId: record.id, threads: coordinatorThreads(await timelineOf(record, config), info.coordinator.name) };
-};
-
-/**
- * 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다. 코디네이터의 채널 세션에서 그 스레드로 온 사람의 메시지와 코디네이터의
- * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 메시지는 그 에이전트의 세션에 이미 있어 싣지 않는다.
- */
-export const threadLines = async (root: ChannelMessage, info: ChannelInfo, config: KernelConfig, exclude?: string): Promise<ReadonlyArray<ThreadLine>> =>
-{
-    const sessions = (await threadSessions(root.id, config)).filter((record) => record.id !== exclude);
-    const [timelines, coordinator] = await Promise.all([Promise.all(sessions.map((record) => timelineOf(record, config))), coordinatorThreadsOf(info, config)]);
-    const fromCoordinator = coordinator.sessionId === undefined || coordinator.sessionId === exclude ? [] : (coordinator.threads.get(root.id)?.lines ?? []).flatMap((line): ReadonlyArray<ThreadLine> =>
-        (line.role === "relay" ? [] : [{ at: line.at, who: line.who, role: line.role === "human" ? "human" : "agent", text: line.text, ...(coordinator.sessionId === undefined ? {} : { sessionId: coordinator.sessionId }) }]));
-
-    return [...timelines.flatMap((timeline) => sessionLines(timeline, root, info)), ...fromCoordinator].sort((left, right) => left.at.localeCompare(right.at));
-};
-
-/** 세션이 선 스레드: 세션 · 뿌리 메시지 · 채널. 채널 스레드의 세션이 아니면 `undefined` 다 */
-export interface SessionThread
-{
-    readonly record: SessionRecord;
-    readonly root: ChannelMessage;
-    readonly info: ChannelInfo;
-}
-
-export const threadOfSession = async (sessionId: string, config: KernelConfig): Promise<SessionThread | undefined> =>
-{
-    const record = await config.store.getSession(config.tenantId, sessionId);
-    const root = record?.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
-    const info = root === undefined ? undefined : await channelInfo(root.channel, config);
-
-    return record === undefined || root === undefined || info === undefined ? undefined : { record, root, info };
 };
 
 /** 채널 공간의 글 파일 하나와 그 글 */
@@ -297,10 +207,3 @@ export const writeChannelFile = async (
  * ⚠ 날짜별 일지는 걷었지만(2026-11-06) 이 설정은 시각을 적는 데 쓰여서 남긴다.
  */
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
-
-/**
- * 그 스레드 세션이 뿌리 메시지를 쓴 고용한 에이전트 자신의 스레드인가(2026-11-11). 코디네이터가 `thread.open` 을 맡을 이 없이 호출해 연 스레드가 그렇다.
- * 맡긴 스레드는 뿌리를 쓴 코디네이터와 세션의 구성원 에이전트가 달라서, 사람이 멘션해 연 세션은 뿌리를 사람이 써서 자기 스레드가 아니다.
- */
-export const ownThread = (root: Pick<ChannelMessage, "author">, session: { readonly instanceId?: string }): boolean =>
-    root.author.type === "instance" && session.instanceId !== undefined && root.author.instanceId === session.instanceId;

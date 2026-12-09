@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, roughTokens } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelFeed, postToChannel } from "../channels";
+import { channelFeed, channelMessages, postToChannel } from "../channels";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
@@ -130,7 +130,7 @@ describe("채널 읽기", () =>
         expect(data(await call("project.read", {}, await as(cast.outsider)))).toEqual({ channels: [] });
     });
 
-    it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 선택하지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 코디네이터가 받은 말에는 답한 코디네이터가 함께 서고, 멘션으로 연 스레드는 뿌리 없이 서서 본문의 말에 달리지 않는다", async () =>
+    it("본문은 오래된 것부터 한 쪽씩 읽고, 쪽을 선택하지 않으면 가장 최근 쪽이며 earlier 로 앞쪽을 읽는다. 본문의 말에는 스레드가 달리지 않는다 — 스레드는 프로젝트의 일하는 세션이고 threads 로 따로 선다", async () =>
     {
         for (const text of ["첫째 말", "둘째 말", "셋째 말", "@조사 넷째 말"])
         {
@@ -143,8 +143,8 @@ describe("채널 읽기", () =>
 
         expect(latest).toMatchObject({ channel: channels.project, name: "가을 캠페인", total: 4, from: 2, earlier: 0 });
         expect(latest.messages).toMatchObject([
-            { text: "셋째 말", author: "김지수", threads: [{ agent: "하모니" }] },
-            { text: "@조사 넷째 말", author: "김지수", threads: [] },
+            { text: "셋째 말", author: "김지수" },
+            { text: "@조사 넷째 말", author: "김지수" },
         ]);
         expect(earlier).toMatchObject({ from: 0, later: 2, messages: [{ text: "첫째 말" }, { text: "둘째 말" }] });
     });
@@ -174,11 +174,9 @@ describe("채널 읽기", () =>
     it("구성원이 아닌 채널과 그 채널의 스레드는 거절이 아니라 찾지 못했다고 답한다", async () =>
     {
         const missing = { ok: false, message: expect.stringContaining("찾지 못했어요") };
-        const feed = await channelFeed({ kind: "project", projectId: ids.project }, config);
-
         expect(await call("project.read", { channel: channels.sales }, await as(cast.copy))).toEqual(missing);
         expect(await call("project.read", { channel: channels.marketing }, await as(cast.outsider))).toEqual(missing);
-        expect(await call("project.read", { channel: channels.marketing, thread: feed?.posts[0]?.id }, await as(cast.copy))).toEqual(missing);
+        expect(await call("project.read", { channel: channels.marketing, thread: randomUUID() }, await as(cast.copy))).toEqual(missing);
         expect(await call("project.search", { query: "말", channel: channels.sales }, await as(cast.copy))).toEqual(missing);
     });
 
@@ -215,18 +213,17 @@ describe("스레드 열기(코디네이터)", () =>
 {
     it("코디네이터가 호출하면 본문에는 아무것도 남지 않고, 그 구성원의 스레드(일하는 세션)가 제목과 함께 위임장을 첫 메시지로 열린다. 받은 thread 는 그 세션의 번호다", async () =>
     {
-        const before = (await channelFeed({ kind: "project", projectId: ids.marketing }, config))?.posts.length;
+        const before = (await channelMessages({ kind: "project", projectId: ids.marketing }, config)).length;
         const opened = await call("thread.open", { channel: channels.marketing, member: "카피", title: "가을 카피 초안", brief: "가을 캠페인 카피를 세 줄로 써 줘" }, await as(cast.lead));
         const feed = await channelFeed({ kind: "project", projectId: ids.marketing }, config);
         const sessionId = String(data(opened).thread);
 
         expect(opened).toMatchObject({ ok: true, data: { channel: channels.marketing, member: "카피" } });
-        expect(feed?.posts.length).toBe(before);
+        expect((await channelMessages({ kind: "project", projectId: ids.marketing }, config)).length).toBe(before);
         expect(feed?.sessions.map((line) => [line.sessionId, line.instanceId, line.title])).toContainEqual([sessionId, cast.copy, "가을 카피 초안"]);
         const record = await config.store.getSession(config.tenantId, sessionId);
 
         expect(record).toMatchObject({ projectId: ids.marketing, header: { prompt: "가을 캠페인 카피를 세 줄로 써 줘" } });
-        expect(record?.threadId).toBeUndefined();
     });
 
     it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다", async () =>

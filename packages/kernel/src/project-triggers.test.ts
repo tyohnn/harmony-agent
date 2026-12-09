@@ -131,7 +131,6 @@ describe("프로젝트의 트리거", () =>
         const feed = await channelFeed({ kind: "project", projectId }, config);
 
         expect(feed?.sessions.find((line) => line.sessionId === ran?.sessionId)).toMatchObject({ instanceId, agent: "웹훅 리뷰", title: triggerTitle(PR) });
-        expect(feed?.posts.some((post) => post.text === PR)).toBe(false);
     });
 
     it("트리거가 연 턴은 사람이 없는 턴이다: 그 말에 줄의 번호를 적고 보낸 이를 싣지 않는다", async () =>

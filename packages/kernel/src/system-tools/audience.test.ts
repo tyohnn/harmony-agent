@@ -47,7 +47,7 @@ const keysOf = (value: unknown, key: string): ReadonlyArray<unknown> =>
     Array.isArray(value) ? value.map((row: unknown) => (typeof row === "object" && row !== null && key in row ? (row as Record<string, unknown>)[key] : undefined)) : [];
 
 /** 카피가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
-const sessionOf = async (seat: { readonly threadId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
+const sessionOf = async (seat: { readonly projectId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
 {
     const id = randomUUID();
 
@@ -117,7 +117,7 @@ describe("채널의 스레드(12b)", () =>
 {
     it("공개 채널의 스레드에서는 비공개 채널을 읽지 못하고 공개 채널만 읽는다", async () =>
     {
-        const thread = await sessionOf({ threadId: roots.marketing, openedBy: LOCAL_USER.id });
+        const thread = await sessionOf({ projectId: cast.marketing, openedBy: LOCAL_USER.id });
 
         expect(await call("project.read", { channel: `project:${cast.secret}` }, thread, me)).toEqual({ ok: false, message: NO_CHANNEL });
         expect(keysOf(data(await call("project.read", {}, thread, me)).channels, "channel")).toEqual([`project:${cast.marketing}`]);
@@ -127,7 +127,7 @@ describe("채널의 스레드(12b)", () =>
 
     it("비공개 채널의 스레드에서는 그 채널과 공개 채널만 읽고, 다른 비공개 채널은 읽지 않는다", async () =>
     {
-        const thread = await sessionOf({ threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const thread = await sessionOf({ projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(keysOf(data(await call("project.read", {}, thread, me)).channels, "channel")).toEqual(expect.arrayContaining([`project:${cast.secret}`, `project:${cast.marketing}`]));
         expect(keysOf(data(await call("project.read", {}, thread, me)).channels, "channel")).toHaveLength(2);

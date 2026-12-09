@@ -80,8 +80,6 @@ export interface SessionLite
     readonly title: string;
     readonly projectId?: string;
     readonly instanceId?: string;
-    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
-    readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
     readonly status?: string;

@@ -12,7 +12,7 @@ import type { KernelConfig } from "./config";
  *    웹훅 · 앱 이벤트 · 지금 실행)은 그 고용한 에이전트가 코디네이터인 프로젝트가 꼭 하나일 때 그 프로젝트의 턴으로 본다. 여럿이면 어느 프로젝트의 턴인지 정할 수 없어
  *    프로젝트 없는 턴이다(사람이 프로젝트 기획을 아직 논의 중이라 `runnerOf` 와 함께 바꾸기 쉽게 이 함수 하나에 둔다).
  */
-export type RunnerSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header" | "instanceId">;
+export type RunnerSource = Pick<SessionRecord, "openedBy" | "projectId" | "header" | "instanceId">;
 
 /** 그 세션의 턴이 선 프로젝트. 없으면 `undefined` 다 */
 export const projectOfSession = async (record: RunnerSource, config: KernelConfig): Promise<Project | undefined> =>

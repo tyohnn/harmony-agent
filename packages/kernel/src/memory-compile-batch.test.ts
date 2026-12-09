@@ -36,9 +36,6 @@ const drain: Compiler = { extract: async () => [], rewrite: async () => ({ conte
 const turnIn = async (seat: { readonly channel?: { readonly kind: "project"; readonly projectId: string }; readonly openedBy?: string }, said: string): Promise<MemoryCapture> =>
 {
     const sessionId = randomUUID();
-    const threadId = seat.channel === undefined
-        ? undefined
-        : (await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: seat.channel, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-12T05:00:00.000Z" }))?.id;
 
     await config.store.createSession({
         id: sessionId,
@@ -46,7 +43,7 @@ const turnIn = async (seat: { readonly channel?: { readonly kind: "project"; rea
         header: { kind: "header", version: 1, prompt: said, model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0" },
         createdAt: NOW.toISOString(),
         instanceId: cast.copy,
-        ...(threadId === undefined ? {} : { threadId }),
+        ...(seat.channel === undefined ? {} : { projectId: seat.channel.projectId }),
         ...(seat.openedBy === undefined ? {} : { openedBy: seat.openedBy }),
     });
 

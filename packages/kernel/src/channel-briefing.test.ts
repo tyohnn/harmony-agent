@@ -133,7 +133,6 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
 {
     let research = "";
     let channelSessionId = "";
-    let postedId = "";
 
     /** 그 세션이 쉬고 대기열이 빌 때까지 기다린다. 스레드가 끝날 때마다 알림이 채널 세션을 실행한다 */
     const idle = async (sessionId: string): Promise<ReadonlyArray<SessionEvent>> =>
@@ -205,7 +204,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).not.toContain("## 메모리");
     });
 
-    it("사람이 가운데에 멘션 없이 남긴 말은 스레드를 열지 않고 채널 세션으로 가서, 남긴 사람과 답이 설 그 메시지를 싣는다", async () =>
+    it("사람이 가운데에 멘션 없이 남긴 말은 스레드를 열지 않고 채널 세션으로 가서 남긴 사람을 싣고, 답은 어느 스레드에도 서지 않는다 — 코디네이터의 답은 가운데 채널 세션에만 선다(2026-12-09)", async () =>
     {
         await idle(channelSessionId);
 
@@ -214,13 +213,12 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         const events = await idle(channelSessionId);
         const briefing = briefings(events).at(-1);
 
-        postedId = posted.kind === "posted" ? posted.id : "";
-
         expect(posted).toMatchObject({ kind: "posted", route: "coordinator", sessionId: channelSessionId });
         expect((await config.store.listSessions(config.tenantId, { projectId })).length).toBe(before);
-        expect(events.filter((event) => event.kind === "user.said").at(-1)).toMatchObject({ text: "이번 주 할 일을 정리해 줘", inbound: { threadId: postedId, person: { userId: LOCAL_USER.id } } });
-        expect(briefing?.text).toMatch(new RegExp(`- 보낸 이: .+\\(사람, 스레드 「이번 주 할 일을 정리해 줘」, thread=${postedId}\\)`));
-        expect(briefing?.text).toContain(`(thread=${postedId})에 너의 메시지로 선다.`);
+        expect(events.filter((event) => event.kind === "user.said").at(-1)).toMatchObject({ text: "이번 주 할 일을 정리해 줘", inbound: { person: { userId: LOCAL_USER.id } } });
+        expect(events.filter((event) => event.kind === "user.said").at(-1)).not.toHaveProperty("inbound.threadId");
+        expect(briefing?.text).toMatch(/- 보낸 이: [^\n(]+\(사람\)/);
+        expect(briefing?.text).toContain("- 답: 이 턴의 답은 어느 스레드에도 서지 않는다.");
     });
 
     it("압축 뒤 첫 턴은 압축했다는 것과 메모리를 다시 싣는다", async () =>
@@ -237,7 +235,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
 
         if (info !== undefined)
         {
-            await sendToChannel(info, { text: "이번 주 할 일을 정리해 줘", inbound: { threadId: postedId, person: { userId: LOCAL_USER.id, name: "김지수" } } }, config);
+            await sendToChannel(info, { text: "이번 주 할 일을 정리해 줘", inbound: { person: { userId: LOCAL_USER.id, name: "김지수" } } }, config);
         }
 
         const briefing = briefings(await idle(channelSessionId)).at(-1);

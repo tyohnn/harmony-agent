@@ -349,7 +349,6 @@ describe("프로젝트의 앱 이벤트 트리거", () =>
         const feed = await channelFeed({ kind: "project", projectId }, config);
 
         expect(feed?.sessions.find((line) => line.sessionId === sessionId)).toMatchObject({ instanceId, agent: "카드 정리", title: triggerTitle(CARD) });
-        expect(feed?.posts.some((post) => post.text === CARD)).toBe(false);
     });
 
     it("꺼 둔 줄 · 권한을 거둔 앱의 이벤트는 실행하지 않는다", async () =>

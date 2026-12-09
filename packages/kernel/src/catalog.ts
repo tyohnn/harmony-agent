@@ -39,8 +39,6 @@ export interface SessionSummary
     readonly said?: number;
     readonly projectId?: string;
     readonly instanceId?: string;
-    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
-    readonly threadId?: string;
     /** 그 세션이 일하는 작업(2026-12-09, INV-AGENT-02) */
     readonly taskId?: string;
     /** 끝난 세션이면 그 끝남(2026-12-09). 사람이 「완료하기」를 눌렀으면 결과가 비었다 */
@@ -82,7 +80,6 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         said: view.turns.filter((turn) => turn.kind === "said").length,
         ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
-        ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
         ...(record.taskId === undefined ? {} : { taskId: record.taskId }),
         ...(record.closure === undefined ? {} : { closure: record.closure }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
@@ -94,7 +91,7 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
 
 export const listSessions = async (
     config: KernelConfig,
-    options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> } = {},
+    options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string } = {},
 ): Promise<ReadonlyArray<SessionSummary>> =>
     Promise.all((await visibleRecords(await config.store.listSessions(config.tenantId, options), config)).map((record) => summarize(config, record)));
 

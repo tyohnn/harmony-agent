@@ -47,7 +47,6 @@ const myId = (): string => (me.principal.kind === "person" ? me.principal.userId
 const threadSession = async (): Promise<string> =>
 {
     const at = new Date().toISOString();
-    const root = await me.store.addChannelMessage(me.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: myId() }, text: "@리서처 조사해 줘", at });
     const id = randomUUID();
 
     await me.store.createSession({
@@ -56,7 +55,7 @@ const threadSession = async (): Promise<string> =>
         header: { kind: "header", version: 1, prompt: "조사해 줘", model: "m", recordedAt: at, sdkVersion: "0" },
         createdAt: at,
         instanceId: researcher,
-        threadId: root?.id ?? "",
+        projectId: channel.projectId,
         openedBy: myId(),
     });
 

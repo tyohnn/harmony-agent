@@ -156,7 +156,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     const groups = projectSessionGroups(feed.sessions);
     const all = [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done];
     const total = all.length;
-    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", threadId: undefined, taskId: undefined, agent: undefined, state: undefined };
+    const shown = opened === undefined ? undefined : all.find((row) => row.sessionId === opened) ?? { sessionId: opened, title: "세션", taskId: undefined, agent: undefined, state: undefined };
     const open = (sessionId: string | undefined): void =>
     {
         setOpened(sessionId);
