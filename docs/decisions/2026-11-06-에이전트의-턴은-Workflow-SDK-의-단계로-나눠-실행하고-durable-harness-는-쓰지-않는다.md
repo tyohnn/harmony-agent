@@ -192,7 +192,7 @@ sessionTurn({ tenantId, sessionId, message })          "use workflow"
 ## 만들며 더 정한 것(PR 2 · 조각으로 끊기, 2026-11-07)
 
 - **PR 2 는 커널의 조각까지만 짓는다.** 실물 턴(`runReal`)이 마감(`slice`)을 받으면 도구의 경계에서 끊고, 다음 조각이 쓸 결과(`SliceOutcome`)를 돌려준다.
-  워크플로(`"use workflow"` · `"use step"`)는 Next 의 빌드 플러그인(`withWorkflow`)이 창의 파일을 바꿔 짓는 것이라 창(`apps/shell`)에 둔다. 단계의 몸통(`runSlice` ·
+  워크플로(`"use workflow"` · `"use step"`)는 Next 의 빌드 플러그인(`withWorkflow`)이 창의 파일을 바꿔 짓는 것이라 창(`apps/web`)에 둔다. 단계의 몸통(`runSlice` ·
   `settleTurn`)과 `start()` · `KERNEL_DURABLE=workflow` 는 PR 3 에서 함께 짓는다. 커널은 워크플로를 모른다.
 - **멈춘 조각은 `turn.sliced` 로 끝난다.** 멈추기로 한 뒤에 SDK 가 낸 결과 가운데 멈춤 때문에 끝난 것(`success` 가 아닌 결과 · `session.failed`)은 턴의 끝이
   아니므로 내지 않고, 그 비용(흐름의 누계라 마지막 것)만 옮겨 싣는다. 스레드 알림 · 메모리처럼 턴의 끝을 듣는 일이 조각마다 실행되지 않게 한다(보안 리뷰).

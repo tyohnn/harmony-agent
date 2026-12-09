@@ -5,8 +5,8 @@
   `2026-11-05-실행하기는-실행-기록을-먼저-잡고-Standard-Webhooks-로-받는다.md` 의 「이벤트를 배포로 보내는 길은 인증과 나눈다」, 조사의 근거는
   `docs/findings.md` 의 「8b: 앱 이벤트(MCP Events)」
 - 자리: `packages/apps/src/events.ts` · `packages/kernel/src/app-events.ts` · `app-event-inbox.ts` · `wake.ts` ·
-  `supabase/migrations/20261105500000_app_events.sql` · `apps/shell/src/app/api/apps/[id]/events/**` ·
-  `apps/shell/src/app/api/deployments/[id]/app-events/**` · `examples/sample-app/events.mjs`
+  `supabase/migrations/20261105500000_app_events.sql` · `apps/web/src/app/api/apps/[id]/events/**` ·
+  `apps/web/src/app/api/deployments/[id]/app-events/**` · `examples/sample-app/events.mjs`
 
 ## 무엇을 정했나
 

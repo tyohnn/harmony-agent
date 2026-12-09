@@ -5,7 +5,7 @@ import type { PreparedMessage } from "./registry";
 
 /**
  * 턴을 Workflow 의 실행으로 넘기는 포트(2026-11-07, `docs/decisions/2026-11-06-에이전트의-턴은-Workflow-SDK-의-단계로-나눠-실행하고-durable-harness-는-쓰지-않는다.md`).
- * 커널은 워크플로를 모른다. 창이 뜰 때 `KERNEL_DURABLE=workflow` 이면 `installDurable` 로 `start()` 와 `resumeHook()` 을 넣는다(`apps/shell/src/instrumentation.ts`).
+ * 커널은 워크플로를 모른다. 창이 뜰 때 `KERNEL_DURABLE=workflow` 이면 `installDurable` 로 `start()` 와 `resumeHook()` 을 넣는다(`apps/web/src/instrumentation.ts`).
  *
  * ⚠ **실어 보내는 값은 모두 직렬화된다.** 함수 · 설정(`KernelConfig`)을 싣지 않고 조직 · 호출한 쪽 · 세션 번호만 실어, 단계가 제 인스턴스에서 설정을 다시 세운다.
  * ⚠ 넣지 않으면 턴은 지금처럼 이 서버의 메모리에서 끝까지 실행된다.

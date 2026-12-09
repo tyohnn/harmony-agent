@@ -46,4 +46,4 @@
   - 리뷰 정보는 다섯 단계 시트(나라와 번역 · 리뷰 계정 · 성공 5 · 실패 3 · 보조 자료)다. 케이스 · 나라 · 번역은 ZIP 이 정해 읽기만 하고, ZIP 이 비운
     릴리스 노트 · 데모 영상과 리뷰 계정만 서버의 리뷰 초안에 둔다. 리뷰 계정은 봉인되고 비밀번호는 다시 오지 않으며, 낸 뒤에는 초안에서 삭제된다.
   - 초안 삭제하기는 최신의 내지 않은 버전에만 선다.
-- 화면의 생김새는 `@os-playground/blocks` 의 `AppShell`(`layout="full"`)이고 화면마다 `ScreenFrame` 의 머리를 씁니다. 규약은 창(`apps/shell/CLAUDE.md`)과 같습니다.
+- 화면의 생김새는 `@os-playground/blocks` 의 `AppShell`(`layout="full"`)이고 화면마다 `ScreenFrame` 의 머리를 씁니다. 규약은 창(`apps/web/CLAUDE.md`)과 같습니다.

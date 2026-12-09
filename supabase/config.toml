@@ -159,7 +159,7 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-# 이 저장소의 포트: apps/shell=3800 (e2e 3801). 로그인은 4단계에서 들어온다
+# 이 저장소의 포트: apps/web=3800 (e2e 3801). 로그인은 4단계에서 들어온다
 site_url = "http://127.0.0.1:3800"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""

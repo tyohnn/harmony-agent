@@ -72,7 +72,7 @@
 
 테스트 이름이 정본이다: 도메인은 `packages/agents/src/drive-agent-spaces.test.ts` · `memory-folder.test.ts` · `channel-briefing.test.ts` · `channel-session-briefing.test.ts`,
 DB 는 `packages/agents/src/contract-memory-spaces.ts`, 커널은 `packages/kernel/src/drive-memory.test.ts` · `system-tools/memory.test.ts` · `memory-context.test.ts` ·
-`app-api.test.ts` · `widening.test.ts`, 창은 `apps/shell/e2e/teams.spec.ts` · `channel-session.spec.ts` · `app-permissions.spec.ts` 다.
+`app-api.test.ts` · `widening.test.ts`, 창은 `apps/web/e2e/teams.spec.ts` · `channel-session.spec.ts` · `app-permissions.spec.ts` 다.
 
 ### 1. 공간의 판정
 
@@ -195,7 +195,7 @@ DB 는 `packages/agents/src/contract-memory-spaces.ts`, 커널은 `packages/kern
 - **에이전트 공간의 파일은 소유자만 다른 공간에 공유한다**(사람의 결정, 2026-11-07). 공유는 원본 공간에 쓸 수 있는 사람만 하고(`shareVerdict` 의 `not-writer`),
   에이전트 공간에 쓸 수 있는 사람은 조직 소유자뿐이라 따로 막을 코드는 없다. 구성원이 공유를 요청하는 길은 두지 않는다.
 - **DM 주소에는 사람 번호를 싣지 않는다.** 화면이 들어온 사람으로 공간을 채우므로 주소로는 남의 DM 을 가리키지 못한다. 창구에 남의 번호(`?space=dm:<배포>:<사람>`)를 실어
-  호출하면 조직 소유자에게도 없는 공간(404)으로 답한다. 커널 테스트(`packages/kernel/src/drive.test.ts`)와 e2e(`apps/shell/e2e/drive-spaces.spec.ts`)로 잰다.
+  호출하면 조직 소유자에게도 없는 공간(404)으로 답한다. 커널 테스트(`packages/kernel/src/drive.test.ts`)와 e2e(`apps/web/e2e/drive-spaces.spec.ts`)로 잰다.
 - 공간 맨 위의 `memory/` 는 파일 나무에서 「메모리」라는 이름과 책 아이콘으로 맨 앞에 선다. 경로는 그대로 `memory/…` 다.
 - 드라이브 겹의 「다이렉트 메시지」에는 지금 조직의 배포가 모두 선다. 사이드바의 「다이렉트 메시지」가 배포마다 한 줄인 것과 같다. 아직 아무것도 쓰지 않은 DM 공간은 빈 공간이다.
 

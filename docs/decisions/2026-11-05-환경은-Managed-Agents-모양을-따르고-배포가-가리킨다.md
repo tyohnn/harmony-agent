@@ -4,7 +4,7 @@
 - 근거: 13단계(배포마다의 컴퓨터)를 사람과 나눈 대화(「사람마다 컴퓨터 하나가 아니라 에이전트마다 규격이 나뉜 컴퓨터」), Managed Agents
   문서의 Environments · Sessions · Create Environment, Vercel Sandbox 문서
 - 자리: `packages/agents/src/environment.ts` · `computer.ts` · `packages/kernel/src/environments.ts` · `computers.ts` ·
-  `supabase/migrations/20261105900000_environments.sql` · `apps/shell/src/app/(app)/agents/environments`
+  `supabase/migrations/20261105900000_environments.sql` · `apps/web/src/app/(app)/agents/environments`
 - 바뀜: 2026-11-11 에 환경의 화면(목록 · 만들기 · 상세 · 프리셋 복사)을 걷고 선택기와 대화 상자로 옮겼다
   (`2026-11-11-에이전트-화면은-탐색-하나이고-배포는-쓰는-자리에서-만든다.md`). 모양과 배포가 가리키는 규칙은 그대로다.
 

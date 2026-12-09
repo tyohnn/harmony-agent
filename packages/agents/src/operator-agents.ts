@@ -4,7 +4,7 @@ import { withToolEnabled } from "./toolsets";
 
 /**
  * 운영이 올리는 마켓 게시본(2026-11-23, `docs/decisions/2026-11-23-에이전트-마켓플레이스는-심사를-거치고-스토어-앱만-쓴다.md`). 예전에 창의 탐색과 만들기 화면에
- * 박혀 있던 템플릿(`apps/shell/src/lib/agentTemplates.ts`)을 옮겼다. 서버가 뜰 때 커널의 `ensureOperatorListings` 가 열쇠(`key`)마다 게시본 하나로 맞추고,
+ * 박혀 있던 템플릿(`apps/web/src/lib/agentTemplates.ts`)을 옮겼다. 서버가 뜰 때 커널의 `ensureOperatorListings` 가 열쇠(`key`)마다 게시본 하나로 맞추고,
  * 설정이 바뀌었으면 새 버전을 더한다. 받는 쪽에는 다른 마켓 게시본과 같게 서고 「고용하기」로 그대로 고용한다.
  *
  * ⚠ 운영의 게시본은 심사를 지나지 않는다(이 파일이 리뷰를 거친 코드다). 그 대신 앱 칸을 늘 적는다. 앱 칸이 없으면 받는 사람의 앱이 모두 실린다.

@@ -76,7 +76,7 @@ node scripts/skeleton-check.mjs --app shell --path /agents/<번호>   # 동적 �
 
 ```
 ### 구조
-- ✗ apps/shell/src/app/api/drive/shares/route.ts:42: 공유할 수 있는지 창구 안에서 판정한다. packages/agents 의 순수 함수로 옮긴다
+- ✗ apps/web/src/app/api/drive/shares/route.ts:42: 공유할 수 있는지 창구 안에서 판정한다. packages/agents 의 순수 함수로 옮긴다
 - △ packages/agents/src/store.ts:10: save(input) 하나가 생성과 수정을 함께 받는다. 연산별로 나누는 편이 낫다
 
 ### Effect

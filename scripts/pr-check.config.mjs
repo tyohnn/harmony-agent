@@ -41,9 +41,9 @@ export default {
 
     e2e: {
         apps: {
-            // 창은 3801 에, 함께 뜨는 본보기 앱은 3820, 가짜 깃허브는 3821, 가짜 브라우저 스트림은 3824 에 선다(`apps/shell/e2e/ports.ts`).
+            // 창은 3801 에, 함께 뜨는 본보기 앱은 3820, 가짜 깃허브는 3821, 가짜 브라우저 스트림은 3824 에 선다(`apps/web/e2e/ports.ts`).
             // ⚠ 목록은 ports.ts 와 같아야 한다(`pr-check/ports.test.mjs`). 빠진 포트에 지난 서버가 남으면 Playwright 가 그 서버를 다시 쓴다
-            "@os-playground/shell": { dir: "apps/shell", ports: [3801, 3820, 3821, 3824] },
+            "@os-playground/web": { dir: "apps/web", ports: [3801, 3820, 3821, 3824] },
             // 콘솔은 3831 에, 창을 3832 에, 본보기 앱을 3850 에 함께 띄운다(`apps/console/e2e/ports.ts`)
             "@os-playground/console": { dir: "apps/console", ports: [3831, 3832, 3850] },
         },
@@ -63,7 +63,7 @@ export default {
     // 기다리는 얼굴과 채운 화면의 프레임을 견주는 검사(`scripts/skeleton-check.mjs`). pr:check 에는 들지 않고 규약 점검이 호출한다
     skeleton: {
         apps: {
-            shell: { name: "@os-playground/shell", dir: "apps/shell", email: "me@playground.local", password: "playground" },
+            web: { name: "@os-playground/web", dir: "apps/web", email: "me@playground.local", password: "playground" },
             console: { name: "@os-playground/console", dir: "apps/console", email: "me@playground.local", password: "playground" },
         },
     },
@@ -71,7 +71,7 @@ export default {
     // 원격 스테이징을 세우면 { projectRef: "<ref>", structureOnlySchemas: [] } 를 적는다. 그 전까지 리허설 칸은 「쓰지 않음」이다
     rehearsal: null,
 
-    // 창은 main 만 Vercel 로 배포한다(`apps/shell/vercel.json`). 프로젝트 id 를 받으면 { org, projects, nodeMajor } 를 적는다
+    // 창은 main 만 Vercel 로 배포한다(`apps/web/vercel.json`). 프로젝트 id 를 받으면 { org, projects, nodeMajor } 를 적는다
     vercel: null,
 
     // 화면은 `@os-playground/ui/icons` 의 의미 이름만 호출한다. 아이콘 라이브러리는 packages 안에서만 import 한다

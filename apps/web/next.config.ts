@@ -11,7 +11,7 @@ import { withWorkflow } from "workflow/next";
  * `OS_PLAYGROUND_ENV_FILE` 로 바꾼다)의 값을 비어 있는 변수에만 채운다. 셸의 값 · 이 앱의 `.env.local` 이 먼저다.
  *
  * ⚠ 개발에서만 읽는다. 프로덕션 빌드(e2e 의 `next start` · 배포)는 이 파일을 보지 않는다.
- * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
+ * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/web`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
  */
 const sharedEnvFile = (process.env.OS_PLAYGROUND_ENV_FILE ?? "") === "" ? join(homedir(), ".config", "os-playground", ".env") : (process.env.OS_PLAYGROUND_ENV_FILE ?? "");
 
@@ -59,6 +59,8 @@ const nextConfig: NextConfig =
         // `turbo.json` 은 커널이 저장소의 뿌리를 찾는 표지다(`config.ts` 의 `findRoot`)
         // Higgs 의 엔진(WASM)은 `wasm/higgs_wasm.js` 가 제 옆의 파일을 읽는다(`@os-playground/higgs`)
         "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json", "../../packages/higgs/wasm/**"],
+        // 개발자 문서의 본문(`content/docs/*.md`)은 `use cache` 가 다시 읽을 때 디스크에서 읽는다(`app/docs/_lib/load.ts`)
+        "/docs/**": ["./content/docs/**"],
     },
 
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.

@@ -91,7 +91,7 @@ const ID = /^[a-z][a-z0-9-]{1,39}$/;
  * 앱 번호로 쓰지 못하는 이름(2026-11-17). 창의 `/apps/<이름>` 에 따로 선 주소들이다. 스토어 앱의 상세가 `/apps/<앱 번호>` 라서
  * 이 이름의 앱이 게시되면 그 상세를 열 수 없다.
  *
- * ⚠ 창(`apps/shell/src/app/(app)/apps/`)에 정적 경로를 더하거나 빼면 이 목록도 맞춘다. 창의 `reservedAppIds.test.ts` 가 폴더와 같은지 견준다.
+ * ⚠ 창(`apps/web/src/app/(app)/apps/`)에 정적 경로를 더하거나 빼면 이 목록도 맞춘다. 창의 `reservedAppIds.test.ts` 가 폴더와 같은지 견준다.
  * ⚠ 앱 상세는 무엇이든 `/apps/<번호>` 하나라(2026-11-17) 옛 상세의 이름(`connectors` · `installed` · `org` · `skills`)과 옛 주소의 리디렉션은 걷었다.
  */
 export const RESERVED_APP_IDS: ReadonlyArray<string> = ["mine", "open", "review"];

@@ -65,7 +65,7 @@ export default defineConfig({
             env: { SAMPLE_APP_PORT: String(SAMPLE_APP_PORT) },
         },
         {
-            command: `cd ../shell && npm run build && npx next start -p ${SHELL_PORT}`,
+            command: `cd ../web && npm run build && npx next start -p ${SHELL_PORT}`,
             url: SHELL_URL,
             reuseExistingServer: !process.env.CI,
             timeout: 240_000,

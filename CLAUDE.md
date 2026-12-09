@@ -32,7 +32,7 @@
 
 | 자리 | 무엇 |
 |---|---|
-| `apps/shell` | 사람이 보는 창(Next 16 · React 19 · tyohnn loam). 포트 3800, e2e 3801 |
+| `apps/web` | 사람이 보는 창(Next 16 · React 19 · tyohnn loam). 포트 3800, e2e 3801 |
 | `apps/console` | 앱 개발자의 콘솔. 창과 같은 커널 · DB · 로그인. 포트 3830, e2e 3831 |
 | `apps/extension` | 사람의 브라우저를 잇는 확장 |
 | `packages/session` · `agents` · `apps` | 도메인. 순수 함수와 Effect Schema 만 둔다 |
@@ -56,7 +56,7 @@ npx -y npm@11.6.2 install
 npm run dev                                   # 창(3800). 커널은 녹화를 재생한다
 KERNEL_MODE=real npm run dev                  # 실물 세션. 키는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
-PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
+PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/web
 scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 DATABASE_URL 을 찍는다(리눅스, 맥 · 윈도는 scripts/db-docker.sh)
 DATABASE_URL=… npx turbo test                 # Postgres DB 의 계약과 RLS 까지 잰다
 npm run pr:check                              # PR 전의 게이트. npm run test:scripts 는 그 스크립트의 시험

@@ -3,7 +3,7 @@
  * 어기면 사고가 나거나 규약이 무너지는 것만 넣는다.
  *
  *   npm run lint                                        # 저장소 전체(turbo lint)
- *   npx turbo lint --filter=@os-playground/shell        # 한 곳만
+ *   npx turbo lint --filter=@os-playground/web        # 한 곳만
  *   npx turbo lint --force -- --prune-suppressions      # 고쳐서 줄어든 DB 를 깎는다
  *
  * ⚠ **이미 있던 위반은 워크스페이스마다 `eslint-suppressions.json` 이 들고 있다.** 규칙은 모두 오류이고, 그 DB 에

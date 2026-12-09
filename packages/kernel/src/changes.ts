@@ -165,7 +165,7 @@ const refTopics = (store: Store) =>
 };
 
 /**
- * 그 조직의 로그를 커서(`after`) 뒤로 `limit` 개까지 읽는다. 창의 신호 흐름이 쓰는 길이다(`apps/shell/src/app/api/_lib/changeStream.ts`). `limit` 이 0 이면 머리 번호만 묻는다.
+ * 그 조직의 로그를 커서(`after`) 뒤로 `limit` 개까지 읽는다. 창의 신호 흐름이 쓰는 길이다(`apps/web/src/app/api/_lib/changeStream.ts`). `limit` 이 0 이면 머리 번호만 묻는다.
  *
  * ⚠ 이벤트에는 번호 · 때 · 종류 · 토픽만 있다. 호출하는 쪽은 겹치는 토픽이 있을 때 들어온 사람의 관문으로 다시 읽는다.
  */

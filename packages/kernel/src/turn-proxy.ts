@@ -71,7 +71,7 @@ const upstreamsOf = (text: string): { readonly model: Upstream | undefined; read
     return apps.length === parsed.apps.length ? { model: isUpstream(parsed.model) ? parsed.model : undefined, apps } : undefined;
 };
 
-/** 창구의 주소. 창의 라우트 `apps/shell/src/app/api/sessions/[id]/proxy/[...path]/route.ts` 와 같아야 한다 */
+/** 창구의 주소. 창의 라우트 `apps/web/src/app/api/sessions/[id]/proxy/[...path]/route.ts` 와 같아야 한다 */
 export const proxyUrl = (sessionId: string, env: NodeJS.ProcessEnv = process.env): string => `${publicUrl(env)}/api/sessions/${encodeURIComponent(sessionId)}/proxy`;
 
 /** 서버가 가진 모델의 길(`config.sdkEnv`)에서 모델 호출이 향할 곳. 키가 없으면 `undefined` 다 */

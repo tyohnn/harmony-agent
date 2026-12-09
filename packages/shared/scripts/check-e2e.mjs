@@ -79,12 +79,14 @@ export const judgeE2e = (counts, budget) =>
  *
  * ⚠ `judgeE2e` 는 디스크만 보므로 `why` 칸이 아예 없는 줄과 처음부터 있던 줄을 가르지 못한다. 늘렸는지는 기준 브랜치만 안다.
  *    기준 브랜치에 예외 목록이 없으면(`undefined`) 견주지 않는다.
+ *    `renamed`(지금 경로 → 기준 브랜치의 경로)는 git 이 옮겼다고 본 스펙이다. 옮긴 스펙은 옛 경로의 수와 견주어, 앱 폴더를 옮긴 것만으로
+ *    모든 줄이 「새로 더한 줄」이 되지 않게 한다.
  */
-export const raisedWithoutWhy = (before, now) =>
+export const raisedWithoutWhy = (before, now, renamed = new Map()) =>
     before === undefined
         ? []
         : Object.entries(now)
-            .filter(([spec, entry]) => entry.tests > (before[spec]?.tests ?? 0) && (entry.why ?? "").trim() === "")
+            .filter(([spec, entry]) => entry.tests > (before[renamed.get(spec) ?? spec]?.tests ?? 0) && (entry.why ?? "").trim() === "")
             .map(([spec]) => spec);
 
 /** 예외 목록을 줄인다. 줄어든 스펙의 수만 낮추고 사라진 스펙을 삭제한다. 새 스펙과 늘어난 스펙은 건드리지 않는다 */

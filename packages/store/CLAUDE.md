@@ -40,7 +40,7 @@ DB 의 어댑터입니다. 포트와 계약은 `@os-playground/agents` 에 있�
 | `postgres-tasks.ts` | 프로젝트 보드의 작업(`os.task` · `os.task_need`, `20261120002000`). 부모와 앞선 작업은 (번호, 조직, 프로젝트)의 외래 키라 다른 조직 · 프로젝트를 가리키지 못하고 지우면 함께 지워진다. 고치기 · 앞선 작업 바꾸기는 지금 줄을 `for update` 로 잡고 도메인의 `applyTask` · `soundTask` 로 다음 줄을 지어 통째로 쓴다. 준비된 할 일 담당하기는 `for update skip locked` 한 문장이고, 멱등 키는 `on conflict do nothing` 뒤 커밋된 줄을 다시 읽는다 |
 | `postgres-environments.ts` | 환경과 고용한 에이전트의 컴퓨터(13단계). 환경은 만든 사람(`created_by`, 필수)의 것이고 목록 · 기본 환경은 그 사람으로 좁힌다. 기본 환경은 부분 유일 색인이 (조직, 사람)마다 하나로 지키고(`20261119010000`), 삭제하기는 환경 행을 잡고 가리키는 고용한 에이전트 · 세션을 센다. 컴퓨터는 고용한 에이전트마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다. 비밀은 `secrets` jsonb(`20261108004000`)에 봉인한 채로 두고 환경을 읽을 때는 이름만 낸다 |
 
-- ⚠ 창은 서버가 뜰 때 하나를 선택한다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
+- ⚠ 창은 서버가 뜰 때 하나를 선택한다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/web/src/instrumentation.ts`).
   바이트 저장소도 그때 `chooseByteStore` 로 선택한다. Storage 어댑터는 원격에 붙지 않고 `fetch` 를 흉내 낸 테스트(`bytes.test.ts`)로만 잰다.
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 실행된다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.

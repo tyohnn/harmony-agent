@@ -21,7 +21,7 @@
         "blocks": true
     },
     "apps": {
-        "apps/shell": {
+        "apps/web": {
             "framework": "next",
             "system": "loam",
             "icons": "hugeicons",
@@ -32,11 +32,11 @@
                 "hangulFallback": "pretendard"
             },
             "mode": "dark",
-            "css": "apps/shell/src/app/globals.css"
+            "css": "apps/web/src/app/globals.css"
         }
     },
     "packages": {
-        "apps/shell/package.json": [
+        "apps/web/package.json": [
             "pretendard"
         ],
         "packages/ui/package.json": [

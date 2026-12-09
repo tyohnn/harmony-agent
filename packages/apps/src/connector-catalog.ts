@@ -11,7 +11,7 @@ import type { Connector, ConnectorAuth, UrlVariable } from "./connector";
  *    「연결하기」를 눌러도 인가 서버가 등록을 받지 않아 멈춘다. 2026-11-18 에 API 키 넣기를 걷어 다른 길은 없다.
  * ⚠ 줄의 번호는 `conn_<슬러그>` 로 늘 같다. 슬러그는 설치한 앱의 번호라 바꾸지 않는다.
  * ⚠ **로고는 [svgl](https://svgl.app) 에서 받은 그대로다**(`https://api.svgl.app?search=<이름>`, 2026-11-06). 파일은 창의
- *    `apps/shell/public/connector-logos/` 에 두고 손대지 않는다. svgl 의 원본은 `library/<이름>.svg` 이고, 밝은 버전과 어두운 버전이 나뉜
+ *    `apps/web/public/connector-logos/` 에 두고 손대지 않는다. svgl 의 원본은 `library/<이름>.svg` 이고, 밝은 버전과 어두운 버전이 나뉜
  *    서비스는 밝은 버전(`github_light`)을 받는다. 화면은 로고를 늘 흰 타일에 올린다. 센트리처럼 svgl 에 어두운 색 한 버전만 있는 로고도 어두운
  *    화면에서 보이게 하려는 것이다. 로고는 각 회사의 상표다. 새 서비스를 더하면 같은 방법으로 받아 `logo` 를 적고, svgl 에 없으면 로고 없이
  *    둔다(화면은 이름의 첫 글자를 보인다).

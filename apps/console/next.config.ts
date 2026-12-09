@@ -10,7 +10,7 @@ import type { NextConfig } from "next";
  * `OS_PLAYGROUND_ENV_FILE` 로 바꾼다)의 값을 비어 있는 변수에만 채운다. 셸의 값 · 이 앱의 `.env.local` 이 먼저다.
  *
  * ⚠ 개발에서만 읽는다. 프로덕션 빌드(e2e 의 `next start` · 배포)는 이 파일을 보지 않는다.
- * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/shell`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
+ * ⚠ 설정 파일은 워크스페이스의 TS 를 호출하지 않으므로 창(`apps/web`)과 콘솔(`apps/console`)의 설정에 같은 몇 줄을 둔다.
  */
 const sharedEnvFile = (process.env.OS_PLAYGROUND_ENV_FILE ?? "") === "" ? join(homedir(), ".config", "os-playground", ".env") : (process.env.OS_PLAYGROUND_ENV_FILE ?? "");
 
@@ -26,7 +26,7 @@ if (process.env.NODE_ENV !== "production" && existsSync(sharedEnvFile))
 }
 
 /**
- * 개발자 콘솔(7d). 창(`apps/shell`)과 같은 커널 · DB 를 쓰고 같은 로그인 쿠키를 읽는다.
+ * 개발자 콘솔(7d). 창(`apps/web`)과 같은 커널 · DB 를 쓰고 같은 로그인 쿠키를 읽는다.
  *
  * ⚠ 앱 화면의 샌드박스 프록시는 두지 않는다. 대화 안의 앱 화면은 창의 몫이다.
  */

@@ -7,8 +7,8 @@
   agent-browser 0.41.2 의 문서(`skills get core --full` 의 `streaming.md` · `commands.md` · `vercel-sandbox`, 2026-11-08 확인),
   Vercel Sandbox 문서(`ports` 와 `sandbox.domain()`, `sudo`, 2026-11-08 확인)
 - 자리: `packages/kernel/src/runner/browser-gate.ts`(문지기, 실행기 묶음에 든다) · `runner/sandbox-browser.ts`(자리의 샌드박스에 브라우저 띄우기) ·
-  `packages/kernel/src/browser.ts`(보기 키와 판정) · `apps/shell/src/app/api/sessions/[id]/browser/route.ts`(창구) ·
-  `apps/shell/src/components/panels/BrowserPanel.tsx`(사이드 패널) · `apps/shell/src/lib/browserStream.ts`(스트림과 주고받는 말)
+  `packages/kernel/src/browser.ts`(보기 키와 판정) · `apps/web/src/app/api/sessions/[id]/browser/route.ts`(창구) ·
+  `apps/web/src/components/panels/BrowserPanel.tsx`(사이드 패널) · `apps/web/src/lib/browserStream.ts`(스트림과 주고받는 말)
 
 ## 무엇을 하려 하나
 
@@ -32,7 +32,7 @@
 | 창의 어디에 서나(v0) | **세션의 사이드 패널이다.** 세션 머리의 「브라우저」 단추가 사이드 패널을 열고, 그 세션의 자리(세션 머리에 적힌 자리가 먼저)의 브라우저를 비춘다. 주소 줄에 적고 「열기」를 누르면 서버가 그 자리에 `agent-browser open <주소>` 를 보낸다. 드라이브의 앱 없는 링크에 「에이전트의 브라우저로 열기」를 다는 일은 그다음이다 | 브라우저는 자리의 것이라 자리가 분명한 곳(대화)에서 먼저 선다. 드라이브의 공간 하나에 배포가 여럿이면 어느 브라우저인지 정해야 한다(아래 「정한 것」 3) |
 | 띠 | 패널 위에 늘 「에이전트와 함께 쓰는 브라우저예요. 여기서 로그인하면 에이전트도 그 계정으로 움직여요」가 선다 | 길 C 의 「로그인은 새 탭에서」를 뒤집는 결정이라, 사람이 그 뜻을 알고 로그인해야 한다. agent-browser 의 「trust boundaries」도 같은 것을 경고한다 |
 | 이벤트 · 녹화 | v0 에는 새 세션 이벤트를 두지 않는다. 에이전트가 한 일은 Bash 도구 호출로 녹화에 남고, 사람이 한 일은 남기지 않는다. 패널은 `url` · `tabs` 말로 주소 줄만 보인다 | 사람의 클릭을 이벤트로 남기면 대화가 길어진다. 필요해지면 `browser.opened` 하나부터 더한다 |
-| 로컬 어댑터 · 재생 | 로컬 · 재생에는 브라우저가 없고 사이드 패널이 그 이유를 보인다. `KERNEL_BROWSER_STREAM_URL` 을 주면 어느 자리든 그 스트림을 돌려준다. 로컬 개발은 제 기계의 agent-browser 스트림(`ws://127.0.0.1:9223`, localhost 출처라 통과한다)을, e2e 는 프레임 한 장을 내는 가짜 스트림(`apps/shell/e2e/browser-stream.mjs`)을 가리킨다 | 테스트는 실물 브라우저를 켜지 않는다. 고정 주소는 키를 확인하지 않으므로 샌드박스 밖에서만 쓴다 |
+| 로컬 어댑터 · 재생 | 로컬 · 재생에는 브라우저가 없고 사이드 패널이 그 이유를 보인다. `KERNEL_BROWSER_STREAM_URL` 을 주면 어느 자리든 그 스트림을 돌려준다. 로컬 개발은 제 기계의 agent-browser 스트림(`ws://127.0.0.1:9223`, localhost 출처라 통과한다)을, e2e 는 프레임 한 장을 내는 가짜 스트림(`apps/web/e2e/browser-stream.mjs`)을 가리킨다 | 테스트는 실물 브라우저를 켜지 않는다. 고정 주소는 키를 확인하지 않으므로 샌드박스 밖에서만 쓴다 |
 
 ### 세 길
 
@@ -67,7 +67,7 @@ it("보기 목록에는 키의 해시와 만료만 쓰고, 문지기는 포트�
 it("Limited 환경에서 열지 못한 주소는 그 호스트와 이유를 돌려준다")
 it("포트 없이 세운 옛 샌드박스는 브라우저를 열지 못하고 이유를 돌려준다")
 
-apps/shell/e2e/browser.spec.ts (가짜 스트림)
+apps/web/e2e/browser.spec.ts (가짜 스트림)
 test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_mouse 로 보내며, 메뉴로 콘솔을 펼쳐 보이고 띠가 늘 선다")
 ```
 
@@ -98,7 +98,7 @@ test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_m
 | 고정 주소 | `KERNEL_BROWSER_STREAM_URL` 은 샌드박스 어댑터와 Vercel 에서 읽지 않는다 | 키를 확인하지 않고 모든 조직에 같은 스트림을 주는 길이라 배포 환경에 실리면 조직 경계를 넘는다 |
 | 띠 | 「에이전트와 이 대화를 보는 사람이 함께 쓰는 브라우저예요. 여기서 로그인하면 그 계정을 모두 함께 써요」 | 채널 자리의 브라우저는 그 채널을 보는 사람 모두가 연다. 에이전트만 알리면 같은 채널의 다른 사람이 내 계정을 쓸 수 있다는 것을 모른다 |
 | 머리의 단추 | 이 서버의 어댑터에 브라우저가 없으면 머리의 「브라우저」 단추를 세우지 않는다(`GET /api/sessions/<번호>/browser` 의 `available`) | 쓸 수 없는 기능을 화면에 세우지 않는다(화면 글 점검의 지적) |
-| 사이드 패널의 프레임 | AI Elements 의 Web Preview(`npx ai-elements@latest add web-preview`)를 `apps/shell/src/components/ai-elements/web-preview.tsx` 로 옮겨 쓴다. 조각의 이름과 짜임은 원본대로 두고, Base UI 의 `render` · 의미 이름의 아이콘 · 밖에서 정하는 `url` · `labels` · 콘솔 시각의 `formatTime` 을 바꾸고, 원본의 iframe 화면은 들이지 않고 `children`(캔버스)만 받는다. 콘솔의 글은 2000자에서 자른다. 주소 줄 왼쪽은 「새로고침」, 오른쪽은 「새 탭으로 열기」이고, 콘솔에는 스트림의 `console` · `page_error` 를 log · warn · error 셋으로 접어 싣는다 | 사람의 요청(2026-11-08). 원본은 Radix(`asChild`)의 shadcn 위에 서 있어 이 저장소의 ui(Base UI)에 그대로 받을 수 없다. 뒤로 · 앞으로는 스트림에 그런 말이 없어(agent-browser 의 `websocket.rs` 는 `input_*` · `config` · `ack` 만 받는다) 두지 않았다 |
+| 사이드 패널의 프레임 | AI Elements 의 Web Preview(`npx ai-elements@latest add web-preview`)를 `apps/web/src/components/ai-elements/web-preview.tsx` 로 옮겨 쓴다. 조각의 이름과 짜임은 원본대로 두고, Base UI 의 `render` · 의미 이름의 아이콘 · 밖에서 정하는 `url` · `labels` · 콘솔 시각의 `formatTime` 을 바꾸고, 원본의 iframe 화면은 들이지 않고 `children`(캔버스)만 받는다. 콘솔의 글은 2000자에서 자른다. 주소 줄 왼쪽은 「새로고침」, 오른쪽은 「새 탭으로 열기」이고, 콘솔에는 스트림의 `console` · `page_error` 를 log · warn · error 셋으로 접어 싣는다 | 사람의 요청(2026-11-08). 원본은 Radix(`asChild`)의 shadcn 위에 서 있어 이 저장소의 ui(Base UI)에 그대로 받을 수 없다. 뒤로 · 앞으로는 스트림에 그런 말이 없어(agent-browser 의 `websocket.rs` 는 `input_*` · `config` · `ack` 만 받는다) 두지 않았다 |
 | 사이드 패널의 생김새(2026-11-09) | 클로드 데스크톱 앱의 브라우저 사이드 패널(화면 사진)을 따른다: 탭 줄(스트림의 `tabs` 그대로, + · ×, 마지막 탭은 닫지 않는다) · 뒤로 · 앞으로 · 새로고침 · 「URL 입력」 · 빈 탭의 안내 · ⋯ 메뉴의 콘솔. 뒤로 · 앞으로 · 탭은 스트림에 말이 없어 열기와 같은 창구의 `action` 으로 커널에 시키고(agent-browser 의 `back` · `forward` · `tab`), 탭 번호는 `t1` 꼴만 받는다(`isTabId`) | 스트림이 이미 탭의 번호 · 제목 · 주소를 보낸다. 사람이 이미 클릭 · 입력으로 그 브라우저를 다루므로 새 권한이 아니다. 띠는 사진에 없지만 「띠」의 결정대로 둔다 |
 | 드라이브 링크의 단추 | 짓지 않았다. 「정한 것」 2대로 그다음 일이다 | |
 

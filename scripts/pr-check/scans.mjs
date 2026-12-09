@@ -100,12 +100,22 @@ const parseBudget = (text) =>
     }
 };
 
+/** 기준 브랜치에서 옮긴 파일(지금 경로 → 옛 경로). git 이 내용이 비슷하다고 본 이름 바꿈(`R`)만 담는다 */
+const renamedSince = (base) =>
+    new Map(
+        run("git", ["diff", "--name-status", "-M", `${base}...HEAD`], { quiet: true }).stdout
+            .split("\n")
+            .map((line) => line.split("\t"))
+            .filter((parts) => parts.length === 3 && parts[0].startsWith("R"))
+            .map(([, from, to]) => [to, from]),
+    );
+
 const budgetTotal = (budget) => (budget === undefined ? undefined : Object.values(budget).reduce((sum, entry) => sum + entry.tests, 0));
 
 /**
  * e2e 테스트 수가 예외 목록을 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 늘 실행된다. 늘어난 스펙은 예외 목록을 손으로 고쳐야 지나가므로
  * 그 고침이 PR 의 차이에 드러난다. 기준 브랜치의 예외 목록과 견준 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 걷었는지 표에서 보인다.
- * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`).
+ * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`). 옮긴 스펙은 옛 경로의 줄과 견준다.
  */
 export const e2eBudgetScan = (base) =>
 {
@@ -121,7 +131,7 @@ export const e2eBudgetScan = (base) =>
     const now = budgetTotal(nowBudget);
     const before = budgetTotal(beforeBudget);
     const delta = before === undefined || now === undefined || before === now ? "" : ` · 예외 목록 ${before} → ${now}개`;
-    const missingWhy = nowBudget === undefined ? [] : raisedWithoutWhy(beforeBudget, nowBudget);
+    const missingWhy = nowBudget === undefined ? [] : raisedWithoutWhy(beforeBudget, nowBudget, renamedSince(base));
 
     if (ok && missingWhy.length === 0)
     {
