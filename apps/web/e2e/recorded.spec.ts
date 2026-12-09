@@ -83,7 +83,7 @@ test.describe("실물 녹화", () =>
 
     test("그림을 붙여 보내면 말의 줄에 그림이 서고, 모델이 그림을 읽은 답이 온다", async ({ page }) =>
     {
-        await send(page, PICTURE, [{ name: "picture.png", mediaType: "image/png", data: readFileSync(join(__dirname, "fixtures", "picture.png")).toString("base64") }]);
+        await send(page, PICTURE, { uploads: [{ name: "picture.png", mediaType: "image/png", data: readFileSync(join(__dirname, "fixtures", "picture.png")).toString("base64") }] });
         await approveUntilIdle(page);
 
         await expect(transcript(page).getByRole("img", { name: "picture.png" })).toBeVisible();

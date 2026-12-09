@@ -8,6 +8,8 @@ import { SAMPLE_APP_URL } from "./ports";
  * 앱 화면의 공유(3a) · 공개 링크(3b) · 공개 링크를 막는 조직 설정(7단계). `widgets.spec.ts` 와 같은 앱 · 같은 테이프(`recordings/app-cards`)로 실행된다.
  *
  * ⚠ 공개 링크 테스트는 조직 설정을 잠시 막았다가 곧바로 다시 허용한다. 같은 조직에서 공개 링크를 켜는 e2e 는 이 파일에만 둔다.
+ * ⚠ 화면은 「나」 혼자인 비공개 프로젝트의 세션에 선다(DM 을 걷은 뒤, 2026-11-17). 동료가 볼 수 없는 세션이라 공유와 공개 링크 모두 한 번 더 확인하고,
+ *   동료의 「공유한 화면」 목록에 서지 않는다. 공개 프로젝트(`sendWithApp` 의 기본값)면 확인이 서지 않는다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
@@ -34,10 +36,10 @@ const widgets = (page: Page): Locator => appWidgets(page);
 
 const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-/** 첫 메시지를 보내고 두 화면이 선 뒤의 세션 번호 */
+/** 「나」 혼자인 비공개 프로젝트에서 첫 메시지를 보내고 두 화면이 선 뒤의 세션 번호 */
 const open = async (page: Page): Promise<string> =>
 {
-    await sendWithApp(page, PROMPT, "sample-todo");
+    await sendWithApp(page, PROMPT, "sample-todo", { visibility: "private" });
     await idle(page);
     await expect(widgets(page)).toHaveCount(2);
     await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
@@ -54,7 +56,7 @@ test.describe("앱 화면의 공유", () =>
 
     test("화면의 「공유」에서 조직에 공유하고 링크를 복사하면, 다른 구성원(이서연)이 그 링크로 보기만 하는 화면을 보고, 공유를 끝내면 404 다 — 다른 출처 iframe 의 읽기 전용 화면은 브라우저에서만 보인다", async ({ page, browser }) =>
     {
-        // ⚠ 이 화면은 「나」의 DM 에 섰다. DM 의 화면이라 공유하려면 한 번 더 확인한다
+        // ⚠ 이 화면은 「나」 혼자인 비공개 프로젝트에 섰다. 조직보다 좁은 자리의 화면이라 공유하려면 한 번 더 확인한다
         await open(page);
         await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
 
@@ -86,7 +88,7 @@ test.describe("앱 화면의 공유", () =>
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
         expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
 
-        // 드라이브 겹의 「공유한 화면」 목록에는 서지 않는다. 동료가 볼 수 없는 DM 의 공유라 링크로만 열린다(5단계)
+        // 드라이브 겹의 「공유한 화면」 목록에는 서지 않는다. 동료가 볼 수 없는 비공개 프로젝트의 공유라 링크로만 열린다(5단계)
         await colleague.getByRole("link", { name: "드라이브", exact: true }).click();
         await colleague.getByRole("link", { name: "공유한 화면", exact: true }).click();
         await expect(colleague).toHaveURL(/\/drive\/shares$/);
@@ -120,7 +122,7 @@ test.describe("앱 화면의 공유", () =>
         const dialog = page.locator('[data-slot="widget-share"]');
         const section = dialog.locator('[data-slot="public-link"]');
 
-        // ⚠ DM 의 화면이라 조직 공유와 공개 링크 모두 한 번 더 확인한다
+        // ⚠ 비공개 프로젝트의 화면이라 조직 공유와 공개 링크 모두 한 번 더 확인한다
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
         await section.getByRole("button", { name: "공개 링크 만들기" }).click();

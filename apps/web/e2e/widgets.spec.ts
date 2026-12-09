@@ -314,7 +314,7 @@ test.describe("앱 화면 7b", () =>
     {
         // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 고용한 에이전트 · Haiku 5.5 · 자동으로 떴다. 테이프로 실행되는 턴은 시나리오의 모델 · 권한 방식으로 돈다.
         //    DM 을 걷어(2026-11-17) 같은 이름의 고용한 에이전트를 새 프로젝트에 더하고 그 안에서 세션을 연다. 고용한 에이전트의 세션은 설치한 앱을 모두 싣는다
-        await send(page, TAPED_PROMPT, [], "하모니");
+        await send(page, TAPED_PROMPT, { agentName: "하모니" });
         await idle(page);
         await expect(widgets(page)).toHaveCount(2);
 
