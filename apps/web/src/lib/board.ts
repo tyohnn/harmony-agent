@@ -188,41 +188,42 @@ export const taskHandles = (task: Task, tasks: ReadonlyArray<Task>, editable: bo
     return first !== undefined && first === lead ? { primary: handleOf(task, first), more: rest.map((kind) => handleOf(task, kind)) } : { more: allowed.map((kind) => handleOf(task, kind)) };
 };
 
-/** 스레드 하나의 세션 줄. 채널 본문(`Post.threads`)의 모양에서 고르는 데 쓰는 칸만 본다 */
-interface ThreadSessionRow
+/** 프로젝트의 세션 줄(`ChannelFeed.sessions`)에서 고르는 데 쓰는 칸만 본다 */
+interface TaskSessionRow
 {
     readonly sessionId: string;
     readonly instanceId?: string;
-    readonly name: string;
+    readonly agent: string;
     readonly updatedAt: string;
-    /** 코디네이터의 줄이면 있다. 스레드 패널에 열지 않는다 */
-    readonly lines?: ReadonlyArray<unknown>;
+    readonly threadId?: string;
+    readonly task?: { readonly id: string };
 }
 
 export type TaskPanel =
-    | { readonly kind: "thread"; readonly sessionId: string; readonly threadId: string; readonly agent: string }
+    | { readonly kind: "thread"; readonly sessionId: string; readonly threadId?: string; readonly agent: string }
     | { readonly kind: "content" };
 
 /**
- * 작업을 누르면 오른쪽 스레드 패널에 여는 것. 에이전트가 담당한 작업 스레드면 그 담당자의 세션이고, 담당자가 없으면(담당을 놓았다) 그 스레드에서 마지막으로 움직인 세션이다.
- * 사람이 담당했거나 스레드가 없거나 스레드에 세션이 아직 없으면 작업의 내용(브리프 · 상태)이다(사람의 결정, 2026-11-23).
+ * 작업을 누르면 오른쪽 스레드 패널에 여는 것(2026-12-09 부터 세션의 작업 칸으로 고른다). 그 작업에서 담당자가 일하는 세션을 열고, 없으면 그 작업에서 마지막으로 움직인 세션이다.
+ * 사람이 담당했거나 그 작업의 세션이 아직 없으면 작업의 내용(브리프 · 상태)이다(사람의 결정, 2026-11-23).
  */
-export const taskPanel = (task: Pick<Task, "assignee" | "threadId">, posts: ReadonlyArray<{ readonly id: string; readonly threads: ReadonlyArray<ThreadSessionRow> }>): TaskPanel =>
+export const taskPanel = (task: Pick<Task, "id" | "assignee">, sessions: ReadonlyArray<TaskSessionRow>): TaskPanel =>
 {
-    if (task.assignee?.type === "user" || task.threadId === undefined)
+    if (task.assignee?.type === "user")
     {
         return { kind: "content" };
     }
 
-    const sessions = (posts.find((post) => post.id === task.threadId)?.threads ?? []).filter((thread) => thread.lines === undefined);
+    const own = sessions.filter((session) => session.task?.id === task.id);
     const assignee = task.assignee;
-    const picked = assignee === undefined
-        ? [...sessions].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
-        : sessions.find((thread) => thread.instanceId === assignee.instanceId);
+    const picked = (assignee === undefined ? undefined : own.find((session) => session.instanceId === assignee.instanceId))
+        ?? [...own].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
 
-    return picked === undefined ? { kind: "content" } : { kind: "thread", sessionId: picked.sessionId, threadId: task.threadId, agent: picked.name };
+    return picked === undefined
+        ? { kind: "content" }
+        : { kind: "thread", sessionId: picked.sessionId, ...(picked.threadId === undefined ? {} : { threadId: picked.threadId }), agent: picked.agent };
 };
 
-/** 그 스레드가 작업 스레드면 그 작업. 「세션」 탭에서 연 세션의 머리에 작업을 세울 때 찾는다 */
-export const taskOfThread = <T extends Pick<Task, "threadId">>(tasks: ReadonlyArray<T>, threadId: string | undefined): T | undefined =>
-    (threadId === undefined ? undefined : tasks.find((task) => task.threadId === threadId));
+/** 그 작업의 번호로 작업을 찾는다. 「세션」 탭에서 연 세션이 작업의 세션이면 그 머리에 작업을 세운다 */
+export const taskOfSession = <T extends Pick<Task, "id">>(tasks: ReadonlyArray<T>, taskId: string | undefined): T | undefined =>
+    (taskId === undefined ? undefined : tasks.find((task) => task.id === taskId));

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Task } from "@os-playground/agents";
 
-import { actorName, boardRows, isUnfinished, openAtFirst, taskBadge, taskHandles, taskOfThread, taskPanel, type BoardTask } from "./board";
+import { actorName, boardRows, isUnfinished, openAtFirst, taskBadge, taskHandles, taskOfSession, taskPanel, type BoardTask } from "./board";
 
 const AT = "2026-11-23T01:00:00.000Z";
 
@@ -158,47 +158,33 @@ describe("사람의 손잡이", () =>
 
 describe("작업을 연 스레드 패널", () =>
 {
-    const post = (id: string, threads: ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly name: string; readonly updatedAt: string; readonly lines?: ReadonlyArray<unknown> }>) => ({ id, threads });
+    const line = (sessionId: string, instanceId: string, agent: string, updatedAt: string, taskId?: string) => ({ sessionId, instanceId, agent, updatedAt, ...(taskId === undefined ? {} : { task: { id: taskId } }) });
 
-    it("에이전트가 담당한 작업 스레드면 그 담당자의 세션을 연다. 코디네이터의 줄과 다른 에이전트의 세션은 고르지 않는다", () =>
+    it("작업의 패널은 그 작업에서 담당자가 일하는 세션을 열고, 없으면 그 작업에서 마지막으로 움직인 세션, 그것도 없으면 작업의 내용이다", () =>
     {
-        const running = task("k", { status: "in_progress", assignee: agent("a1"), threadId: "m1" });
-        const posts = [post("m1", [
-            { sessionId: "s-lead", instanceId: "h", name: "하모니", updatedAt: "2026-11-23T03:00:00.000Z", lines: [] },
-            { sessionId: "s-other", instanceId: "a2", name: "디자인", updatedAt: "2026-11-23T02:00:00.000Z" },
-            { sessionId: "s-copy", instanceId: "a1", name: "카피", updatedAt: "2026-11-23T01:00:00.000Z" },
-        ])];
+        const sessions = [
+            line("s-other", "a2", "디자인", "2026-11-23T02:00:00.000Z", "k"),
+            line("s-copy", "a1", "카피", "2026-11-23T01:00:00.000Z", "k"),
+            line("s-elsewhere", "a1", "카피", "2026-11-23T05:00:00.000Z", "x"),
+            { ...line("s-rooted", "a3", "리드", "2026-11-23T00:00:00.000Z", "r"), threadId: "m1" },
+        ];
 
-        expect(taskPanel(running, posts)).toEqual({ kind: "thread", sessionId: "s-copy", threadId: "m1", agent: "카피" });
+        expect(taskPanel(task("k", { status: "in_progress", assignee: agent("a1") }), sessions)).toEqual({ kind: "thread", sessionId: "s-copy", agent: "카피" });
+        expect(taskPanel(task("k"), sessions)).toEqual({ kind: "thread", sessionId: "s-other", agent: "디자인" });
+        expect(taskPanel(task("k", { status: "in_progress", assignee: agent("a9") }), sessions)).toEqual({ kind: "thread", sessionId: "s-other", agent: "디자인" });
+        expect(taskPanel(task("r"), sessions)).toEqual({ kind: "thread", sessionId: "s-rooted", threadId: "m1", agent: "리드" });
+        expect(taskPanel(task("none"), sessions)).toEqual({ kind: "content" });
     });
 
-    it("담당을 놓아 담당자가 없는 작업 스레드는 그 스레드에서 마지막으로 움직인 세션을 연다", () =>
+    it("사람이 담당한 작업은 세션이 있어도 작업의 내용을 연다", () =>
     {
-        const released = task("k", { threadId: "m1" });
-        const posts = [post("m1", [
-            { sessionId: "s1", instanceId: "a1", name: "카피", updatedAt: "2026-11-23T01:00:00.000Z" },
-            { sessionId: "s2", instanceId: "a2", name: "디자인", updatedAt: "2026-11-23T02:00:00.000Z" },
-        ])];
-
-        expect(taskPanel(released, posts)).toEqual({ kind: "thread", sessionId: "s2", threadId: "m1", agent: "디자인" });
+        expect(taskPanel(task("k", { status: "in_progress", assignee: person("u1") }), [line("s1", "a1", "카피", AT, "k")])).toEqual({ kind: "content" });
     });
 
-    it("사람이 담당했거나 스레드가 없거나 스레드에 세션이 아직 없으면 스레드 대신 작업의 내용을 연다", () =>
+    it("「세션」 탭에서 연 세션이 작업의 세션이면 그 작업을 찾는다. 작업이 없는 세션이면 없다", () =>
     {
-        const posts = [post("m1", [{ sessionId: "s1", instanceId: "a1", name: "카피", updatedAt: AT }]), post("m2", [])];
-
-        expect(taskPanel(task("k", { status: "in_progress", assignee: person("u1"), threadId: "m1" }), posts)).toEqual({ kind: "content" });
-        expect(taskPanel(task("k"), posts)).toEqual({ kind: "content" });
-        expect(taskPanel(task("k", { threadId: "m2" }), posts)).toEqual({ kind: "content" });
-        expect(taskPanel(task("k", { threadId: "gone" }), posts)).toEqual({ kind: "content" });
-    });
-
-    it("「세션」 탭에서 연 세션의 스레드가 작업 스레드면 그 작업을 찾는다. 그냥 스레드면 없다", () =>
-    {
-        const linked = task("k", { threadId: "m1" });
-
-        expect(taskOfThread([task("x"), linked], "m1")?.id).toBe("k");
-        expect(taskOfThread([linked], "m2")).toBeUndefined();
-        expect(taskOfThread([linked], undefined)).toBeUndefined();
+        expect(taskOfSession([task("x"), task("k")], "k")?.id).toBe("k");
+        expect(taskOfSession([task("k")], "m2")).toBeUndefined();
+        expect(taskOfSession([task("k")], undefined)).toBeUndefined();
     });
 });

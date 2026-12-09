@@ -23,11 +23,11 @@ describe("앱에게 더 준 것의 말", () =>
         expect(noticeFrom({ type: "session_actor", sessionId: "s", instanceId: "gone" }, {})).toBe("에이전트");
     });
 
-    it("에이전트의 보고는 그 세션이 선 채널로 이어지고, 스레드가 있으면 그 스레드 칸을 연 채로 연다. 앱의 알림과 채널이 없는 보고에는 링크가 없다", () =>
+    it("에이전트의 보고는 그 세션이 선 채널로 이어지고, 스레드에서 보고했으면 보고한 세션을 「세션」 탭에 연 채로 연다. 앱의 알림과 채널이 없는 보고에는 링크가 없다", () =>
     {
         const agent = { type: "session_actor", sessionId: "s", instanceId: "d1" } as const;
 
-        expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p1" } as const, threadId: "m1" })).toEqual({ href: "/projects/p1?thread=m1", label: "스레드 보기" });
+        expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p1" } as const, threadId: "m1" })).toEqual({ href: "/projects/p1?session=s", label: "스레드 보기" });
         expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p 1" } as const })).toEqual({ href: "/projects/p%201", label: "채널 보기" });
         expect(noticeLink(agent)).toBeUndefined();
         expect(noticeLink({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" })).toBeUndefined();
