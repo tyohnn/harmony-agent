@@ -32,7 +32,7 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader><DialogTitle>새 프로젝트</DialogTitle></DialogHeader>
                 <form
                     className="flex flex-col gap-4"
