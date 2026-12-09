@@ -19,37 +19,56 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
+/** 대화 안에 선 앱 화면. `appWidgets` 와 `pressInWidget` 이 함께 쓴다 */
+const APP_WIDGET = '[data-slot="widget-overlay"] [data-slot="app-widget"]';
+
 /**
  * 대화 안에 선 앱 화면들. 화면(iframe)은 대화의 DOM 이 아니라 무대의 층에 서고 대화에는 빈 자리만 남으므로(2026-11-11) 층에서 찾는다.
  * 층에 뜬 화면(사이드 패널 · 크게 보기 · 작은 창)은 `app-widget-overlay` 라 여기에 들지 않는다. 턴은 화면이 처음 선 차례다.
  */
-export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
+export const appWidgets = (page: Page) => page.locator(APP_WIDGET);
 
 /** 대화 안의 화면들이 이만큼의 프레임 동안 같은 자리 · 크기여야 멈춘 것으로 본다 */
 const STILL_FRAMES = 8;
 
+/** 대화 안의 화면들이 이만큼 기다려도 멈추지 않으면 실패한다 */
+const STILL_TIMEOUT_MS = 5000;
+
 /**
- * 대화 안의 화면 속 단추를 누른다. 대화 안의 화면들이 창에서 멈춘 뒤에 누른다.
+ * 대화 안의 화면 속 단추를 누른다. 단추를 보이는 곳까지 굴린 뒤, 대화 안의 화면들이 창에서 멈추면 누른다.
  *
  * ⚠ 대화 안의 화면은 대화의 빈 자리를 프레임마다 따라가는 층에 선다(`useInlineSlot`). 앞 걸음의 답으로 화면의 높이가 바뀌거나 대화가 밀리면
  *    화면이 몇 프레임 움직인다. Playwright 는 단추가 제 프레임 안에서 멈췄는지만 보고 그 프레임이 창에서 움직이는 것은 보지 못해, 움직이는 중에
  *    누르고 누름을 놓친다(전체 e2e 에서 화면의 단추가 흔들리던 실패, 2026-12-09). 층에 뜬 화면(모달 · 크게 보기 · 사이드 패널)은 대화를 따라가지
  *    않으므로 그냥 누른다.
+ * ⚠ 굴림도 화면을 움직인다(화면 안의 굴림은 대화의 스크롤러로 넘어간다). 그래서 먼저 굴리고 그 뒤에 멈추기를 기다린다.
+ *    굴림은 화면의 문서에서 `scrollIntoView` 로 한다. Playwright 의 `scrollIntoViewIfNeeded` 는 단추가 멈췄는지를 그 프레임의 애니메이션 프레임으로
+ *    재는데, 창 밖에 선 다른 출처의 iframe 은 브라우저가 애니메이션 프레임을 멈춰 끝없이 기다린다.
  */
 export const pressInWidget = async (target: Locator): Promise<void> =>
 {
     await target.waitFor();
-    await target.page().evaluate((frames) => new Promise<void>((resolve, reject) =>
+    await target.evaluate((element) => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    await target.page().evaluate(({ selector, frames, timeout }) => new Promise<void>((resolve, reject) =>
     {
-        const giveUp = window.setTimeout(() => reject(new Error("대화 안의 화면이 5초 동안 멈추지 않았습니다")), 5000);
+        const giveUp = window.setTimeout(() => reject(new Error(`대화 안의 화면이 ${timeout}ms 동안 멈추지 않았습니다`)), timeout);
         let last = "";
         let still = 0;
 
         const tick = (): void =>
         {
-            const now = [...document.querySelectorAll('[data-slot="widget-overlay"] [data-slot="app-widget"]')]
-                .map((widget) => JSON.stringify(widget.getBoundingClientRect()))
-                .join(" ");
+            const widgets = [...document.querySelectorAll(selector)];
+
+            // 단추가 화면 안에 섰는데 화면을 찾지 못하면 셀렉터가 어긋난 것이다. 아무것도 재지 않고 통과하지 않게 실패한다
+            if (widgets.length === 0)
+            {
+                window.clearTimeout(giveUp);
+                reject(new Error(`대화 안의 화면(${selector})을 찾지 못했습니다`));
+
+                return;
+            }
+
+            const now = widgets.map((widget) => JSON.stringify(widget.getBoundingClientRect())).join(" ");
 
             still = now === last ? still + 1 : 0;
             last = now;
@@ -66,7 +85,7 @@ export const pressInWidget = async (target: Locator): Promise<void> =>
         };
 
         requestAnimationFrame(tick);
-    }), STILL_FRAMES);
+    }), { selector: APP_WIDGET, frames: STILL_FRAMES, timeout: STILL_TIMEOUT_MS });
     await target.click();
 };
 
