@@ -80,3 +80,20 @@ export const sessionOfThread = (groups: ProjectSessionGroups, threadId: string |
     threadId === undefined
         ? undefined
         : [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done].filter((row) => row.threadId === threadId).sort(recentFirst)[0]?.sessionId;
+
+/**
+ * 「세션 검색」 칸의 거르기(2026-12-09). 제목 · 마지막 말 · 맡은 에이전트 가운데 하나에 검색어가 들면 남긴다. 대소문자는 가리지 않고, 앞뒤 빈칸만 있는 검색어는 거르지 않는다.
+ */
+export const searchSessionGroups = (groups: ProjectSessionGroups, query: string): ProjectSessionGroups =>
+{
+    const needle = query.trim().toLocaleLowerCase();
+
+    if (needle === "")
+    {
+        return groups;
+    }
+
+    const hits = (row: ProjectSessionRow): boolean => [row.title, row.summary, row.agent].some((text) => text.toLocaleLowerCase().includes(needle));
+
+    return { waiting: groups.waiting.filter(hits), running: groups.running.filter(hits), idle: groups.idle.filter(hits), done: groups.done.filter(hits) };
+};
