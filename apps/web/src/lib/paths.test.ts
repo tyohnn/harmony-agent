@@ -10,10 +10,15 @@ describe("사이드바의 메뉴", () =>
         expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "drive", "apps", "customize"]);
     });
 
-    it("사용자 지정 메뉴는 깃허브 · 기본 앱이고 처음은 깃허브다 — 스킬 · 커넥터는 앱 한 곳으로 옮겼고 팀 템플릿은 팀과 함께 걷었다", () =>
+    it("사용자 지정 메뉴는 기본 앱 하나다 — 스킬 · 커넥터 · 깃허브는 앱 한 곳으로 옮겼고 팀 템플릿은 팀과 함께 걷었다", () =>
     {
-        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/github", "/customize/defaults"]);
-        expect(navigation.roots.find((item) => item.root === "customize")?.href).toBe("/customize/github");
+        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/defaults"]);
+        expect(navigation.roots.find((item) => item.root === "customize")?.href).toBe("/customize/defaults");
+    });
+
+    it("조직의 깃허브 앱은 앱 › 깃허브(카탈로그 커넥터)의 개요다", () =>
+    {
+        expect(paths.github()).toBe(paths.app("github"));
     });
 
     it("앱은 들어간 겹의 메뉴가 없다", () =>

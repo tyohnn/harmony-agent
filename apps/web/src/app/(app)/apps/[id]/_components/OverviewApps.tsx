@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { DropdownMenuItem } from "@os-playground/ui/components/dropdown-menu";
@@ -84,7 +84,8 @@ function connectionRows(detail: Extract<AppDetail, { readonly kind: "connector" 
     });
 }
 
-export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDetail, { readonly kind: "connector" }> })
+/** `extra` 는 커넥터 줄 아래에 서는 칸이다(깃허브의 「깃허브 앱」, 페이지가 서버에서 읽어 넘긴다) */
+export function ConnectorOverview({ detail, extra }: { readonly detail: Extract<AppDetail, { readonly kind: "connector" }>; readonly extra?: ReactNode })
 {
     const { page } = detail;
     const { row } = page;
@@ -100,6 +101,7 @@ export function ConnectorOverview({ detail }: { readonly detail: Extract<AppDeta
                 main={(
                     <>
                         <ConnectorSection rows={connectionRows(detail, renaming, setRenaming, () => setAnother(true))} />
+                        {extra}
                         <SkillSection rows={[]} />
                     </>
                 )}

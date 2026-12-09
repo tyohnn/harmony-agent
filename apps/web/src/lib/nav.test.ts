@@ -16,9 +16,9 @@ describe("사이드바의 겹", () =>
         expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, false, true]);
     });
 
-    it("깃허브 · 팀 템플릿은 사용자 지정 겹이고 상세와 넣기도 그렇다. 앱 상세의 탭과 파일은 앱 겹이다", () =>
+    it("기본 앱은 사용자 지정 겹이고, 깃허브 · 앱 상세의 탭과 파일은 앱 겹이다", () =>
     {
-        expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps"]);
+        expect(["/apps/notion/permissions", "/apps/brief/files", "/apps/brief/files/skills/weekly/SKILL.md", "/apps/review", "/apps/github"].map(layerOf)).toEqual(["apps", "apps", "apps", "apps", "apps"]);
         expect(["/customize/github", "/customize/defaults"].map(layerOf)).toEqual(["customize", "customize"]);
         expect(layerOf("/customizex")).toBe("home");
     });

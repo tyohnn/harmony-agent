@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, GitBranch, Layers, Link, Share, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, Layers, Link, Share, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -126,8 +126,8 @@ export const paths = {
     connectors: (view?: CustomizeView): string => (view === "store" ? `/apps?view=store&kind=connectors` : "/apps/mine"),
     /** 스킬의 심사 대기(2026-11-17). 「앱」 제목 옆 `···` 에서 간다 */
     skillReview: (): string => "/apps/review",
-    /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */
-    github: (): string => "/customize/github",
+    /** 조직의 깃허브 앱(설치 · 저장소)은 앱 › 깃허브(카탈로그 커넥터)의 개요에 선다(2026-12-09) */
+    github: (): string => "/apps/github",
     githubApi: (): string => "/api/github",
     githubInstallApi: (): string => "/api/github/install",
     githubRepositoriesApi: (): string => "/api/github/repositories",
@@ -373,7 +373,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 프로젝트 줄이 선다(2026-12-07, 카드는 2026-11-17). 맨 위의 「프로젝트 만들기」와 「찾기」는 사이드바가 따로 그린다.
- * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 드라이브 겹은 프로젝트 · 에이전트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다, `nav.ts` 의 `driveSections`).
+ * - `customize` · `drive`: 들어간 겹의 메뉴(사용자 지정은 탭으로 선다). 스킬 · 커넥터는 「앱」 한 곳으로 옮겼다(2026-11-16). 에이전트 · 앱은 메뉴 없이 한 화면이고, 기본 앱은 사용자 지정 겹에 선다(2026-11-17). 깃허브는 앱 › 깃허브로 옮겼다(2026-12-09). 드라이브 겹은 프로젝트 · 에이전트 공간이 이 메뉴 아래에 더 선다(DB 에서 읽은 목록이라 사이드바가 그린다, `nav.ts` 의 `driveSections`).
  *   팀은 2026-11-20 에 걷었다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -384,10 +384,9 @@ export const navigation = {
         { root: "agents", label: "에이전트", href: paths.agents(), icon: Bot },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
-        { root: "customize", label: "사용자 지정", href: paths.github(), icon: SlidersHorizontal },
+        { root: "customize", label: "사용자 지정", href: paths.linkDefaults(), icon: SlidersHorizontal },
     ],
     customize: [
-        { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "기본 앱", href: paths.linkDefaults(), icon: Link },
     ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }, { label: "공유한 화면", href: paths.driveShares(), icon: Share }],
