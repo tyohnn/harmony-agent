@@ -202,9 +202,11 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
                 const header = (key?: string) => ({ kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: at, sdkVersion: "0", ...(key === undefined ? {} : { channel: { key } }) }) as const;
                 const teamChannel = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(`team:${teamId}`), instanceId: harmony, createdAt: at });
                 const teamThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, createdAt: at });
-                const projectThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, threadId: said?.id ?? "", createdAt: at });
+                const projectThread = await store.createSession({ id: crypto.randomUUID(), tenantId, header: header(), instanceId: harmony, createdAt: at });
 
+                // ⚠ 뿌리 메시지의 칸은 지금 저장소 코드가 쓰지 않아(`20261209002000` 이 지웠다) SQL 로 심는다
                 await scratch.query("update os.session set thread_id = $2 where id = $1", [teamThread.id, teamRoot]);
+                await scratch.query("update os.session set thread_id = $2 where id = $1", [projectThread.id, said?.id]);
 
                 await scratch.query(readFileSync(join(MIGRATIONS, DROP), "utf8"));
 
@@ -222,7 +224,7 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
 
                 expect(swept).toEqual([...teamKeys].sort());
                 expect(left).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
-                expect(await store.getSession(tenantId, projectThread.id)).toMatchObject({ threadId: said?.id });
+                expect((await scratch.query<{ thread_id: string | null }>("select thread_id from os.session where id = $1", [projectThread.id])).rows[0]?.thread_id).toBe(said?.id);
                 expect((await store.listChannelMessages(tenantId, channel)).map((row) => row.id)).toEqual([said?.id]);
                 expect((await scratch.query<{ id: string }>("select id from os.plan_item where tenant_id = $1 and project_id = $2", [tenantId, project?.id])).rows.map((row) => row.id)).toEqual([plan.id]);
                 expect((await store.listDriveFiles(tenantId, projectSpace?.id ?? "")).map((row) => row.path)).toEqual(["브리프.md"]);
@@ -231,7 +233,8 @@ describe.skipIf(url === undefined)("Postgres 에서 팀을 지운 뒤", () =>
                 // 그다음 차례의 계획 줄 옮기기: 팀의 줄이 지워진 뒤라 프로젝트의 줄만 뿌리 작업이 된다
                 await scratch.query(readFileSync(join(MIGRATIONS, PLAN_TO_TASKS), "utf8"));
 
-                expect((await store.listTasks(tenantId, { projectId: project?.id ?? "" })).map((task) => [task.id, task.title, task.status, task.threadId ?? null])).toEqual([[plan.id, "카피 쓰기", "todo", said?.id ?? null]]);
+                expect((await store.listTasks(tenantId, { projectId: project?.id ?? "" })).map((task) => [task.id, task.title, task.status])).toEqual([[plan.id, "카피 쓰기", "todo"]]);
+                expect((await scratch.query<{ thread_id: string | null }>("select thread_id from os.task where id = $1", [plan.id])).rows[0]?.thread_id).toBe(said?.id);
             }
             finally
             {

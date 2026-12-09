@@ -143,7 +143,6 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 .filter((row) => row.tenantId === tenantId && row.archived === (filter.archived ?? false))
                 .filter((row) => filter.projectId === undefined || row.projectId === filter.projectId)
                 .filter((row) => filter.instanceId === undefined || row.instanceId === filter.instanceId)
-                .filter((row) => filter.threadIds === undefined || (row.threadId !== undefined && filter.threadIds.includes(row.threadId)))
                 .filter((row) => filter.taskIds === undefined || (row.taskId !== undefined && filter.taskIds.includes(row.taskId)))
                 .sort(newestFirst)
                 .map((row) => ({ ...row })),

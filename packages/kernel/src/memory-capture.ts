@@ -108,9 +108,8 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
         return undefined;
     }
 
-    const record = await config.store.getSession(config.tenantId, turn.sessionId);
     const audience = audienceOf(turn.seat);
-    const source = { type: "turn", sessionId: turn.sessionId, turn: turn.turn, ...(record?.threadId === undefined ? {} : { threadId: record.threadId }) } as const;
+    const source = { type: "turn", sessionId: turn.sessionId, turn: turn.turn } as const;
 
     return config.store.addCapture(config.tenantId, {
         id: randomUUID(),

@@ -1,4 +1,4 @@
-import { byId, channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, reportTarget, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type BriefingTask, type ChannelScope, type PlacedMemory, type ReceivedRelay, type SessionRecord, type ThreadLine } from "@os-playground/agents";
+import { byId, channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, reportTarget, type Briefing, type BriefingChannel, type BriefingSharedFile, type BriefingTask, type ChannelScope, type PlacedMemory, type ReceivedRelay, type SessionRecord, type ThreadLine } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo, channelRhythm, type ChannelInfo } from "./channel-context";
@@ -76,14 +76,6 @@ const receivedOf = async (relay: Relay, config: KernelConfig): Promise<ReceivedR
     };
 };
 
-/** 답이 설 스레드의 번호와 제목 */
-const threadOf = async (messageId: string | undefined, info: ChannelInfo, config: KernelConfig): Promise<{ readonly messageId: string; readonly title: string } | undefined> =>
-{
-    const root = messageId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, messageId);
-
-    return root === undefined ? undefined : { messageId: root.id, title: threadTitle(root.text, info.roster.map((member) => member.name)) };
-};
-
 /** 작업의 세션이면 그 작업과 보고를 받는 이의 이름(2026-11-23). 작업의 세션이 아니면 `undefined` 다 */
 const taskOf = async (record: SessionRecord, info: ChannelInfo, config: KernelConfig): Promise<BriefingTask | undefined> =>
 {
@@ -139,11 +131,10 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
     const opening = openingOf(session);
     const refresh = events.filter((event) => event.kind === "user.said").length <= 1 ? "first" : compactedSince(events) ? "compacted" : undefined;
     const instanceId = record.instanceId;
-    const [purpose, memory, received, replyThread, sharedFiles] = await Promise.all([
+    const [purpose, memory, received, sharedFiles] = await Promise.all([
         refresh === undefined ? Promise.resolve(undefined) : purposeOf(info.scope, config),
         refresh === undefined ? Promise.resolve([]) : memoryOf(session.id, instanceId, config),
         opening?.relay?.via === "coordinator.send" ? receivedOf(opening.relay, config) : Promise.resolve(undefined),
-        threadOf(replyThreadOf(opening), info, config),
         refresh === undefined ? Promise.resolve([]) : sharedFilesOf(info.scope, session.id, config),
     ]);
     const person = opening?.inbound?.person;
@@ -155,7 +146,6 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
         ...(memory.length === 0 ? {} : { memory }),
         ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(received === undefined ? person === undefined ? {} : { from: { kind: "person", name: person.name } } : { from: { kind: "relay", relay: received } }),
-        ...(replyThread === undefined ? {} : { replyThread }),
         notes: pendingNotes(events).map((note) => ({
             line: note.line,
             ...(note.result === undefined ? {} : { result: note.result }),

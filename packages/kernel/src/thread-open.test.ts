@@ -125,7 +125,7 @@ describe("채널에서 여는 스레드", () =>
         expect(outcome).toMatchObject({ ok: true, data: { title: "표지 손보기", thread: ownSession } });
         expect(await config.store.listChannelMessages(config.tenantId, project())).toHaveLength(before);
         expect(record).toMatchObject({ instanceId: cast.lead, projectId, title: "표지 손보기" });
-        expect(record?.threadId).toBeUndefined();
+        expect(record).not.toHaveProperty("threadId");
         expect(record?.header.channel).toBeUndefined();
         expect(ownSession).not.toBe(channel);
         expect(live().get(channel)?.turn).toBeUndefined();
@@ -181,7 +181,7 @@ describe("채널에서 여는 스레드", () =>
         expect(outcome).toMatchObject({ ok: true, data: { member: "카피" } });
         expect(await config.store.listChannelMessages(config.tenantId, project())).toHaveLength(before);
         expect(record).toMatchObject({ instanceId: cast.copy, projectId, title: "가을 카피", header: { prompt: "가을 카피를 써 줘" } });
-        expect(record?.threadId).toBeUndefined();
+        expect(record).not.toHaveProperty("threadId");
     });
 
     it("thread.open 은 코디네이터의 채널 세션에만 준다. 스레드 세션과 구성원의 세션에는 주지 않는다 — 스레드 안에서 스레드를 열지 않는다", async () =>

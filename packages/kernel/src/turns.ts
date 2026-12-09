@@ -281,13 +281,12 @@ export interface StartedSession
 }
 
 /**
- * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 에이전트 정의의 버전을 고정해) 연다.
+ * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 또는 인스턴스로(그 에이전트 정의의 버전을 고정해) 연다.
  * 코디네이터의 채널 세션(10c-5)이면 `channel` 에 그 채널을 주고, 세션 기록의 머리에 적는다.
  */
 export interface StartOptions
 {
     readonly projectId?: string;
-    readonly threadId?: string;
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
@@ -380,7 +379,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "taskId" | "id" | "work">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "channel" | "title" | "run" | "taskId" | "id" | "work">;
 
 /**
  * 인스턴스로 열 때의 묶음. 그 고용한 에이전트의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 에이전트 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` 다.
@@ -403,7 +402,7 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
 
     const { work, ...rest } = options;
 
-    if (work !== true && rest.threadId === undefined && rest.channel === undefined && !await opensSessionWith(instance, rest.projectId, config))
+    if (work !== true && rest.channel === undefined && !await opensSessionWith(instance, rest.projectId, config))
     {
         return undefined;
     }

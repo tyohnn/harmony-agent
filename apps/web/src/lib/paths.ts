@@ -84,9 +84,8 @@ export const paths = {
     agents: (): string => "/agents",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
-    /** 채널(프로젝트). 메시지 번호를 주면 그 스레드를 연 채로 연다. 팀 채널은 2026-11-20 에 걷었고, 지난 알림의 팀 채널은 프로젝트 목록으로 보낸다 */
-    channel: (channel: ChannelScope, threadId?: string): string =>
-        channel.kind === "project" ? `/projects/${enc(channel.projectId)}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}` : "/projects",
+    /** 채널(프로젝트). 팀 채널은 2026-11-20 에 걷었고, 지난 알림의 팀 채널은 프로젝트 목록으로 보낸다 */
+    channel: (channel: ChannelScope): string => (channel.kind === "project" ? `/projects/${enc(channel.projectId)}` : "/projects"),
     /** 앱 › 앱. 「내 항목」은 설치한 앱 · 커넥터 · 조직 앱의 한 목록이고 `store` 면 「스토어」다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 › 스토어의 한 갈래(2026-11-16). 앱 · 커넥터 · 스킬을 칩으로 가르고 `?kind=` 에 둔다. 앱이 처음이라 적지 않는다 */

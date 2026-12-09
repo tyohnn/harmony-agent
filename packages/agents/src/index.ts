@@ -39,16 +39,16 @@ export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plai
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
-export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, threadReplyOf, withoutMention } from "./channel";
-export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadOpenPlan, ThreadSession } from "./channel";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, OWN_THREAD_LIMIT, ownOpenSessions, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadOpenPlan, withoutMention } from "./channel";
+export type { Callable, ChannelMessage, Route, ThreadOpenPlan } from "./channel";
 export { digestLine, sessionHref, threadHref } from "./channel-digest";
 export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
 export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, BriefingTask, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
-export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, turnReply, wakesNow } from "./channel-session";
-export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
+export { channelRole, channelSessionName, compactedSince, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, turnReply, wakesNow } from "./channel-session";
+export type { Opening } from "./channel-session";
 export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, threadTitle } from "./channel-memory";
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
@@ -220,7 +220,6 @@ export {
     taskTopics,
     TENANT_EVENT_KINDS,
     THREAD_NOTES_CONSUMER,
-    threadTopic,
     topicId,
     touches,
     watchedWrite,
@@ -245,7 +244,6 @@ export {
     TASK_TEXT_LIMITS,
     TaskBlock,
     TaskStatus,
-    threadFits,
 } from "./task";
 export type { NewTask, TaskFilter, TaskNeedsUpdate, TaskStore, TaskUpdate } from "./store-tasks";
 export type { ApplyOutcome, AssigneeActor, Readiness, TaskActor, TaskPatch } from "./task";
@@ -253,11 +251,11 @@ export { transition } from "./task-transition";
 export type { TaskAction, TaskScene, TransitionRefusal, TransitionVerdict } from "./task-transition";
 export { canCreate, canSetNeeds, needsFit, tidyNeeds } from "./task-plan";
 export type { CreateRefusal, CreateVerdict, NeedsRefusal } from "./task-plan";
-export { downwardWrite, reportTarget, rootTaskCards, taskThreadReplyOf } from "./task-flow";
+export { downwardWrite, reportTarget, rootTaskCards } from "./task-flow";
 export { readyRuns, settledReport, stopVerdict, STOPPED_BY_PERSON, TASK_WATCH_CONSUMER } from "./task-watch";
 export type { SettledReport, StoppedTurn, StopVerdict, WatchPool, WatchRun } from "./task-watch";
 export { taskOfPlanItem, withPlanTasks } from "./plan-legacy";
-export { rootTitle, withSessionWork } from "./session-legacy";
-export type { SessionWorkRows } from "./session-legacy";
+export { rootTitle, withoutTaskThreads, withSessionWork } from "./session-legacy";
+export type { LegacySession, LegacyTask, LegacyThreadClosure, SessionWorkRows } from "./session-legacy";
 export type { StoredPlanItem } from "./plan-legacy";
 export type { DownwardVerdict, ReportTarget, RootTaskCard, WorkSessionRef } from "./task-flow";

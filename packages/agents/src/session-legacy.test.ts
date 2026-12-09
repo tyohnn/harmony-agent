@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { ChannelMessage, ThreadClosure } from "./channel";
-import { rootTitle, withSessionWork, type SessionWorkRows } from "./session-legacy";
-import type { SessionRecord } from "./store-sessions";
-import type { Task } from "./task";
+import type { ChannelMessage } from "./channel";
+import { rootTitle, withoutTaskThreads, withSessionWork, type LegacySession, type LegacyTask, type LegacyThreadClosure, type SessionWorkRows } from "./session-legacy";
 
 const T = "t1";
 const P = "p1";
 const at = "2026-12-01T00:00:00.000Z";
 
-const session = (id: string, threadId: string | undefined, extra: Partial<SessionRecord> = {}): SessionRecord => ({
+const session = (id: string, threadId: string | undefined, extra: Partial<LegacySession> = {}): LegacySession => ({
     id,
     tenantId: T,
     header: { kind: "header", version: 1, prompt: "", model: "m", recordedAt: at, sdkVersion: "0" },
@@ -23,10 +21,10 @@ const session = (id: string, threadId: string | undefined, extra: Partial<Sessio
 
 const root = (id: string, text: string, projectId = P): ChannelMessage => ({ id, tenantId: T, channel: { kind: "project", projectId }, author: { type: "user", userId: "u1" }, text, at });
 
-const task = (id: string, threadId: string, projectId = P): Task =>
-    ({ id, tenantId: T, projectId, title: "카피", status: "in_progress", threadId, depth: 0, revision: 1, createdAt: at, updatedAt: at, createdBy: { type: "user", userId: "u1" } }) as unknown as Task;
+const task = (id: string, threadId: string, projectId = P): LegacyTask =>
+    ({ id, tenantId: T, projectId, title: "카피", status: "in_progress", threadId, depth: 0, revision: 1, createdAt: at, updatedAt: at, createdBy: { type: "user", userId: "u1" } }) as unknown as LegacyTask;
 
-const closure = (messageId: string): ThreadClosure => ({ tenantId: T, messageId, at, by: { type: "instance", instanceId: "copy" }, result: "다 했어요" });
+const closure = (messageId: string): LegacyThreadClosure => ({ tenantId: T, messageId, at, by: { type: "instance", instanceId: "copy" }, result: "다 했어요" });
 
 const rows = (parts: Partial<SessionWorkRows>): SessionWorkRows => ({ sessions: {}, channelMessages: [], threadClosures: {}, tasks: {}, ...parts });
 
@@ -80,6 +78,26 @@ describe("파일 DB 의 뿌리 메시지를 세션으로 옮기기", () =>
         expect(moved["titled"]).toMatchObject({ taskId: "k1", title: "그대로" });
         expect(moved["other"]?.taskId).toBeUndefined();
         expect(moved["twice"]?.taskId).toBeUndefined();
+    });
+
+    it("옮긴 세션과 작업에는 뿌리 메시지의 번호가 남지 않고, 프로젝트를 채우지 못한 스레드 세션(걷은 팀 채널 · 사라진 뿌리)은 지운다 — 자리 없는 세션이 되어 조직 모두에게 열리지 않게", () =>
+    {
+        const teamRoot: ChannelMessage = { ...root("r9", "팀 일"), channel: { kind: "team", teamId: "x" } as unknown as ChannelMessage["channel"] };
+        const moved = withSessionWork(rows({
+            sessions: {
+                a: session("a", "r1", { instanceId: "copy" }),
+                team: session("team", "r9", { instanceId: "copy" }),
+                lost: session("lost", "r404", { instanceId: "copy" }),
+                kept: session("kept", "r404", { instanceId: "copy", projectId: P }),
+                plain: session("plain", undefined, { openedBy: "u1" }),
+            },
+            channelMessages: [root("r1", "카피"), teamRoot],
+        }));
+
+        expect(Object.keys(moved).sort()).toEqual(["a", "kept", "plain"]);
+        expect(Object.values(moved).some((row) => "threadId" in row)).toBe(false);
+        expect(moved["kept"]).toMatchObject({ projectId: P });
+        expect(withoutTaskThreads({ k1: task("k1", "r1") })["k1"]).not.toHaveProperty("threadId");
     });
 
     it("제목은 뿌리 글의 첫 줄에서 맡긴 멘션을 뺀 것이고, 멘션뿐이면 채우지 않는다", () =>

@@ -1,4 +1,4 @@
-import { channelOfKey, channelTopic, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent, type TenantLogRead } from "@os-playground/agents";
+import { channelOfKey, eventOfWrite, refsOfWrite, sessionTopics, spaceTopics, watchedWrite, type ChannelScope, type LogRef, type NewTenantEvent, type SessionRecord, type Store, type TenantEvent, type TenantLogRead } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -86,13 +86,9 @@ const tenantOfCall = (first: unknown): string | undefined =>
     return typeof value === "string" ? value : undefined;
 };
 
-/** 세션 줄이 선 채널. 스레드의 세션은 뿌리 메시지의 채널, 코디네이터의 채널 세션은 머리의 채널, 옛 프로젝트의 스레드는 그 프로젝트다(`access.ts` 의 `seatOf` 와 같다) */
-export const channelOfRecord = async (store: Store, tenantId: string, record: Pick<SessionRecord, "threadId" | "header" | "projectId">): Promise<ChannelScope | undefined> =>
-{
-    const root = record.threadId === undefined ? undefined : await store.getChannelMessage(tenantId, record.threadId);
-
-    return root?.channel ?? (record.header.channel === undefined ? undefined : channelOfKey(record.header.channel.key)) ?? (record.projectId === undefined ? undefined : { kind: "project", projectId: record.projectId });
-};
+/** 세션 줄이 선 채널. 코디네이터의 채널 세션은 머리의 채널, 스레드(프로젝트의 일하는 세션)는 그 프로젝트다(`access.ts` 의 `seatOf` 와 같다) */
+export const channelOfRecord = (record: Pick<SessionRecord, "header" | "projectId">): ChannelScope | undefined =>
+    (record.header.channel === undefined ? undefined : channelOfKey(record.header.channel.key)) ?? (record.projectId === undefined ? undefined : { kind: "project", projectId: record.projectId });
 
 /**
  * 공간 번호 → 그 공간의 토픽. 포트에는 번호로 공간을 찾는 읽기가 없어, 처음 묻는 번호이면 프로젝트의 공간을 한 번 훑어 채운다.
@@ -141,16 +137,9 @@ const refTopics = (store: Store) =>
         if ("session" in ref)
         {
             const record = await store.getSession(tenantId, ref.session);
-            const channel = record === undefined ? undefined : await channelOfRecord(store, tenantId, record);
+            const channel = record === undefined ? undefined : channelOfRecord(record);
 
             return record === undefined ? [] : sessionTopics({ id: record.id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }), ...(channel === undefined ? {} : { channel }) });
-        }
-
-        if ("thread" in ref)
-        {
-            const root = await store.getChannelMessage(tenantId, ref.thread);
-
-            return root === undefined ? [] : [channelTopic(root.channel)];
         }
 
         if ("widgetThread" in ref)

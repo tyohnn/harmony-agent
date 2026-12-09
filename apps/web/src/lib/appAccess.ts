@@ -52,7 +52,7 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
 };
 
 /**
- * 알림이 온 자리의 링크. 채널의 멘션이면 그 메시지의 스레드 칸이다. 에이전트의 보고에 채널이 실려 있으면 그 채널(스레드에서 보고했으면 보고한 세션을 연 채로)이고, 없으면 링크가 없다.
+ * 알림이 온 자리의 링크. 채널의 멘션이면 그 채널이다. 에이전트의 보고에 채널이 실려 있으면 그 채널(스레드에서 보고했으면 보고한 세션을 연 채로)이고, 없으면 링크가 없다.
  * ⚠ 링크는 커널이 세션에서 찾아 실은 칸으로만 짓는다. 알림의 글은 링크로 읽지 않는다.
  */
 export const noticeLink = (source: NoticeSource): { readonly href: string; readonly label: string } | undefined =>
@@ -67,7 +67,7 @@ export const noticeLink = (source: NoticeSource): { readonly href: string; reado
 
     if (source.type === "channel_mention")
     {
-        return { href: paths.channel(source.channel, source.messageId), label: "스레드 보기" };
+        return { href: paths.channel(source.channel), label: "채널 보기" };
     }
 
     if (source.type === "workflow_approval")

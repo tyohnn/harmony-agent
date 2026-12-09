@@ -6,7 +6,7 @@ import type { QueuedByte } from "./store-byte-sweep";
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
-import type { ChannelMessage, ThreadClosure } from "./channel";
+import type { ChannelMessage } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { AgentListing, AgentListingVersion } from "./agent-listing";
@@ -107,8 +107,6 @@ export interface LedgerState
     workflowHooks: Record<string, { readonly tenantId: string; readonly secret: string; readonly updatedAt: string }>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
-    /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
-    threadClosures: Record<string, ThreadClosure>;
     /** `<테넌트>/<사람>/<앱>` 마다 앱의 동의(9단계, 사람마다는 2026-11-18). 그 전의 `<테넌트>/<앱>` 줄은 파일 DB 가 열 때 걷는다 */
     appGrants: Record<string, AppGrant>;
     /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
@@ -264,7 +262,6 @@ export const emptyLedger = (): LedgerState => ({
     workflowWaits: {},
     workflowHooks: {},
     channelMessages: [],
-    threadClosures: {},
     appGrants: {},
     appCalls: [],
     notifications: {},

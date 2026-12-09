@@ -54,7 +54,6 @@ let place: HiggsReady;
 /** 기획봇이 그 채널의 스레드에서 연 세션 */
 const threadSession = async (): Promise<string> =>
 {
-    const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: ids.project }, author: { type: "user", userId: LOCAL_USER.id }, text: "@기획봇 정리해 줘", at: "2026-11-25T01:00:00.000Z" });
     const id = randomUUID();
 
     await config.store.createSession({
@@ -63,7 +62,7 @@ const threadSession = async (): Promise<string> =>
         header: { kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: "2026-11-25T01:00:00.000Z", sdkVersion: "0" },
         createdAt: "2026-11-25T01:00:00.000Z",
         instanceId: ids.planner,
-        threadId: root?.id ?? "",
+        projectId: ids.project,
         openedBy: LOCAL_USER.id,
     });
 

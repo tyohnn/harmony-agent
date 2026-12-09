@@ -10,9 +10,9 @@ import type { Task, TaskStatus } from "./task";
  * 화면이 지켜보는 쓰기와 세션의 이벤트가 끝나면 커널이 한 줄씩 덧붙이고, 신호 흐름과 스레드 끝 알림이 저장한 번호(커서) 뒤를 읽어 따라간다.
  *
  * ⚠ **이벤트에는 번호 · 때 · 종류 · 토픽만 싣는다.** 글 · 제목 · 사람 이름은 싣지 않는다. 받는 쪽이 들어온 사람의 관문으로 DB 를 다시 읽는다.
- * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `thread:<뿌리 메시지>` · `task:<작업>` · `shell`.
+ * ⚠ **토픽은 주소 글이다**: `channel:project:<번호>` · `session:<번호>` · `instance:<번호>` · `person:<사람 번호>` · `task:<작업>` · `shell`.
  *    작업 쓰기에는 그 쓰기를 한 쪽(`by:user:<번호>` · `by:instance:<번호>`)과 시킨 사람(`for:user:<번호>`)도 단다. 주소가 아니라 작업 감시자가 읽는 표시다.
- *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). `thread:` 는 스레드 끝 알림의 소비자가 끝난 스레드를 찾는 주소다.
+ *    흐름은 제 토픽과 겹치는 이벤트에만 깨어난다(`touches`). 스레드 끝 알림의 소비자는 끝난 세션을 `session:` 으로 찾는다(뿌리 메시지의 `thread:` 는 2026-12-09 에 걷었다).
  * ⚠ 이 파일은 순수 함수와 표만 둔다. 쓰기의 인자만으로 토픽을 다 짓지 못하는 쓰기(세션 · 스레드 · 공간 · 계획 · 댓글 스레드의 번호만 받는 쓰기)는
  *    가리키는 것(`LogRef`)만 내고, 커널(`packages/kernel/src/changes.ts` 의 `loggingStore`)이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다.
  */
@@ -24,6 +24,7 @@ import type { Task, TaskStatus } from "./task";
 export const TENANT_EVENT_KINDS = [
     "message.posted",
     "thread.closed",
+    /** 2026-12-09 에 걷은 뿌리 메시지의 다시 열기. 더 쓰지 않고, 지난 이벤트를 읽으려고 이름만 남긴다 */
     "thread.reopened",
     "session.changed",
     "session.event",
@@ -87,8 +88,6 @@ export const sessionTopic = (id: string): string => `session:${id}`;
 export const instanceTopic = (id: string): string => `instance:${id}`;
 
 export const personTopic = (userId: string): string => `person:${userId}`;
-
-export const threadTopic = (messageId: string): string => `thread:${messageId}`;
 
 export const taskTopic = (id: string): string => `task:${id}`;
 
@@ -170,7 +169,7 @@ export const taskEventKind = (from: TaskStatus, to: TaskStatus): TenantEventKind
 };
 
 /** 토픽에서 그 꼴의 번호를 꺼낸다. 꼴이 다르면 `undefined` 다 */
-export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "thread" | "task"): string | undefined =>
+export const topicId = (topic: string, prefix: "session" | "instance" | "person" | "task"): string | undefined =>
     topic.startsWith(`${prefix}:`) && topic.length > prefix.length + 1 ? topic.slice(prefix.length + 1) : undefined;
 
 /** 공간의 토픽. 프로젝트 공간은 그 채널, 에이전트 공간은 그 고용한 에이전트다. 조직 공간과 옛 DM 공간은 지켜보는 흐름이 없다(DM 은 2026-11-17 에 걷었다) */
@@ -217,7 +216,6 @@ export const LOGGED_SESSION_EVENTS: ReadonlySet<string> = new Set([
 /** 쓰기의 인자만으로 토픽을 짓지 못할 때 가리키는 것. 커널이 쓰기 전에 DB 에서 읽어 토픽으로 바꾼다 */
 export type LogRef =
     | { readonly session: string }
-    | { readonly thread: string }
     | { readonly space: string }
     | { readonly widgetThread: string };
 
@@ -252,13 +250,12 @@ const markedChannel = (record: { readonly header: { readonly channel?: { readonl
 /**
  * 지켜보는 쓰기마다의 이벤트(옛 `CHANGE_WRITES` 를 대신하는 한 표). 표에 없는 쓰기(읽기 · 잦은 쓰기 · 화면이 보지 않는 쓰기)는 로그에 남지 않는다.
  *
- * ⚠ **스레드 끝내기(`closeThread`)는 표에 없다.** 에이전트가 `thread.done` 으로 끝낸 스레드는 마지막 답이 그 뒤에 오므로, 커널이 턴이 끝날 때
+ * ⚠ **스레드(세션) 끝내기(`closeSession`)는 표에 없다.** 에이전트가 `thread.done` 으로 끝낸 스레드는 마지막 답이 그 뒤에 오므로, 커널이 턴이 끝날 때
  *    `thread.closed` 를 덧붙인다. 사람의 「완료하기」도 같은 이벤트를 커널이 덧붙인다(`channel-wake.ts`). 그래야 끝남마다 이벤트가 하나다.
  */
 export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
     addChannelMessage: { kind: "message.posted", topics: ([, message]) => [channelTopic(message.channel)] },
     addProjectMessage: { kind: "message.posted", topics: ([, projectId]) => [channelTopic({ kind: "project", projectId })] },
-    reopenThread: { kind: "thread.reopened", topics: ([, messageId]) => [threadTopic(messageId)], refs: ([, messageId]) => [{ thread: messageId }] },
     createSession: {
         kind: "session.changed",
         topics: ([record]) =>
@@ -267,7 +264,6 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
 
             return sessionTopics({ id: record.id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }), ...(channel === undefined ? {} : { channel }) });
         },
-        refs: ([record]) => (record.threadId === undefined ? [] : [{ thread: record.threadId }]),
     },
     updateSession: { kind: "session.changed", topics: ([, id]) => [sessionTopic(id), SHELL_TOPIC], refs: ([, id]) => [{ session: id }] },
     deleteSession: { kind: "session.changed", topics: ([, id]) => [sessionTopic(id), SHELL_TOPIC], refs: ([, id]) => [{ session: id }] },
@@ -311,7 +307,7 @@ export const LOGGED_WRITES: { readonly [K in WatchedName]: WatchedWrite<K> } = {
 };
 
 export type WatchedName =
-    | "addChannelMessage" | "addProjectMessage" | "reopenThread" | "createSession" | "updateSession" | "deleteSession"
+    | "addChannelMessage" | "addProjectMessage" | "createSession" | "updateSession" | "deleteSession"
     | "writeDriveFile" | "setDriveFileMeta" | "shareDriveFile" | "unshareDriveFile"
     | "createProject" | "ensureDefaultProject" | "updateProject" | "inviteToProject" | "setProjectCoordinator"
     | "hire" | "updateAgentInstance" | "addNotification" | "markNotificationRead"

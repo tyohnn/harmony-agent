@@ -72,7 +72,7 @@ describe("조직의 로그를 남기는 DB", () =>
         expect(seen).toEqual([]);
     });
 
-    it("번호만 받는 쓰기는 쓰기 전에 DB 에서 그 채널을 읽어 토픽에 단다 — 다시 연 스레드도 그 채널의 흐름을 깨운다", async () =>
+    it("번호만 받는 쓰기는 쓰기 전에 DB 에서 그 채널을 읽어 토픽에 단다 — 이름을 바꾼 스레드(일하는 세션)도 그 프로젝트 채널의 흐름을 깨운다", async () =>
     {
         const store = loggingStore(memoryStore(), () => undefined);
 
@@ -80,15 +80,13 @@ describe("조직의 로그를 남기는 DB", () =>
         await store.ensureMember(A, { userId: "u1", role: "owner", name: "가" }, NOW);
 
         const project = await projectIn(store, A, "캠페인");
-        const root = await store.addChannelMessage(A, { id: "00000000-0000-4000-8000-0000000000a1", channel: { kind: "project", projectId: project.id }, author: { type: "user", userId: "u1" }, text: "조사해 줘", at: NOW });
+        const thread = await store.createSession({ id: "00000000-0000-4000-8000-0000000000a1", tenantId: A, header: { kind: "header", version: 1, prompt: "조사해 줘", model: "m", recordedAt: NOW, sdkVersion: "0" }, projectId: project.id, createdAt: NOW });
 
-        await store.closeThread(A, { messageId: root?.id ?? "", at: NOW, by: { type: "user", userId: "u1" }, result: "" });
-        await store.reopenThread(A, root?.id ?? "");
+        await store.updateSession(A, thread.id, { title: "시장 조사" }, NOW);
 
         const events = (await store.readTenantEvents(A, 0)).events;
 
-        expect(root).toBeDefined();
-        expect(events.at(-1)).toMatchObject({ kind: "thread.reopened", topics: expect.arrayContaining([`thread:${root?.id ?? ""}`, `channel:project:${project.id}`]) });
+        expect(events.at(-1)).toMatchObject({ kind: "session.changed", topics: expect.arrayContaining([`session:${thread.id}`, `channel:project:${project.id}`]) });
     });
 
     it("작업을 만들고 담당하고 끝내면 그 전이의 종류가 프로젝트 · 작업 · 부모의 토픽으로 로그에 서고, 충돌한 쓰기는 남지 않는다", async () =>

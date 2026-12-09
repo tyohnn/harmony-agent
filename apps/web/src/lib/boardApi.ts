@@ -16,7 +16,6 @@ export const RootTaskCard = Schema.Struct({
     status: TaskStatus,
     at: Schema.String,
     assignee: Schema.optionalKey(Actor),
-    threadId: Schema.optionalKey(Schema.String),
 });
 
 export const ProjectBoard = Schema.Struct({

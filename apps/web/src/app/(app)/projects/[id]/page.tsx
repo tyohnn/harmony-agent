@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { openedFrom } from "@/lib/driveOpen";
-import { sessionOfThread, projectSessionGroups } from "@/lib/projectSessions";
 import { initialTab, TASK_PARAM } from "@/lib/projectTabs";
 import { paramsOf } from "@/lib/urlState";
 
@@ -50,8 +49,7 @@ async function ProjectLoader({ params, searchParams }: { readonly params: Promis
         choicesRead,
     ]);
 
-    // ⚠ 받은편지함의 「스레드 보기」는 `?thread=` 로 보낸다. 그 스레드의 세션을 「세션」 탭에 연다
-    const session = query.get("session") ?? (view.feed.ok ? sessionOfThread(projectSessionGroups(view.feed.value.sessions), query.get("thread") ?? undefined) : undefined);
+    const session = query.get("session") ?? undefined;
 
     return <ProjectWorkspace key={id} id={id} view={view} header={project.header} staffing={project.staffing} tabs={tabs} choices={choices} session={session} task={query.get(TASK_PARAM) ?? undefined} initial={initialTab(query)} />;
 }

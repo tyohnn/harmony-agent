@@ -132,13 +132,9 @@ const hired = async (name: string): Promise<string> => (await hire((await create
 const install = (id: string, name: string, url: string = CLOSED): Promise<unknown> =>
     Promise.all([LOCAL_USER.id, COLLEAGUE_USER.id].map((userId) => me.store.saveAppInstallation(me.tenantId, userId, { manifest: { id, name, server: { url }, permissions: [] }, now: "2026-11-11T00:00:00.000Z" })));
 
-/** 프로젝트 채널 본문에 뿌리 메시지를 남기고 그 아래 고용한 에이전트의 스레드 세션을 연다(턴은 실행하지 않는다) */
+/** 프로젝트에 고용한 에이전트의 스레드(일하는 세션)를 연다(턴은 실행하지 않는다) */
 const threadOf = async (projectId: string, instanceId: string): Promise<string> =>
-{
-    const root = await me.store.addChannelMessage(me.tenantId, { id: crypto.randomUUID(), channel: { kind: "project", projectId }, author: { type: "user", userId: LOCAL_USER.id }, text: "정리해 줘", at: "2026-11-11T00:00:00.000Z" });
-
-    return (await openInstanceSession(instanceId, system, { threadId: root?.id ?? "" }))?.id ?? "";
-};
+    (await openInstanceSession(instanceId, system, { projectId, work: true }))?.id ?? "";
 
 const channelOf = async (projectId: string, instanceId: string): Promise<string> => (await openInstanceSession(instanceId, system, { channel: { key: `project:${projectId}` } }))?.id ?? "";
 

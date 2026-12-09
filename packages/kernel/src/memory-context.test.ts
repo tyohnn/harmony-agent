@@ -22,7 +22,7 @@ const cast = { copy: "", marketing: "", minji: "00000000-0000-4000-8000-00000000
 
 const NOTE = "---\nname: 말투\ndescription: 보고서의 말투\n---\n해요체";
 
-const sessionOf = async (seat: { readonly threadId?: string; readonly openedBy?: string } = {}, instanceId: string = cast.copy): Promise<string> =>
+const sessionOf = async (seat: { readonly projectId?: string; readonly openedBy?: string } = {}, instanceId: string = cast.copy): Promise<string> =>
 {
     const id = randomUUID();
 
@@ -79,9 +79,8 @@ describe("세션에 넣는 메모리", () =>
 
         await inviteToProject(project.id, { type: "instance", instanceId: cast.copy }, config);
 
-        const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: project.id }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" });
-        const prompt = await memoryPrompt(await sessionOf({ threadId: root?.id ?? "" }), cast.copy, config) ?? "";
-        const coordinator = await memoryPrompt(await sessionOf({ threadId: root?.id ?? "" }, harmony), harmony, config) ?? "";
+        const prompt = await memoryPrompt(await sessionOf({ projectId: project.id }), cast.copy, config) ?? "";
+        const coordinator = await memoryPrompt(await sessionOf({ projectId: project.id }, harmony), harmony, config) ?? "";
 
         expect(prompt).toContain("- /memories/project/: 이 프로젝트의 사실과 결정");
         expect(prompt).not.toContain("표는 마크다운");
@@ -93,8 +92,7 @@ describe("세션에 넣는 메모리", () =>
     {
         const project = await projectInLedger("하모니의 자리", config);
         const harmony = project.coordinator.type === "instance" ? project.coordinator.instanceId : "";
-        const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId: project.id }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" });
-        const session = await sessionOf({ threadId: root?.id ?? "" }, harmony);
+        const session = await sessionOf({ projectId: project.id }, harmony);
 
         expect((await sessionPlaces(session, harmony, config))?.places.map((place) => place.kind)).toEqual(["project"]);
         expect(await memoryPrompt(session, harmony, config)).toContain("- /memories/project/: 이 프로젝트의 사실과 결정");

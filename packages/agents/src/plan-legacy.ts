@@ -1,5 +1,5 @@
 import type { Actor } from "./roster";
-import type { Task } from "./task";
+import type { LegacyTask } from "./session-legacy";
 
 /**
  * 채널의 계획(옛 표 `plan_item`, 2026-11-06. 표는 2026-11-24 에 지웠다)을 프로젝트 보드의 뿌리 작업으로 옮기기(2026-11-23, `docs/research/프로젝트-보드-계획.md` 2단계). 파일 DB 가 열 때마다
@@ -28,7 +28,7 @@ export interface StoredPlanItem
 }
 
 /** 계획 줄 하나를 뿌리 작업으로 옮긴다. 프로젝트 채널의 줄이 아니면 `undefined` 다. 짝지은 스레드는 `keepsThread` 일 때만 옮긴다 */
-export const taskOfPlanItem = (item: StoredPlanItem, keepsThread = true): Task | undefined =>
+export const taskOfPlanItem = (item: StoredPlanItem, keepsThread = true): LegacyTask | undefined =>
 {
     const projectId = item.channel.kind === "project" ? item.channel.projectId : undefined;
 
@@ -87,11 +87,11 @@ const threadKeepers = (items: ReadonlyArray<StoredPlanItem>, roots: ReadonlyArra
 };
 
 /** 파일 DB 의 계획 줄을 뿌리 작업으로 옮긴 작업의 표. 같은 번호의 작업이 이미 있으면 그대로 둔다. `roots` 는 그 파일의 채널 메시지다 */
-export const withPlanTasks = (planItems: Readonly<Record<string, StoredPlanItem>>, tasks: Readonly<Record<string, Task>>, roots: ReadonlyArray<PlanThreadRoot>): Record<string, Task> =>
+export const withPlanTasks = (planItems: Readonly<Record<string, StoredPlanItem>>, tasks: Readonly<Record<string, LegacyTask>>, roots: ReadonlyArray<PlanThreadRoot>): Record<string, LegacyTask> =>
 {
     const items = Object.values(planItems);
     const keepers = threadKeepers(items, roots);
-    const moved = items.flatMap((item): ReadonlyArray<readonly [string, Task]> =>
+    const moved = items.flatMap((item): ReadonlyArray<readonly [string, LegacyTask]> =>
     {
         const task = taskOfPlanItem(item, keepers.has(item.id));
 

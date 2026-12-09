@@ -21,7 +21,7 @@ const AT = "2026-11-20T00:00:00.000Z";
 
 let me: KernelConfig;
 let colleague: KernelConfig;
-const cast = { channel: "", thread: "" };
+const cast = { channel: "" };
 
 beforeAll(async () =>
 {
@@ -32,9 +32,8 @@ beforeAll(async () =>
     const lead = await hireInLedger(me, "옛 팀장");
     const header = { kind: "header", version: 1, prompt: "인수 대상을 정리해 줘", model: "m", recordedAt: AT, sdkVersion: "0" } as const;
 
-    // 옛 비공개 팀 채널의 코디네이터 채널 세션(머리의 채널이 팀이다)과, 그 채널의 메시지 아래 넘겨 연 스레드 세션(뿌리 메시지를 읽지 못한다). 둘 다 사람 없이 열렸다
+    // 옛 비공개 팀 채널의 코디네이터 채널 세션(머리의 채널이 팀이다). 사람 없이 열렸다. 그 채널의 뿌리 아래 선 스레드 세션은 2026-12-09 마이그레이션이 지웠다
     cast.channel = (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header: { ...header, channel: { key: `team:${randomUUID()}` } }, instanceId: lead, createdAt: AT })).id;
-    cast.thread = (await me.store.createSession({ id: randomUUID(), tenantId: me.tenantId, header, instanceId: lead, threadId: randomUUID(), createdAt: AT })).id;
 });
 
 afterAll(() => forgetSessions());
@@ -47,7 +46,7 @@ describe("걷은 팀 채널의 세션", () =>
         {
             const listed = (await listSessions(config)).map((row) => row.id);
 
-            for (const id of [cast.channel, cast.thread])
+            for (const id of [cast.channel])
             {
                 expect(listed).not.toContain(id);
                 expect(await sessionSummary(id, config)).toBeUndefined();
@@ -57,7 +56,7 @@ describe("걷은 팀 채널의 세션", () =>
         }
 
         // 승인을 기다리는 질문이 있어도 사람은 답하지 못한다
-        for (const id of [cast.channel, cast.thread])
+        for (const id of [cast.channel])
         {
             await loadSession(id, { ...me, principal: { kind: "system", via: "channel" } });
 

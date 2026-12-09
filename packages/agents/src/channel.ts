@@ -43,22 +43,6 @@ export interface ChannelMessage
 /** 메시지 한 줄의 길이. 넘으면 받지 않는다 */
 export const CHANNEL_MESSAGE_LIMIT = 20_000;
 
-/**
- * 스레드가 끝났다는 기록(10c-5). 스레드의 에이전트가 일을 마쳤다고 `thread.done` 을 호출하거나 사람이 스레드 칸에서 「완료」를 누르면 선다.
- * 끝난 스레드에 사람이 새 말을 남기면 삭제한다(다시 열림). 스레드는 메시지 하나라 그 뿌리 메시지마다 하나다.
- */
-export interface ThreadClosure
-{
-    readonly tenantId: string;
-    /** 스레드의 뿌리 메시지 */
-    readonly messageId: string;
-    readonly at: string;
-    /** 끝낸 이. 고용한 에이전트이거나 사람이다 */
-    readonly by: Actor;
-    /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 글이다 */
-    readonly result: string;
-}
-
 /** 스레드를 끝낼 때 남기는 결과의 길이 */
 export const THREAD_RESULT_LIMIT = 300;
 
@@ -144,85 +128,6 @@ export const routeOf = <T extends Callable>(
     }
 
     return { kind: "nobody" };
-};
-
-/** 스레드에서 이미 답하고 있는 세션 하나. 고용한 에이전트 없이 연 세션(코디네이터 v0)은 `instanceId` 가 없다 */
-export interface ThreadSession
-{
-    readonly sessionId: string;
-    readonly instanceId?: string;
-    /**
-     * 코디네이터가 `thread.open` 을 맡을 이 없이 호출해 연 자기 스레드의 세션이면 `true` 다(2026-11-11). 뿌리 메시지를 쓴 고용한 에이전트와 세션의 고용한 에이전트가
-     * 같은 스레드 세션이 그렇다. 그 스레드에서 코디네이터에게 가는 말은 채널 세션이 아니라 이 세션이 받는다
-     */
-    readonly own?: boolean;
-}
-
-export type Reply<T extends Callable> =
-    | { readonly kind: "continue"; readonly sessionId: string; readonly text: string }
-    | { readonly kind: "start"; readonly agent: T; readonly text: string }
-    | { readonly kind: "nobody" };
-
-/**
- * 스레드에 남긴 답을 누가 받는가. 세션은 (스레드, 에이전트)마다 하나다.
- *
- * - 구성원을 멘션하면 그 에이전트다. 그 스레드에 그 에이전트의 세션이 있으면 잇고, 없으면 새로 연다.
- * - 아무도 호출하지 않으면 그 스레드에서 마지막으로 호출한 세션을 잇는다(`sessions` 는 연 턴이다).
- * - 스레드에 세션이 없고 아무도 호출하지 않으면 아무도 받지 않는다.
- */
-export const replyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>): Reply<T> =>
-{
-    const mentioned = mentionOf(text, roster);
-
-    if (mentioned !== undefined)
-    {
-        const existing = sessions.find((session) => session.instanceId === mentioned.instanceId);
-        const rest = withoutMention(text, mentioned.name);
-
-        return existing === undefined ? { kind: "start", agent: mentioned, text: rest } : { kind: "continue", sessionId: existing.sessionId, text: rest };
-    }
-
-    const last = sessions.at(-1);
-
-    return last === undefined ? { kind: "nobody" } : { kind: "continue", sessionId: last.sessionId, text: text.trim() };
-};
-
-/** 스레드의 답을 코디네이터가 받는다. 코디네이터의 채널 세션으로 간다(10c-5) */
-export type ThreadAnswer<T extends Callable> = Reply<T> | { readonly kind: "coordinator"; readonly agent: T; readonly text: string };
-
-/**
- * 스레드에 남긴 답을 누가 받는가(10c-5). `replyOf` 에 코디네이터의 채널 세션을 더한다.
- *
- * - 코디네이터를 멘션하면 코디네이터의 채널 세션이다. 그 스레드에 코디네이터의 옛 스레드 세션이 있어도 그렇다.
- * - 아무도 호출하지 않았는데 그 스레드에서 마지막으로 호출한 이가 코디네이터면 코디네이터의 채널 세션이다.
- * - 다만 그 스레드가 코디네이터의 자기 스레드(`own`, 2026-11-11)면 위 둘은 채널 세션이 아니라 그 스레드 세션을 잇는다.
- * - 그 밖은 `replyOf` 그대로다.
- *
- * ⚠ `sessions` 에는 코디네이터가 그 스레드의 말을 처음 받은 자리에 코디네이터의 줄(채널 세션)을 함께 넣는다. 연 턴이 「마지막으로 호출한 이」를 정한다.
- */
-export const threadReplyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>, coordinator?: T): ThreadAnswer<T> =>
-{
-    if (coordinator === undefined)
-    {
-        return replyOf(text, roster, sessions);
-    }
-
-    const mentioned = mentionOf(text, roster);
-    const own = sessions.find((session) => session.own === true && session.instanceId === coordinator.instanceId);
-
-    if (mentioned?.instanceId === coordinator.instanceId)
-    {
-        const rest = withoutMention(text, coordinator.name);
-
-        return own === undefined ? { kind: "coordinator", agent: coordinator, text: rest } : { kind: "continue", sessionId: own.sessionId, text: rest };
-    }
-
-    if (mentioned === undefined && sessions.at(-1)?.instanceId === coordinator.instanceId)
-    {
-        return own === undefined ? { kind: "coordinator", agent: coordinator, text: text.trim() } : { kind: "continue", sessionId: own.sessionId, text: text.trim() };
-    }
-
-    return replyOf(text, roster, sessions);
 };
 
 export type ThreadOpenPlan =

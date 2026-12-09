@@ -10,7 +10,6 @@ export interface NavSession
     readonly title: string;
     readonly projectId?: string;
     readonly instanceId?: string;
-    readonly threadId?: string;
     readonly channel?: { readonly key: string; readonly day: string };
     readonly status?: string;
     readonly pinned: boolean;
@@ -49,7 +48,7 @@ const isChannelDay = (value: unknown): boolean => value === undefined || (isReco
 
 const isSession = (value: unknown): value is NavSession =>
     isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && typeof value.pinned === "boolean"
-    && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt)
+    && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.status) && optionalString(value.updatedAt)
     && isChannelDay(value.channel);
 
 const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";

@@ -47,9 +47,8 @@ export const turnPerson = async (sessionId: string, config: KernelConfig): Promi
 };
 
 /** 전한 말의 꼬리표 */
-export const relayMark = (via: Relay["via"], from: { readonly instanceId: string; readonly name: string }, caller: ToolCaller, threadId?: string): Relay => ({
+export const relayMark = (via: Relay["via"], from: { readonly instanceId: string; readonly name: string }, caller: ToolCaller): Relay => ({
     via,
     from,
     sessionId: caller.sessionId,
-    ...(threadId === undefined ? {} : { threadId }),
 });

@@ -42,7 +42,7 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 };
 
 /** 그 고용한 에이전트가 연 세션 하나를 DB 에 적는다. 스레드 · 연 사람을 주면 그 자리에 선다 */
-const sessionOf = async (instanceId: string, seat: { readonly threadId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
+const sessionOf = async (instanceId: string, seat: { readonly projectId?: string; readonly openedBy?: string }): Promise<ToolCaller> =>
 {
     const id = randomUUID();
 
@@ -82,7 +82,7 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
     it("비공개 채널에서 실행되는 팀장의 턴은 공개 채널에 스레드를 열지(thread.open) 못하고 그 이유를 해요체로 알린다", async () =>
     {
-        const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const secret = await sessionOf(cast.lead, { projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("thread.open", { channel: `project:${cast.marketing}`, member: "조사", title: "가나 커피 조사", brief: "인수 대상을 조사해 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
         expect(await me.store.listChannelMessages(me.tenantId, { kind: "project", projectId: cast.marketing })).toHaveLength(1);
@@ -90,14 +90,14 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
     it("비공개 채널에서 실행되는 팀장의 턴은 공개 채널의 스레드에 말을 전하지(thread.send) 못한다", async () =>
     {
-        const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const secret = await sessionOf(cast.lead, { projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("thread.send", { channel: `project:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
     it("비공개 채널에서 실행되는 팀장의 턴은 에이전트 메모리에 쓰지 못한다(읽기 전용). 팀 메모리 자리는 없다(2026-11-17)", async () =>
     {
-        const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const secret = await sessionOf(cast.lead, { projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
         expect(await call("memory.create", { path: "/memories/team/기밀/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: NO_PLACE });
@@ -105,7 +105,7 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
     it("비공개 채널의 턴은 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
     {
-        const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const secret = await sessionOf(cast.research, { projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("drive.write", { space: `project:${cast.marketing}`, path: "인수.md", content: "가나 커피" }, secret)).toEqual(wider(WIDER_SPACE));
         expect(await call("drive.write", { space: `project:${cast.secret}`, path: "인수.md", content: "가나 커피" }, secret)).toMatchObject({ ok: true, data: { version: 1 } });
@@ -115,7 +115,7 @@ describe("비공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
     it("그 세션에서 호출된 앱도 같은 문을 지나 공개 채널의 공간에 쓰지 못한다", async () =>
     {
-        const secret = await sessionOf(cast.research, { threadId: roots.secret, openedBy: LOCAL_USER.id });
+        const secret = await sessionOf(cast.research, { projectId: cast.secret, openedBy: LOCAL_USER.id });
 
         expect(await writeDriveFile({ kind: "project", projectId: cast.marketing }, { path: "앱.md", content: "가나 커피" }, { type: "app_actor", appId: "sample-todo", sessionId: secret.sessionId }, me)).toEqual({ kind: "denied", wider: true });
     });
@@ -136,7 +136,7 @@ describe("공개 채널의 턴이 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
     it("공개 채널의 턴은 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓴다", async () =>
     {
-        const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
+        const open = await sessionOf(cast.lead, { projectId: cast.marketing, openedBy: LOCAL_USER.id });
 
         expect(await call("drive.write", { space: `project:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
     });

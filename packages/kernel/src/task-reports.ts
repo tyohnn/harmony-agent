@@ -13,7 +13,7 @@ import { callIntoSession, taskSessionOf, workSessionRefs } from "./work-sessions
  * 작업의 보고(2026-11-23, `task-threads.ts` 에서 나눴다). 보고는 한 방향이다. 부모의 담당자(뿌리 작업이면 하모니, 도메인의 `reportTarget`)를 실행하고,
  * 부모의 담당자가 사람이면 아무도 실행하지 않는다. 작업의 세션에서 끝내면 그 세션이 끝나고 알림은 그 턴이 끝날 때 스레드 끝 알림의 길(`channel-wake.ts`)로 간다.
  *
- * ⚠ 보고의 꼬리표는 `coordinator.send` 다. 받은 이의 답은 보고한 스레드에 서기만 하고 담당자를 실행하지 않는다(`replyThreadOf`).
+ * ⚠ 보고의 꼬리표는 `coordinator.send` 다. 받은 이의 답은 받은 이의 세션에만 서고 담당자를 실행하지 않는다.
  */
 
 /** 그 알림 번호의 보고가 받는 세션에 이미 섰으면 그 세션. 빠른 길과 시계가 같은 로그 이벤트를 함께 넘겨도 한 번만 서게 한다 */

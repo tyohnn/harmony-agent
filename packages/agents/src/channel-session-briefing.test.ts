@@ -35,7 +35,7 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
 {
     it("첫 턴은 이 세션이 무엇인지와 채널(목적 포함) · 메모리(채널 → 코디네이터 자신) · 받은 말 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
     {
-        const briefing = composeChannelBriefing(input({ refresh: "first", from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } }));
+        const briefing = composeChannelBriefing(input({ refresh: "first", from: { kind: "person", name: "민지" } }));
         const text = briefing.text;
         const order = ["<channel-briefing>", "채널마다 하나이고", "## 채널", "- 목적: 가을 캠페인", "## 메모리", "- 카피 초안", "/memories/project/decisions.md · 결정: 정한 것과 이유", "- 보고는 짧게", "## 받은 말", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
 
@@ -65,7 +65,7 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
 
     it("다음 턴은 채널의 상태를 다시 싣지 않는다", () =>
     {
-        const text = composeChannelBriefing(input({ from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } })).text;
+        const text = composeChannelBriefing(input({ from: { kind: "person", name: "민지" } })).text;
 
         expect(text).not.toContain("## 메모리");
         expect(text).not.toContain("## 더 꺼내 보기");
@@ -73,26 +73,25 @@ describe("채널 세션의 첫 턴과 압축 뒤 첫 턴", () =>
     });
 });
 
-describe("받은 말과 답이 설 곳", () =>
+describe("받은 말과 답이 서는 곳", () =>
 {
-    it("사람이 채널에 남긴 말이면 남긴 사람과 그 스레드, 이 턴의 마지막 답이 그 스레드에 너의 메시지로 선다는 것을 적는다", () =>
+    it("사람이 채널에 남긴 말이면 남긴 사람을 적고, 답은 이 세션에만 서고 어느 스레드에도 서지 않는다고 적는다 — 코디네이터의 답은 가운데 채널 세션에만 선다(2026-12-09)", () =>
     {
-        const text = composeChannelBriefing(input({ from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } })).text;
+        const text = composeChannelBriefing(input({ from: { kind: "person", name: "민지" } })).text;
 
-        expect(text).toContain("- 보낸 이: 민지(사람, 스레드 「이번 주 정리」, thread=m9)");
-        expect(text).toContain("- 답: 이 턴의 마지막 답이 스레드 「이번 주 정리」(thread=m9)에 너의 메시지로 선다.");
+        expect(text).toContain("- 보낸 이: 민지(사람)");
+        expect(text).toContain("- 답: 이 턴의 답은 이 세션에만 서고 어느 스레드에도 서지 않는다.");
     });
 
-    it("스레드의 에이전트가 보낸 메시지이면 보낸 이와 스레드, 이어 맡길 때 줄 값과 답이 설 스레드를 적는다", () =>
+    it("스레드의 에이전트가 보낸 메시지이면 보낸 이와 스레드, 이어 맡길 때 줄 값을 적고, 답은 이 세션에만 선다", () =>
     {
         const text = composeChannelBriefing(input({
             from: { kind: "relay", relay: { from: "카피", via: "coordinator.send", thread: { messageId: "m1", title: "가을 카피 초안" } } },
-            replyThread: { messageId: "m1", title: "가을 카피 초안" },
         })).text;
 
         expect(text).toContain("- 보낸 이: 카피(스레드 「가을 카피 초안」, thread=m1, mcp__os__coordinator_send)");
         expect(text).toContain("- 이어 맡기기: mcp__os__thread_send 에 channel=project:p1, thread=m1 를 준다");
-        expect(text).toContain("- 답: 이 턴의 마지막 답이 스레드 「가을 카피 초안」(thread=m1)에 너의 메시지로 선다.");
+        expect(text).toContain("- 답: 이 턴의 답은 이 세션에만 서고 어느 스레드에도 서지 않는다.");
     });
 });
 
@@ -109,13 +108,12 @@ describe("끝난 스레드의 알림", () =>
         expect(text).toContain("- 15:12 [로고](/teams/t1?thread=m4) · 디자이너\n  - 결과: 시안을 올렸어요\n  - 실패: 이 말의 녹화가 없어요.");
     });
 
-    it("받은 말과 알림이 함께 오면 둘 다 싣고, 답은 받은 말의 스레드에 선다", () =>
+    it("받은 말과 알림이 함께 오면 둘 다 싣는다", () =>
     {
-        const text = composeChannelBriefing(input({ notes, from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } })).text;
+        const text = composeChannelBriefing(input({ notes, from: { kind: "person", name: "민지" } })).text;
 
         expect(text).toContain("## 받은 말");
         expect(text).toContain("## 끝난 스레드");
-        expect(text).not.toContain("이 턴의 답은 어느 스레드에도 서지 않는다");
     });
 
     it("알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다. 브리핑은 4천 토큰을 넘지 않는다", () =>

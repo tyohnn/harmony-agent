@@ -12,8 +12,6 @@ export type SessionState = "waiting" | "running" | "idle" | "done";
 export interface ProjectSessionRow
 {
     readonly sessionId: string;
-    /** 그 세션이 선 스레드(뿌리 메시지의 번호). 오른쪽 칸의 답하기가 아직 이 번호로 간다. 뿌리 없는 세션이면 없다 */
-    readonly threadId?: string;
     /** 작업의 세션이면 그 작업. 오른쪽 칸에 작업 머리를 세운다 */
     readonly taskId?: string;
     /** 세션의 제목. 제목이 없으면 첫 메시지의 첫 줄이다 */
@@ -58,7 +56,6 @@ export const projectSessionGroups = (sessions: ReadonlyArray<SessionLine>): Proj
 {
     const rows: ReadonlyArray<ProjectSessionRow> = sessions.map((session) => ({
         sessionId: session.sessionId,
-        ...(session.threadId === undefined ? {} : { threadId: session.threadId }),
         ...(session.task === undefined ? {} : { taskId: session.task.id }),
         title: firstLine(session.title),
         agent: session.agent,
@@ -71,15 +68,6 @@ export const projectSessionGroups = (sessions: ReadonlyArray<SessionLine>): Proj
 
     return { waiting: of("waiting"), running: of("running"), idle: of("idle"), done: of("done") };
 };
-
-/**
- * 주소의 스레드(`?thread=<뿌리 메시지 번호>`)가 가리키는 세션. 받은편지함의 「스레드 보기」가 이 주소로 보낸다.
- * 그 스레드에 코디네이터가 아닌 세션이 여럿이면 최근에 움직인 것이다. 없으면(코디네이터의 스레드 · 지운 메시지) 열지 않는다.
- */
-export const sessionOfThread = (groups: ProjectSessionGroups, threadId: string | undefined): string | undefined =>
-    threadId === undefined
-        ? undefined
-        : [...groups.waiting, ...groups.running, ...groups.idle, ...groups.done].filter((row) => row.threadId === threadId).sort(recentFirst)[0]?.sessionId;
 
 /**
  * 「세션 검색」 칸의 거르기(2026-12-09). 제목 · 마지막 말 · 맡은 에이전트 가운데 하나에 검색어가 들면 남긴다. 대소문자는 가리지 않고, 앞뒤 빈칸만 있는 검색어는 거르지 않는다.

@@ -3,9 +3,7 @@ import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
 import { listSessions } from "../catalog";
-import { coordinatorThreadsOf, memberChannel, memberChannels, sessionLines, timelineOf, type ChannelInfo } from "../channel-context";
-import { coordinatorReplies } from "../channel-thread";
-import { UNSTAFFED_NAME } from "../channels";
+import { memberChannel, memberChannels, sessionLines, timelineOf, UNSTAFFED_NAME, type ChannelInfo } from "../channel-context";
 import type { KernelConfig } from "../config";
 import { listSpace, writeDriveFile } from "../drive";
 import { isWorkSession, workSessionOf } from "../work-sessions";
@@ -143,7 +141,7 @@ const slice = <T>(items: ReadonlyArray<T>, start: number | undefined, limit: num
 
 export const projectRead = defineTool({
     name: "project.read",
-    description: "프로젝트의 대화를 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 세션을 보는 사람이 볼 수 있는 프로젝트(번호 · 이름 · 코디네이터 · 내 역할)를 돌려준다. 팀 채널도 함께 서고 같은 방법으로 읽는다. channel 에 프로젝트 번호를 주면 프로젝트의 대화, 곧 사람이 코디네이터에게 한 말(번호 · 시각 · 쓴 이 · 글 · 그 말의 스레드에서 답한 에이전트)을 오래된 것부터 한 쪽씩 돌려준다. 프로젝트의 스레드(일하는 세션: 번호 · 제목 · 에이전트 · 상태 · 마지막 답)도 threads 로 함께 돌려준다. thread 에 그 스레드 번호(thread_open · task_claim 이 돌려준 번호)를 더 주면 그 스레드, 곧 세션 하나의 전체 대화(처음 말 · 사람의 메시지 · 에이전트의 답)를 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
+    description: "프로젝트의 대화를 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 세션을 보는 사람이 볼 수 있는 프로젝트(번호 · 이름 · 코디네이터 · 내 역할)를 돌려준다. 팀 채널도 함께 서고 같은 방법으로 읽는다. channel 에 프로젝트 번호를 주면 프로젝트의 대화, 곧 사람이 코디네이터에게 한 말(번호 · 시각 · 쓴 이 · 글)을 오래된 것부터 한 쪽씩 돌려준다. 프로젝트의 스레드(일하는 세션: 번호 · 제목 · 에이전트 · 상태 · 마지막 답)도 threads 로 함께 돌려준다. thread 에 그 스레드 번호(thread_open · task_claim 이 돌려준 번호)를 더 주면 그 스레드, 곧 세션 하나의 전체 대화(처음 말 · 사람의 메시지 · 에이전트의 답)를 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
         thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드 번호(일하는 세션의 번호)" })),
@@ -188,8 +186,7 @@ export const projectRead = defineTool({
                 return fail(NO_THREAD);
             }
 
-            const root: ChannelMessage = { id: place.record.id, tenantId: config.tenantId, channel: info.scope, author: { type: "user", userId: place.record.openedBy ?? "" }, text: "", at: place.record.createdAt };
-            const lines = sessionLines(await timelineOf(place.record, config), root, info);
+            const lines = sessionLines(await timelineOf(place.record, config), info);
             const { items, ...position } = slice(lines, input.from, limit);
 
             return ok({ channel: info.key, thread: place.record.id, title: place.record.title ?? "", total: lines.length, ...position, lines: items.map((line) => ({ at: line.at, who: line.who, role: line.role, text: clipped(line.text) })) });
@@ -197,7 +194,7 @@ export const projectRead = defineTool({
 
         const messages = await config.store.listChannelMessages(config.tenantId, info.scope);
         const { items, ...position } = slice(messages, input.from, limit);
-        const [threads, coordinator, work] = await Promise.all([listSessions(config, { threadIds: items.map((message) => message.id) }), coordinatorThreadsOf(info, config), workThreadsOf(info, config)]);
+        const work = await workThreadsOf(info, config);
 
         return ok({
             channel: info.key,
@@ -209,13 +206,6 @@ export const projectRead = defineTool({
                 at: message.at,
                 author: authorName(message, info),
                 text: clipped(message.text),
-                threads: [
-                    ...threads
-                        .filter((session) => session.threadId === message.id)
-                        .map((session) => ({ agent: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 에이전트"), status: session.status, last: clipped(session.summary, 300) })),
-                    // ⚠ 코디네이터는 그 스레드의 말을 채널 세션에서 받는다(10c-5). 그 줄도 스레드에서 답한 이로 선다
-                    ...coordinatorReplies(info, coordinator, message.id).map((reply) => ({ agent: reply.name, status: reply.status, last: clipped(reply.summary, 300) })),
-                ],
             })),
             threads: work,
         });

@@ -160,8 +160,8 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         createSession: async (session) =>
         {
             const [row] = await rows<SessionRow>(
-                `insert into os.session (id, tenant_id, header, title, pinned, project_id, agent_instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, task_id, created_at, updated_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $14, $10, $10) returning *`,
+                `insert into os.session (id, tenant_id, header, title, pinned, project_id, agent_instance_id, agent_id, agent_version, environment_id, opened_by, task_id, created_at, updated_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $10, $10) returning *`,
                 [
                     session.id,
                     session.tenantId,
@@ -173,7 +173,6 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                     session.agentId ?? null,
                     session.agentVersion ?? null,
                     session.createdAt,
-                    session.threadId ?? null,
                     session.environmentId ?? null,
                     session.openedBy ?? null,
                     session.taskId ?? null,
@@ -197,14 +196,13 @@ export const postgresStore = (connectionString: string): PostgresStore =>
             (await rows<SessionRow>(
                 `select * from os.session where tenant_id = $1 and archived = $2
                    and ($3::uuid is null or project_id = $3) and ($4::uuid is null or agent_instance_id = $4)
-                   and ($5::uuid[] is null or thread_id = any($5)) and ($6::uuid[] is null or task_id = any($6))
+                   and ($5::uuid[] is null or task_id = any($5))
                  order by updated_at desc`,
                 [
                     tenantId,
                     filter.archived ?? false,
                     filter.projectId ?? null,
                     filter.instanceId ?? null,
-                    filter.threadIds === undefined ? null : [...filter.threadIds],
                     filter.taskIds === undefined ? null : [...filter.taskIds],
                 ],
             )).map(toSession),

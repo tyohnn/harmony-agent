@@ -21,7 +21,6 @@ export interface SessionRow
     agent_instance_id: string | null;
     agent_id: string | null;
     agent_version: number | null;
-    thread_id: string | null;
     task_id: string | null;
     environment_id: string | null;
     opened_by: string | null;
@@ -60,7 +59,6 @@ export const toSession = (row: SessionRow): SessionRecord => ({
     ...(row.agent_instance_id === null ? {} : { instanceId: row.agent_instance_id }),
     ...(row.agent_id === null ? {} : { agentId: row.agent_id }),
     ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
-    ...(row.thread_id === null ? {} : { threadId: row.thread_id }),
     ...(row.task_id === null ? {} : { taskId: row.task_id }),
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
     ...(row.opened_by === null ? {} : { openedBy: row.opened_by }),

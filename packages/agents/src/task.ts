@@ -64,8 +64,6 @@ export const Task = Schema.Struct({
     /** 끝낸 결과 한 줄 */
     result: Schema.optionalKey(Schema.String),
     dueAt: Schema.optionalKey(Schema.String),
-    /** 작업 스레드의 뿌리 메시지 */
-    threadId: Schema.optionalKey(Schema.String),
     /** 앞선 작업(이 작업이 기다리는 같은 프로젝트의 작업)의 번호. 번호 차례다 */
     needs: Schema.Array(Schema.String),
     /** 형제 사이의 차례. 작은 것이 앞이다 */
@@ -110,7 +108,6 @@ export interface TaskPatch
     readonly brief?: string;
     readonly candidateId?: string | null;
     readonly dueAt?: string | null;
-    readonly threadId?: string | null;
     readonly ordinal?: number;
     readonly now: string;
     /**
@@ -185,14 +182,13 @@ export const applyTask = (task: Task, expected: number, patch: TaskPatch): Apply
         return { kind: "conflict", task };
     }
 
-    const { block: _block, assignee: _assignee, result: _result, candidateId: _candidateId, dueAt: _dueAt, threadId: _threadId, ...rest } = task;
+    const { block: _block, assignee: _assignee, result: _result, candidateId: _candidateId, dueAt: _dueAt, ...rest } = task;
     const keep = <V>(next: V | null | undefined, current: V | undefined): V | undefined => (next === undefined ? current : next ?? undefined);
     const block = keep(patch.block, task.block);
     const assignee = keep(patch.assignee, task.assignee);
     const result = keep(patch.result, task.result);
     const candidateId = keep(patch.candidateId, task.candidateId);
     const dueAt = keep(patch.dueAt, task.dueAt);
-    const threadId = keep(patch.threadId, task.threadId);
 
     return {
         kind: "updated",
@@ -208,7 +204,6 @@ export const applyTask = (task: Task, expected: number, patch: TaskPatch): Apply
             ...(result === undefined ? {} : { result }),
             ...(candidateId === undefined ? {} : { candidateId }),
             ...(dueAt === undefined ? {} : { dueAt }),
-            ...(threadId === undefined ? {} : { threadId }),
             revision: task.revision + 1,
             updatedAt: patch.now,
         },
@@ -234,7 +229,3 @@ export const soundTask = (task: Task): boolean =>
     && ((task.status === "in_progress" || task.status === "blocked") ? task.assignee !== undefined : true)
     && (task.status === "todo" ? task.assignee === undefined : true)
     && task.depth >= 1 && task.depth <= TASK_LIMITS.depth && (task.parentId === undefined) === (task.depth === 1);
-
-/** 작업 스레드의 뿌리 메시지가 그 프로젝트 채널의 것인가. `message` 는 그 조직에서 번호로 찾은 메시지다(없으면 `undefined`) */
-export const threadFits = (projectId: string, message: { readonly channel: ChannelScope } | undefined): boolean =>
-    message !== undefined && message.channel.kind === "project" && message.channel.projectId === projectId;
