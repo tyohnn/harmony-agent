@@ -6,6 +6,7 @@ import type { SpeakerRef } from "@os-playground/session";
 import { channelInfo, type ChannelInfo } from "./channel-context";
 import { callIntoThread } from "./channels";
 import type { KernelConfig } from "./config";
+import { reopenRootSessions } from "./root-sessions";
 import { turnOptions, turnPerson } from "./system-tools/relay-chain";
 
 /**
@@ -69,6 +70,7 @@ export const openTaskThread = async (task: Task, instanceId: string, config: Ker
     else
     {
         await config.store.reopenThread(config.tenantId, threadId);
+        await reopenRootSessions(threadId, config);
     }
 
     // ⚠ 브리프로 실행하는 것은 그 작업 스레드에 담당자의 세션이 아직 없을 때뿐이다(보안 리뷰 2026-11-23). 다시 담당하거나 그 스레드의 세션이 부르면 실행하지 않는다.

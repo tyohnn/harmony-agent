@@ -91,7 +91,7 @@ export const mentionedIn = async (config: KernelConfig, scope: ChannelScope, ins
     const userId = (await config.store.listMembers(config.tenantId))[0]?.userId ?? "";
 
     await config.store.addChannelMessage(config.tenantId, { id: messageId, channel: scope, author: { type: "user", userId }, text: "보드를 봐 줘", at });
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, threadId: messageId, instanceId });
+    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, threadId: messageId, instanceId, ...(scope.kind === "project" ? { projectId: scope.projectId } : {}) });
     await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 봐 줘", ...(by === undefined ? {} : { by }) } }, at);
 
     return { sessionId, instanceId, messageId };

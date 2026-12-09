@@ -2,6 +2,7 @@ import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession } from "../channel-context";
+import { closeRootSessions } from "../root-sessions";
 import { completeThreadTask, taskActorOf } from "../tasks";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
@@ -55,6 +56,8 @@ export const threadDone = defineTool({
         {
             return fail("스레드를 끝내지 못했어요. 그 스레드가 남아 있는지 확인해 주세요.");
         }
+
+        await closeRootSessions(root.id, closure, config);
 
         return ok({
             thread: root.id,

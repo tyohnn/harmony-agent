@@ -6,6 +6,7 @@ import { channelInfo, channelRhythm, ownThread, threadLines, threadOfSession, ti
 import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
+import { closeRootSessions, reopenRootSessions } from "./root-sessions";
 import { flushSession } from "./registry";
 import { noteToLead, taskNoteTarget } from "./task-reports";
 import { completeThreadTask } from "./tasks";
@@ -263,6 +264,8 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
         return { kind: "missing" };
     }
 
+    await closeRootSessions(messageId, closure, config);
+
     // ⚠ 작업 스레드면 그 작업의 완료로 센다(2026-11-23). 사람은 무엇이든 하지만, 끝나지 않은 자식이 있거나 진행 중이 아닌 작업은 그대로 둔다
     await completeThreadTask(root, { kind: "person", userId: person.userId }, "사람이 완료로 표시했어요", config, {}, now);
 
@@ -273,4 +276,13 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
 
 /** 끝난 스레드에 사람이 새 말을 남기면 다시 연다. 다시 열었으면 `true` 다 */
 export const reopenThread = async (messageId: string, config: KernelConfig): Promise<boolean> =>
-    personOf(config) === undefined ? false : config.store.reopenThread(config.tenantId, messageId);
+{
+    const reopened = personOf(config) === undefined ? false : await config.store.reopenThread(config.tenantId, messageId);
+
+    if (reopened)
+    {
+        await reopenRootSessions(messageId, config);
+    }
+
+    return reopened;
+};
