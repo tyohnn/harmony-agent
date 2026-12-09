@@ -132,11 +132,18 @@ export interface UploadBody
     readonly data: string;
 }
 
-/** `send` 의 선택: 함께 보낼 파일과 고용한 에이전트의 이름. 이름을 주지 않으면 「비서 ○○」다 */
+/** 프로젝트의 공개 여부. 창구는 주지 않으면 공개로 연다 */
+export type ProjectVisibility = "public" | "private";
+
+/**
+ * `send` 의 선택: 함께 보낼 파일, 고용한 에이전트의 이름, 세션을 열 프로젝트의 공개 여부. 이름을 주지 않으면 「비서 ○○」이고,
+ * 공개 여부를 주지 않으면 공개 프로젝트다. 동료가 볼 수 없는 세션이 필요하면 `visibility: "private"` 을 준다
+ */
 export interface SendOptions
 {
     readonly uploads?: ReadonlyArray<UploadBody>;
     readonly agentName?: string;
+    readonly visibility?: ProjectVisibility;
 }
 
 /**
@@ -144,11 +151,11 @@ export interface SendOptions
  * 안에서만 열고(`POST /api/sessions` 의 `projectId`), 테스트마다 새 프로젝트 · 새 고용한 에이전트라 다른 실행과 섞이지 않는다. 녹화는 세션의 첫 메시지로
  * 짝지어지므로 DM 으로 뜬 테이프도 같은 말이면 재생된다. 연 세션의 번호를 돌려준다.
  */
-export const send = async (page: Page, text: string, { uploads = [], agentName }: SendOptions = {}): Promise<string> =>
+export const send = async (page: Page, text: string, { uploads = [], agentName, visibility }: SendOptions = {}): Promise<string> =>
 {
     const stamp = crypto.randomUUID().slice(0, 8);
     const deployment = await deploy(page.request, agentName ?? `비서 ${stamp}`);
-    const project = await openProject(page.request, { name: `세션 ${stamp}` }, [deployment]);
+    const project = await openProject(page.request, { name: `세션 ${stamp}`, visibility }, [deployment]);
 
     const opened = await page.request.post("/api/sessions", { data: { text, instanceId: deployment, projectId: project.id, ...(uploads.length === 0 ? {} : { uploads }) } });
 
@@ -162,7 +169,7 @@ export const send = async (page: Page, text: string, { uploads = [], agentName }
 };
 
 /** 앱을 쓰는 말로 세션을 연다. 고용한 에이전트의 세션은 설치한 앱을 모두 싣는다(2026-11-11). `appId` 는 그 말이 쓸 앱이다 */
-export const sendWithApp = async (page: Page, text: string, _appId: string): Promise<string> => send(page, text);
+export const sendWithApp = async (page: Page, text: string, _appId: string, options: SendOptions = {}): Promise<string> => send(page, text, options);
 
 /**
  * 테이프로 실행되는 프로젝트 채널의 고용한 에이전트 정의. 녹화 뜨기(`scripts/record/channel.mjs`)와 같게 셸과 웹을 끈다. 재생이 자리의 디스크와 바깥 주소에 기대지 않게 한다
@@ -284,7 +291,7 @@ export const deploy = async (request: APIRequestContext, name: string): Promise<
  */
 export const openProject = async (
     request: APIRequestContext,
-    project: { readonly name: string; readonly visibility?: "public" | "private"; readonly purpose?: string },
+    project: { readonly name: string; readonly visibility?: ProjectVisibility; readonly purpose?: string },
     agents: ReadonlyArray<string> = [],
 ): Promise<{ readonly id: string }> =>
 {
