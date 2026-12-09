@@ -24,7 +24,8 @@ import { readRoute } from "../../_lib/route";
 /**
  * 프로젝트 화면 오른쪽의 서버 탭(`?tab=`)이 그리는 값(2026-11-18, `lib/projectTabs.ts`). 연 탭의 값만 읽는다(`.claude/rules/data-fetching.md`).
  *
- * - 컨텍스트(`?tab=context`, 주소가 파일을 가리켜도 연다): 목적 · 규칙 · 프로젝트의 트리거. 드라이브의 값은 채널과 함께 읽는다(`loadChannel`).
+ * - 컨텍스트(`?tab=context`, 주소가 파일을 가리켜도 연다): 목적 · 규칙. 드라이브의 값은 채널과 함께 읽는다(`loadChannel`).
+ * - 예정됨(`?tab=scheduled`): 프로젝트의 트리거(스케줄러 · 웹훅 · 앱 이벤트).
  * - 앱(`?tab=apps`): 에이전트마다 에이전트 정의에 적힌 앱과 연결 상태(`projectApps`), 커넥터 · 스킬 켜기. 걷은 「연결」 창의 자리다.
  *   프로젝트는 만든 사람 하나의 것이고 턴은 그 사람이 추가한 앱으로 돈다. 그래서 앱 목록은 누가 보든 만든 사람의 것이다(`GET /api/projects/[id]/apps`, 2026-11-19).
  *   연결 상태는 보는 사람의 연결로 짓고 만든 사람에게만 보인다(`ProjectAppsPanel` 의 `viewOnly`). 연결은 앱 상세에서 맺는다.
@@ -37,6 +38,10 @@ export interface ProjectContextValues
 {
     readonly purpose: ChannelPurpose | undefined;
     readonly rules: ProjectRules | undefined;
+}
+
+export interface ProjectScheduledValues
+{
     readonly triggers: ProjectTriggers | undefined;
 }
 
@@ -50,6 +55,7 @@ export interface ProjectAppsValues
 export interface ProjectTabValues
 {
     readonly context?: ProjectContextValues;
+    readonly scheduled?: ProjectScheduledValues;
     readonly apps?: ProjectAppsValues;
 }
 
@@ -67,14 +73,16 @@ const valueOf = <A>(sent: Sent<A>): A | undefined => (sent.ok ? sent.value : und
 
 const loadContext = async (id: string): Promise<ProjectContextValues> =>
 {
-    const [purpose, rules, triggers] = await Promise.all([
+    const [purpose, rules] = await Promise.all([
         readRoute(ChannelPurpose, purposeGet, paths.channelPurposeApi("project", id), { params: { kind: "project", id } }),
         readRoute(ProjectRules, rulesGet, paths.projectRulesApi(id), { params: { id } }),
-        readRoute(ProjectTriggers, triggersGet, paths.projectTriggersApi(id), { params: { id } }),
     ]);
 
-    return { purpose: valueOf(purpose), rules: valueOf(rules), triggers: valueOf(triggers) };
+    return { purpose: valueOf(purpose), rules: valueOf(rules) };
 };
+
+const loadScheduled = async (id: string): Promise<ProjectScheduledValues> =>
+    ({ triggers: valueOf(await readRoute(ProjectTriggers, triggersGet, paths.projectTriggersApi(id), { params: { id } })) });
 
 const loadDefinition = async (agentId: string): Promise<readonly [string, AgentDetail] | undefined> =>
 {
@@ -115,5 +123,15 @@ export const loadProjectTab = async (id: string, search: Params, context: Projec
     // ⚠ 처음 연 탭과 같은 판정이다. 주소가 파일만 가리켜도 컨텍스트가 열리므로 그 값도 읽는다
     const tab = initialTab(search);
 
-    return tab === "context" ? { context: await loadContext(id) } : tab === "apps" ? { apps: await loadApps(id, context) } : {};
+    switch (tab)
+    {
+        case "context":
+            return { context: await loadContext(id) };
+        case "scheduled":
+            return { scheduled: await loadScheduled(id) };
+        case "apps":
+            return { apps: await loadApps(id, context) };
+        default:
+            return {};
+    }
 };

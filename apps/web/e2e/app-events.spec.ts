@@ -7,7 +7,7 @@ import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * 앱 이벤트(2026-11-18, 프로젝트의 트리거). 「앱이 먼저 실행하기」를 MCP Events 로 한다: 에이전트 정의의 트리거에서 본보기 앱을 고르면 그 앱의
- * 이벤트 목록(`events/list`)이 선택 칸에 서고, 거기서 `card.added` 를 고르고 그 에이전트를 프로젝트에 더하면, 프로젝트 화면 「컨텍스트」 탭의 「트리거」에 앱 이벤트 줄이 꺼진 채 선다. 켜면 앱에 구독을 신청하고, 앱 화면이 아닌 곳에서
+ * 이벤트 목록(`events/list`)이 선택 칸에 서고, 거기서 `card.added` 를 고르고 그 에이전트를 프로젝트에 더하면, 프로젝트 화면 「예정됨」 탭에 앱 이벤트 줄이 꺼진 채 선다. 켜면 앱에 구독을 신청하고, 앱 화면이 아닌 곳에서
  * 카드가 생기면 앱이 서명해 보낸 이벤트가 그 에이전트를 그 줄의 말로 실행해 프로젝트의 「세션」 탭에 선다.
  *
  * ⚠ 본보기 앱을 `todo-events` 라는 번호로 따로 설치한다. 앱 e2e(`apps.spec.ts`)가 같은 서버를 `sample-todo` 로 설치하고 함께 실행되기
@@ -75,20 +75,20 @@ test.describe("앱 이벤트", () =>
 
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 
-        await page.goto(`/projects/${project.id}?tab=context`);
+        await page.goto(`/projects/${project.id}?tab=scheduled`);
 
         const item = page.getByRole("listitem", { name: `${name} 앱 이벤트` });
         const toggle = item.getByRole("switch", { name: `${name} 앱 이벤트 켜기` });
 
         await expect(item).toContainText("todo-events · card.added");
         await expect(toggle).not.toBeChecked();
-        // ⚠ 「컨텍스트」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 켜질 때까지 다시 누른다
+        // ⚠ 「예정됨」 탭은 서버가 그려 오므로 화면이 깨어나기 전에 누르면 놓친다. 켜질 때까지 다시 누른다
         await expect(async () =>
         {
             await toggle.click();
             await expect(toggle).toBeChecked({ timeout: 2000 });
         }).toPass();
-        await expect(item.getByText("구독 중", { exact: true })).toBeVisible();
+        await expect(item).toContainText("구독 중");
         await page.screenshot({ path: test.info().outputPath("app-events.png") });
 
         const listed = await json<{ triggers: ReadonlyArray<{ id: string; kind: string; instanceId: string }> }>(request.get(`/api/projects/${project.id}/triggers`));

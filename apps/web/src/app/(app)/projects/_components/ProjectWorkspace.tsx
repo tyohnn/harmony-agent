@@ -37,6 +37,7 @@ import type { ChannelView, ProjectHeader } from "../../_lib/loadChannel";
 import type { ProjectTabValues } from "../_lib/loadProjectTab";
 
 import { ProjectContextPanel } from "./ProjectContextPanel";
+import { ProjectScheduledPanel } from "./ProjectScheduledPanel";
 
 /**
  * 프로젝트 화면(2026-11-17). 가운데는 프로젝트 코디네이터의 세션(`CoordinatorSession`), 오른쪽은 사이드 패널의 탭이다. 디자인 캔버스 「우리 조합」의
@@ -198,6 +199,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         board: boardShown,
         agents: { label: "에이전트", body: <ProjectAgentsPanel projectId={id} agents={agents} viewOnly={viewOnly} /> },
         context: { label: "컨텍스트", body: <ProjectContextPanel projectId={id} view={view} values={tabs.context} /> },
+        scheduled: { label: "예정됨", body: <ProjectScheduledPanel values={tabs.scheduled} /> },
         apps: { label: "앱", body: <ProjectAppsPanel projectId={id} values={tabs.apps} viewOnly={viewOnly} /> },
     };
     const waiting = groups.waiting.length;
@@ -206,6 +208,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
         { key: "board", label: "보드", count: board.tasks.filter(isUnfinished).length },
         { key: "agents", label: "에이전트", count: agents.members.length + (agents.coordinator === undefined ? 0 : 1) },
         { key: "context", label: "컨텍스트" },
+        { key: "scheduled", label: "예정됨" },
         { key: "apps", label: "앱" },
     ];
     /** 탭을 바꾸거나 닫는다. 서버가 읽을 탭이면 주소를 옮겨 그 값을 읽고, 아니면 주소에서 걷기만 한다 */
@@ -255,7 +258,7 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
     );
 }
 
-const PENDING_TABS = ["세션", "보드", "에이전트", "컨텍스트", "앱"] as const;
+const PENDING_TABS = ["세션", "보드", "에이전트", "컨텍스트", "예정됨", "앱"] as const;
 
 /**
  * 주소의 번호를 기다리는 동안의 프로젝트 화면. 같은 머리와 오른쪽 패널의 탭 줄 · 「세션」 칸이 서고, 이름과 값 자리만 막대로 선다.

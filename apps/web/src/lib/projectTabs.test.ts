@@ -11,9 +11,10 @@ const params = (query: string) =>
 
 describe("프로젝트 화면의 탭", () =>
 {
-    it("처음 연 탭은 주소의 서버 탭(앱 · 컨텍스트)이고, 없으면 연 파일이 있을 때 컨텍스트, 그 밖에는 세션이다", () =>
+    it("처음 연 탭은 주소의 서버 탭(컨텍스트 · 예정됨 · 앱)이고, 없으면 연 파일이 있을 때 컨텍스트, 그 밖에는 세션이다", () =>
     {
         expect(initialTab(params("tab=apps"))).toBe("apps");
+        expect(initialTab(params("tab=scheduled"))).toBe("scheduled");
         expect(initialTab(params("tab=context&file=a.md"))).toBe("context");
         expect(initialTab(params("file=a.md"))).toBe("context");
         expect(initialTab(params("session=s1"))).toBe("sessions");
@@ -34,7 +35,7 @@ describe("프로젝트 화면의 탭", () =>
         expect(serverTabFrom(params("tab=nope"))).toBeUndefined();
     });
 
-    it("옛 주소의 「설정」(`?tab=settings`)은 그 칸들이 옮겨 간 컨텍스트로 열고, 옛 「드라이브」는 따로 서버 탭이 아니어서 주소의 파일로만 컨텍스트를 연다", () =>
+    it("옛 주소의 「설정」(`?tab=settings`)은 목적 · 규칙이 옮겨 간 컨텍스트로 열고, 옛 「드라이브」는 따로 서버 탭이 아니어서 주소의 파일로만 컨텍스트를 연다", () =>
     {
         expect(serverTabFrom(params("tab=settings"))).toBe("context");
         expect(initialTab(params("tab=settings"))).toBe("context");
@@ -45,6 +46,7 @@ describe("프로젝트 화면의 탭", () =>
     {
         expect(tabChange("apps")).toEqual({ changes: { tab: "apps", task: undefined }, load: true });
         expect(tabChange("context")).toEqual({ changes: { tab: "context", task: undefined }, load: true });
+        expect(tabChange("scheduled")).toEqual({ changes: { tab: "scheduled", task: undefined }, load: true });
         expect(tabChange("agents")).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
         expect(tabChange(undefined)).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
     });
