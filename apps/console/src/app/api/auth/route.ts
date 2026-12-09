@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { authKind, kernelEnv, SEED_ACCOUNTS, SEED_PASSWORD } from "@os-playground/kernel";
+import { authKind, kernelEnv, SEED_PASSWORD, seedAccounts } from "@os-playground/kernel";
 
 /**
  * 로그인 화면이 묻는 것. 어느 인증 어댑터인지(`local` · `supabase` · `closed`)와, 로컬 어댑터일 때만 시드 계정과 그 비밀번호를 준다.
@@ -14,6 +14,6 @@ export async function GET(): Promise<Response>
     const adapter = authKind(kernelEnv());
 
     return Response.json(adapter === "local"
-        ? { adapter, seeds: SEED_ACCOUNTS.map((account) => ({ email: account.email, name: account.name })), seedPassword: SEED_PASSWORD }
+        ? { adapter, seeds: seedAccounts().map((account) => ({ email: account.email, name: account.name })), seedPassword: SEED_PASSWORD }
         : { adapter, seeds: [] });
 }

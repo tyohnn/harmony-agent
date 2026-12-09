@@ -139,7 +139,7 @@
 - ⚠ **화면의 문은 셋입니다.** 프록시(`src/proxy.ts`)는 세션 쿠키가 있는지만 보고 `/login?next=` 로 보내며 창구 · 로그인 · 샌드박스 출처는 지나지
   않습니다. 셸의 `Gate` 가 서명 · 소속을, 창구마다의 관문이 다시 같은 것을 봅니다. 조직은 쿠키(`os-org`)에 두고 주소에 두지 않습니다.
 - 인증 어댑터는 `AUTH_ADAPTER` 로 고릅니다(개발은 로컬, 프로덕션은 Supabase). 서버가 뜰 때 `instrumentation.ts` 가 로컬 어댑터면 시드(조직 둘 ·
-  계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다. Supabase 어댑터면 로그인 창구가 공개 키
+  계정 셋, `LOCAL_SEED=solo` 면 조직 하나 · 김지수 하나이고 데모 조직도 건너뛴다)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다. Supabase 어댑터면 로그인 창구가 공개 키
   (`SUPABASE_PUBLISHABLE_KEY`)로 Supabase Auth 에 들어가 `sb-<ref>-auth-token` 쿠키를 싣고, 프록시가 끝난 토큰을 새로 고칩니다(`src/lib/supabase.ts`).
 - ⚠ **화면의 「고용한 에이전트」는 코드의 인스턴스(`AgentInstance`)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산을 갖고, 홈 폴더와 메모리를 더 갖습니다. 스케줄러 · 웹훅은 프로젝트가 갖습니다(2026-11-18). 2026-11-19 전에는 「배포된 에이전트」라 불렀고, 창구(`/api/deployments/…`) · 변수의 `deployment*` 는 그 이름 그대로입니다.
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 DB 를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
