@@ -66,6 +66,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         case "failed":
             return Response.json({ error: "세션을 열지 못했어요. 잠시 뒤 다시 보내 주세요." }, { status: 500 });
         case "ran":
-            return Response.json({ sessionId: result.sessionId, threadId: result.threadId }, { status: 202 });
+            return Response.json({ sessionId: result.sessionId }, { status: 202 });
     }
 }

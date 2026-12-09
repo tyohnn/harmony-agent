@@ -8,9 +8,7 @@ import type { TurnOptions } from "@os-playground/session";
 import { PUT as purposePut } from "@/app/api/channels/[kind]/[id]/purpose/route";
 import { POST as channelPost } from "@/app/api/channels/[kind]/[id]/route";
 import { PATCH as projectPatch } from "@/app/api/projects/[id]/route";
-import { POST as donePost } from "@/app/api/threads/[id]/done/route";
-import { POST as replyPost } from "@/app/api/threads/[id]/messages/route";
-import { Completed, Posted, Replied, type ChannelKind } from "@/lib/channelApi";
+import { Posted, type ChannelKind } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { ChannelPurpose } from "@/lib/projectApi";
@@ -43,24 +41,12 @@ const kindOf = (kind: unknown): ChannelKind | undefined => Option.getOrUndefined
 
 const turn = (options: TurnOptions | undefined): { readonly options?: TurnOptions } => (options === undefined ? {} : { options });
 
-/** 본문에 말을 남긴다. 받는 이가 그 메시지 아래 스레드로 받으면 `sessionId` 가 온다 */
+/** 본문에 말을 남긴다. 멘션한 에이전트가 스레드(일하는 세션)로 받으면 `sessionId` 가 온다 */
 export async function postToChannelAction(kind: ChannelKind, id: string, text: string, options?: TurnOptions): Promise<Sent<typeof Posted.Type>>
 {
     const channel = kindOf(kind);
 
     return channel === undefined ? MISSING : done(await readRoute(Posted, channelPost, paths.channelApi(channel, id), { method: "POST", params: { kind: channel, id }, body: { text, ...turn(options) } }));
-}
-
-/** 스레드(뿌리 메시지)에 답한다 */
-export async function replyInThreadAction(messageId: string, text: string, options?: TurnOptions): Promise<Sent<typeof Replied.Type>>
-{
-    return done(await readRoute(Replied, replyPost, paths.threadMessagesApi(messageId), { method: "POST", params: { id: messageId }, body: { text, ...turn(options) } }));
-}
-
-/** 사람의 「완료하기」. 스레드를 끝낸다 */
-export async function completeThreadAction(messageId: string): Promise<Sent<typeof Completed.Type>>
-{
-    return done(await readRoute(Completed, donePost, paths.threadDoneApi(messageId), { method: "POST", params: { id: messageId }, body: {} }));
 }
 
 /** 프로젝트를 고정하거나 푼다(머리의 ☆) */

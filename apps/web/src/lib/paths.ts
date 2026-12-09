@@ -356,8 +356,6 @@ export const paths = {
     /** 채널의 켜기 설정(`GET`)과 켜고 끄기(`PUT { kind, id, on }`) */
     channelTogglesApi: (kind: "project", id: string): string => `/api/channels/${kind}/${enc(id)}/toggles`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
-    threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
-    threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
     sessionCompleteApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/complete`,
 };
 

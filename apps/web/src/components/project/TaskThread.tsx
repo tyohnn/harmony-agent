@@ -58,7 +58,7 @@ export function TaskThreadBody({ projectId, task, board, sessions, viewOnly, onO
         <div data-slot="task-thread" className="flex h-full min-h-0 flex-col">
             <TaskHead projectId={projectId} task={task} tasks={board.tasks} names={board.names} editable={board.editable} />
             {panel.kind === "thread"
-                ? <div className="min-h-0 flex-1"><ProjectSessionView key={panel.sessionId} sessionId={panel.sessionId} threadId={panel.threadId} agent={panel.agent} viewOnly={viewOnly} /></div>
+                ? <div className="min-h-0 flex-1"><ProjectSessionView key={panel.sessionId} sessionId={panel.sessionId} agent={panel.agent} viewOnly={viewOnly} /></div>
                 : <TaskContent task={task} tasks={board.tasks} names={board.names} onOpen={onOpen} />}
         </div>
     );
