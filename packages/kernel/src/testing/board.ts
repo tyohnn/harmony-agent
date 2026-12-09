@@ -58,8 +58,9 @@ export const saidIn = async (config: KernelConfig, sessionId: string): Promise<R
 export const eventsIn = async (config: KernelConfig, sessionId: string): Promise<ReadonlyArray<SessionEvent>> =>
     live().get(sessionId)?.events.map((timed) => timed.event) ?? (await config.store.readEvents(sessionId)).map((entry) => entry.event);
 
-export const threadSessionsOf = async (config: KernelConfig, threadId: string): Promise<ReadonlyArray<{ readonly id: string; readonly instanceId?: string }>> =>
-    config.store.listSessions(config.tenantId, { threadIds: [threadId] });
+/** 그 작업의 세션들(2026-12-09 부터 작업 스레드는 뿌리 메시지 없이 작업을 가리키는 세션이다) */
+export const taskSessionsOf = async (config: KernelConfig, taskId: string): Promise<ReadonlyArray<{ readonly id: string; readonly instanceId?: string; readonly closure?: unknown }>> =>
+    config.store.listSessions(config.tenantId, { taskIds: [taskId] });
 
 export interface Board
 {
@@ -82,17 +83,16 @@ export const openBoard = async (config: KernelConfig, name: string, staffing: { 
     return { scope, channel: { sessionId, instanceId: staffing.coordinator } };
 };
 
-/** 그 에이전트가 그 프로젝트에서 사람이 멘션해 연 스레드 세션. 작업 도구를 부르는 자리다. `by` 를 주면 그 사람이 말한 턴이다 */
-export const mentionedIn = async (config: KernelConfig, scope: ChannelScope, instanceId: string, by?: { readonly userId: string; readonly name: string }): Promise<ToolCaller & { readonly messageId: string }> =>
+/**
+ * 그 에이전트가 그 프로젝트에서 사람이 멘션해 연 스레드(일하는 세션, 2026-12-09 부터 뿌리 메시지 없이). 작업 도구를 부르는 자리다. `by` 를 주면 그 사람이 말한 턴이다
+ */
+export const mentionedIn = async (config: KernelConfig, scope: ChannelScope, instanceId: string, by?: { readonly userId: string; readonly name: string }): Promise<ToolCaller> =>
 {
-    const messageId = randomUUID();
     const sessionId = randomUUID();
     const at = new Date().toISOString();
-    const userId = (await config.store.listMembers(config.tenantId))[0]?.userId ?? "";
 
-    await config.store.addChannelMessage(config.tenantId, { id: messageId, channel: scope, author: { type: "user", userId }, text: "보드를 봐 줘", at });
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, threadId: messageId, instanceId, ...(scope.kind === "project" ? { projectId: scope.projectId } : {}) });
+    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "보드를 봐 줘", model: "m", recordedAt: at, sdkVersion: "0" }, createdAt: at, title: "보드를 봐 줘", instanceId, projectId: scope.projectId });
     await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "보드를 봐 줘", ...(by === undefined ? {} : { by }) } }, at);
 
-    return { sessionId, instanceId, messageId };
+    return { sessionId, instanceId };
 };

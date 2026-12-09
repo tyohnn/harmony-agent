@@ -1,6 +1,6 @@
 import { sameActor, type Actor } from "./roster";
 import { byId, isFinished, readiness, TASK_LIMITS, type Task, type TaskBlock } from "./task";
-import { reportTarget, type ReportTarget } from "./task-flow";
+import { reportTarget, type ReportTarget, type WorkSessionRef } from "./task-flow";
 
 /**
  * 작업 감시자의 판정(2026-11-23, `docs/research/프로젝트-보드-계획.md` 「단계」 3 · 「조직 로그와의 연결」). 감시자는 조직의 로그를 저장된 커서로 따라가며
@@ -87,23 +87,23 @@ export type SettledReport =
     | { readonly kind: "report"; readonly target: Exclude<ReportTarget, { readonly kind: "person" }> };
 
 /**
- * 정리된(완료 · 실패 · 취소) 자식 작업의 보고를 누가 받는가. 부모의 담당자이고(`reportTarget`), `by` 는 그 정리를 한 쪽(로그의 토픽, 모르면 `undefined`)이다.
+ * 정리된(완료 · 실패 · 취소) 자식 작업의 보고를 누가 받는가. 부모의 담당자이고(`reportTarget`, 부모 작업의 세션은 `sessions` 에서 찾는다), `by` 는 그 정리를 한 쪽(로그의 토픽, 모르면 `undefined`)이다.
  *
- * ⚠ 작업 스레드가 있는 완료 · 실패는 그 스레드가 닫히므로 스레드 끝 알림 하나가 보고한다. 감시자가 또 보내면 한 번의 정리에 보고가 둘이다.
+ * ⚠ 작업의 세션이 있는 완료 · 실패는 그 세션이 닫히므로 스레드 끝 알림 하나가 보고한다. 감시자가 또 보내면 한 번의 정리에 보고가 둘이다.
  */
-export const settledReport = (task: Task, tasks: ReadonlyArray<Task>, coordinatorId: string | undefined, by: Actor | undefined): SettledReport =>
+export const settledReport = (task: Task, tasks: ReadonlyArray<Task>, coordinatorId: string | undefined, by: Actor | undefined, sessions: ReadonlyArray<WorkSessionRef>): SettledReport =>
 {
     if (!isFinished(task.status) || task.parentId === undefined)
     {
         return { kind: "none" };
     }
 
-    if (task.status !== "canceled" && task.threadId !== undefined)
+    if (task.status !== "canceled" && sessions.some((session) => session.taskId === task.id))
     {
         return { kind: "thread" };
     }
 
-    const target = reportTarget(task, tasks, coordinatorId);
+    const target = reportTarget(task, tasks, coordinatorId, sessions);
     // ⚠ 하모니에게 갈 보고인데 그 프로젝트에 하모니가 없으면 받는 이가 없다
     const receiver = target.kind === "lead" ? target.instanceId : target.kind === "coordinator" ? coordinatorId : undefined;
 

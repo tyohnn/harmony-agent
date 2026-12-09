@@ -24,6 +24,17 @@ const BLANK_TOOLS = [{
 }];
 
 /** 조직의 모든 세션이 조용해질 때까지 1초마다 목록을 읽는다. 승인을 기다리는 세션은 답을 넘긴다 */
+/** 그 채널에 n번째로 열린 스레드(일하는 세션)의 번호. 없으면 `undefined` */
+const nthSession = async (call, channel, n) =>
+{
+    const feed = await call(channel);
+    const sessions = Array.isArray(feed.body?.sessions) ? [...feed.body.sessions] : [];
+
+    sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+
+    return sessions[n]?.sessionId;
+};
+
 const untilSettled = async (call, answerWaiting) =>
 {
     const startedAt = Date.now();
@@ -119,20 +130,25 @@ export const recordProjectChannel = async ({ call, scenario, modelId, turnOption
     }
 
     const channel = `/api/channels/project/${project.body.id}`;
-    const posts = [];
 
     for (const [at, step] of scenario.messages.entries())
     {
-        const sent = "complete" in step
-            ? await call(`/api/threads/${posts[step.complete]}/done`, { method: "POST" })
+        // ⚠ `complete: N` 은 그 프로젝트에 N번째로 열린 스레드(일하는 세션)를 사람이 「완료하기」로 끝낸다(2026-12-09 부터 뿌리 메시지 없이 세션 번호로)
+        const target = "complete" in step ? await nthSession(call, channel, step.complete) : undefined;
+
+        if ("complete" in step && target === undefined)
+        {
+            return { ok: false, reason: `${at + 1}번째 단계: ${step.complete + 1}번째 스레드가 없어요` };
+        }
+
+        const sent = target !== undefined
+            ? await call(`/api/sessions/${target}/complete`, { method: "POST" })
             : await call(channel, { method: "POST", body: JSON.stringify({ text: step.text, options: turnOptions }) });
 
         if (sent.status >= 400)
         {
             return { ok: false, reason: `${at + 1}번째 단계를 보내지 못했어요(${sent.status})` };
         }
-
-        posts.push("complete" in step ? undefined : sent.body.id);
 
         const quiet = await untilSettled(call, answerWaiting);
 

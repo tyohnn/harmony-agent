@@ -7,16 +7,17 @@ import { unattendedTurn, type SessionEvent } from "@os-playground/session";
 
 import { channelInfo } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
-import { completeThread } from "./channel-wake";
-import { postToChannel, replyInThread } from "./channels";
+import { postToChannel } from "./channels";
 import { systemKernel, type KernelConfig } from "./config";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
+import { completeSession } from "./project-sessions";
 import { wakeSessions } from "./session-wakes";
 import { RELAY_TOOLS } from "./system-tools/relay";
 import { threadOpen } from "./system-tools/thread-open";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { ledProjectInLedger, startedOf } from "./testing/fixtures";
+import { sendMessage } from "./turns";
 import { runDeployment, tick } from "./wake";
 
 /**
@@ -91,21 +92,17 @@ afterAll(() => temp.cleanup());
 
 describe("사람이 없는 턴이 되는 길", () =>
 {
-    let rootId = "";
     let copySession = "";
 
-    it("사람이 채널에 남긴 말 · 스레드에 답한 말로 시작한 턴은 사람이 있는 턴이다", async () =>
+    it("사람이 채널에 남긴 말 · 스레드(일하는 세션)에 이어 말한 말로 시작한 턴은 사람이 있는 턴이다", async () =>
     {
         const posted = await postToChannel(marketing, { text: `@카피 ${COPY}` }, config);
 
-        rootId = posted.kind === "posted" ? posted.id : "";
         copySession = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
         expect(await unattended(copySession, COPY)).toBe(false);
-
-        const replied = await replyInThread(rootId, { text: `@카피 ${ASK}` }, config);
-
-        expect(await unattended(replied.kind === "continued" || replied.kind === "started" ? replied.sessionId : "", ASK)).toBe(false);
+        expect(await sendMessage(copySession, { text: ASK }, config)).not.toBe("missing");
+        expect(await unattended(copySession, ASK)).toBe(false);
     });
 
     it("에이전트가 전한 말(coordinator.send · thread.send)로 시작한 턴은 사람이 없는 턴이다 — 사람이 시작한 턴에서 전했어도", async () =>
@@ -116,7 +113,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         expect(toLead?.ok).toBe(true);
         expect(await unattended(lead, ASK)).toBe(true);
 
-        const toCopy = await tool("thread.send")?.call({ channel: `project:${marketing.projectId}`, thread: rootId, member: "카피", text: SEND }, { sessionId: lead, instanceId: cast.lead }, config);
+        const toCopy = await tool("thread.send")?.call({ channel: `project:${marketing.projectId}`, thread: copySession, text: SEND }, { sessionId: lead, instanceId: cast.lead }, config);
 
         expect(toCopy?.ok).toBe(true);
         expect(await unattended(copySession, SEND)).toBe(true);
@@ -127,7 +124,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         const lead = await coordinatorSession();
 
         await whenIdle(lead);
-        expect(await completeThread(rootId, config)).toMatchObject({ kind: "completed" });
+        expect(await completeSession(copySession, config)).toMatchObject({ kind: "completed" });
         await vi.waitFor(async () => expect((await saidIn(lead)).some((event) => event.wake === true)).toBe(true));
         expect(await unattended(lead, WAKE_TEXT)).toBe(true);
     });
@@ -140,7 +137,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         expect((await saidIn(lead)).at(-1)?.wake).toBe(true);
 
         const opened = await threadOpen.call({ title: "지난 카피", brief: BRIEF_AWAY, member: "카피" }, { sessionId: lead, instanceId: cast.lead }, config);
-        const session = opened.ok ? String(opened.data.sessionId) : "";
+        const session = opened.ok ? String(opened.data.thread) : "";
 
         expect(await unattended(session, BRIEF_AWAY)).toBe(true);
         expect((await saidIn(session)).find((event) => event.text === BRIEF_AWAY)?.relay?.onBehalfOf).toBeUndefined();
@@ -155,7 +152,7 @@ describe("사람이 없는 턴이 되는 길", () =>
         expect(unattendedTurn((await saidIn(lead)).at(-1) ?? {})).toBe(false);
 
         const opened = await threadOpen.call({ title: "가을 카피", brief: BRIEF_ASKED, member: "카피" }, { sessionId: lead, instanceId: cast.lead }, config);
-        const session = opened.ok ? String(opened.data.sessionId) : "";
+        const session = opened.ok ? String(opened.data.thread) : "";
         const said = (await saidIn(session)).find((event) => event.text === BRIEF_ASKED);
 
         expect(await unattended(session, BRIEF_ASKED)).toBe(false);

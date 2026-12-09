@@ -5,6 +5,7 @@ import type { ToolCalled } from "../replay";
 import { SYSTEM_TOOLS } from "./index";
 import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type SystemTool } from "./registry";
 import { openSystemTurn, type OpenedSystemTurn } from "./remote";
+import { isWorkSession } from "../work-sessions";
 
 /**
  * 실물 턴 하나에 붙일 시스템 도구. `turns.ts` 가 턴마다 호출하고 `real.ts` 가 SDK 의 `mcpServers` · `allowedTools` 에 싣는다.
@@ -44,7 +45,7 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
 
     return toolsFor(tools, {
         coordinator: isCoordinator(projects, { type: "instance", instanceId }),
-        thread: session?.threadId !== undefined,
+        thread: session !== undefined && isWorkSession(session),
         channelSession: session?.header.channel !== undefined,
     });
 };

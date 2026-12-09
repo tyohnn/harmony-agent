@@ -1,8 +1,8 @@
-import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, threadOpenPlan } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, channelOfKey, OWN_THREAD_LIMIT, ownOpenSessions, threadOpenPlan } from "@os-playground/agents";
 import { Schema } from "effect";
 
-import { openOwnThreads, openThreadFor } from "../channel-context";
 import type { KernelConfig } from "../config";
+import { startWorkSession } from "../work-sessions";
 import { channel, fail, NO_CHANNEL, notCoordinator, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type ToolCaller } from "./registry";
 import { relayMark, turnOptions, turnPerson } from "./relay-chain";
@@ -10,6 +10,9 @@ import { relayMark, turnOptions, turnPerson } from "./relay-chain";
 /**
  * 스레드를 여는 시스템 도구 `thread.open`(`docs/decisions/2026-11-11-스레드를-여는-도구는-thread-open-하나이고-맡을-이를-비우면-자기-스레드다.md`).
  * 채널을 찾고 쓰기를 재는 판정은 채널 도구(`./channel.ts`)의 것을 함께 쓴다.
+ *
+ * ⚠ **2026-12-09 부터 뿌리 메시지 없이 연다**(`startWorkSession`). 채널 본문에는 아무것도 남지 않고, 맡을 이의 세션이 제목 · 위임장(첫 메시지)과 함께
+ *    프로젝트에 바로 선다. 결과의 `thread` 는 연 세션의 번호이고 `thread_send` 가 그 번호를 받는다.
  *
  * - `thread.open`: 스레드를 여는 도구는 이것 하나다(2026-11-11). 코디네이터의 채널 세션에만 준다(`access: "opener"`). DM 에서 여는 길은 DM 과 함께 걷었다(2026-11-17).
  *   맡을 이(`member`)를 비우면 호출한 에이전트 자신의 스레드이고(본문에 제목을 남기고 그 아래 코디네이터의 스레드 세션),
@@ -36,21 +39,22 @@ const REFUSALS = { woken: NOT_HUMAN_TURN, limit: LIMITED } as const;
 const NO_CHANNEL_GIVEN = "스레드를 열 채널을 channel 에 적어 주세요.";
 
 /**
- * 이 세션에서 이 에이전트가 연 자기 스레드 가운데 끝나지 않은 것의 수. 세션은 코디네이터의 채널 세션의 채널 하나다.
- * 상한과 견주는 일은 도메인의 `threadOpenPlan` 이 한다(2026-11-11, 보안 리뷰: 주입받은 턴이 자기 스레드를 끝없이 열어 토큰을 쓰지 못하게).
+ * 그 프로젝트에서 이 에이전트가 연 자기 세션 가운데 끝나지 않은 것의 수(INV-AGENT-03). 상한과 견주는 일은 도메인의 `threadOpenPlan` 이 한다
+ * (2026-11-11, 보안 리뷰: 주입받은 턴이 자기 세션을 끝없이 열어 토큰을 쓰지 못하게).
  */
 const openOwn = async (seat: { readonly channel?: string }, caller: ToolCaller, config: KernelConfig): Promise<number> =>
 {
     const scope = seat.channel === undefined ? undefined : channelOfKey(seat.channel);
+    const sessions = scope === undefined ? [] : await config.store.listSessions(config.tenantId, { projectId: scope.projectId, instanceId: caller.instanceId });
 
-    return scope === undefined ? 0 : openOwnThreads(scope, caller.instanceId, config);
+    return ownOpenSessions(sessions.map((session) => ({ ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }), channelSession: session.header.channel !== undefined, closed: session.closure !== undefined })), caller.instanceId);
 };
 
 export const threadOpen = defineTool({
     name: "thread.open",
-    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 세션과 따로 실행할 때 쓰고, 짧은 질문에는 쓰지 않고 이 세션에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. 채널 세션의 본문에 제목을 남기고 그 아래 이 에이전트의 스레드 세션을 brief 를 첫 메시지로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 턴에서만 열 수 있고, 끝나지 않은 자기 스레드는 세션마다 ${OWN_THREAD_LIMIT}개까지다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 본문에 \`@구성원 제목\` 메시지를 남기고 그 아래 스레드에서 그 구성원의 세션을 연다. 스레드가 끝나면 결과와 마지막 답이 이 세션에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다.`,
+    description: `스레드를 연다. 파일과 도구를 오래 쓰는 일을 세션과 따로 실행할 때 쓰고, 짧은 질문에는 쓰지 않고 이 세션에서 바로 답한다. member 를 비우면 이 에이전트 자신의 스레드다. 프로젝트에 title 을 제목으로 이 에이전트의 스레드를 brief 를 첫 메시지로 열고 곧바로 돌아온다. 자기 스레드는 사람이 말한 턴에서만 열 수 있고, 끝나지 않은 자기 스레드는 세션마다 ${OWN_THREAD_LIMIT}개까지다. member 를 주면 코디네이터가 그 채널의 에이전트 구성원에게 일을 넘긴다. 프로젝트에 그 구성원의 스레드를 연다. 스레드가 끝나면 결과와 마지막 답이 이 세션에 알림으로 온다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 결과의 번호는 화면이 쓰는 값이라 사람에게 말하지 않고 제목으로 호출한다.`,
     input: Schema.Struct({
-        title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({ description: "스레드의 한 줄 제목. 채널에서는 본문에 남는다" }),
+        title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({ description: "스레드의 한 줄 제목. 프로젝트의 스레드 목록에 선다" }),
         brief: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "위임장. 무엇을 왜 하는지, 끝난 모양, 참고할 파일을 적는다" }),
         member: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "일을 맡을 에이전트 구성원의 이름(project_read 의 목록과 대화에서 보이는 이름). 비우면 이 에이전트 자신의 스레드다" })),
         channel: Schema.optionalKey(channel),
@@ -121,26 +125,17 @@ export const threadOpen = defineTool({
 
         const options = await turnOptions(caller.sessionId, config);
 
-        const opened = await openThreadFor(info, info.coordinator, member, {
-            title: input.title,
-            brief: input.brief,
-            // 사람이 부탁한 턴에서 연 스레드면 그 사람을 꼬리표에 싣는다(2026-11-19). 맡은 스레드의 첫 턴이 그 사람이 있는 턴이 되고 승인도 그 사람이 한다
-            relay: { ...relayMark("thread.open", info.coordinator, caller), ...(person === undefined ? {} : { onBehalfOf: person }) },
-            ...(options === undefined ? {} : { options }),
-        }, config);
+        const relay = { ...relayMark("thread.open", info.coordinator, caller), ...(person === undefined ? {} : { onBehalfOf: person }) };
+        // 사람이 부탁한 턴에서 연 스레드면 그 사람을 꼬리표에 싣는다(2026-11-19). 맡은 스레드의 첫 턴이 그 사람이 있는 턴이 되고 승인도 그 사람이 한다
+        const opened = await startWorkSession(info.scope.projectId, member.instanceId, { text: input.brief, relay, ...(options === undefined ? {} : { options }) }, { title: input.title }, config);
 
-        if (opened === undefined || opened.replied.kind === "missing" || opened.replied.kind === "nobody")
+        if (opened === undefined)
         {
             return fail("스레드를 열지 못했어요. 구성원인 고용한 에이전트가 남아 있는지 확인해 주세요.");
         }
 
-        if (opened.replied.kind === "invalid")
-        {
-            return fail("맡길 일의 설명이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
-        }
-
         return plan.kind === "own"
-            ? ok({ channel: info.key, messageId: opened.messageId, title: input.title.trim(), sessionId: opened.replied.sessionId })
-            : ok({ channel: info.key, messageId: opened.messageId, member: member.name, sessionId: opened.replied.sessionId });
+            ? ok({ channel: info.key, thread: opened.sessionId, title: input.title.trim() })
+            : ok({ channel: info.key, thread: opened.sessionId, member: member.name });
     },
 });

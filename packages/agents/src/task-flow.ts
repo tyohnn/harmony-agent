@@ -14,16 +14,23 @@ import { byId, decidesFor, isFinished, type Task, type TaskActor, type TaskStatu
 export type ReportTarget =
     /** 프로젝트의 코디네이터(하모니)의 채널 세션 */
     | { readonly kind: "coordinator" }
-    /** 부모를 담당한 다른 에이전트의 작업 스레드 세션 */
-    | { readonly kind: "lead"; readonly instanceId: string; readonly threadId: string }
+    /** 부모를 담당한 다른 에이전트가 그 부모 작업에서 일하는 세션 */
+    | { readonly kind: "lead"; readonly instanceId: string; readonly sessionId: string }
     /** 부모를 담당한 사람. 실행할 세션이 없다 */
     | { readonly kind: "person"; readonly userId: string };
 
 /**
  * 그 작업의 보고(끝남 · 막힘 · 중간 알림)를 받을 이. 부모의 담당자이고, 뿌리 작업이거나 부모를 아무도 담당하지 않았거나 부모의 담당자가 하모니면 하모니다.
- * 부모를 담당한 에이전트에게 작업 스레드가 아직 없으면(커널이 열지 못했다) 하모니가 받는다.
+ * 부모를 담당한 에이전트에게 그 부모 작업의 세션이 아직 없으면(커널이 열지 못했다) 하모니가 받는다. 세션은 (작업, 에이전트)마다 하나다(INV-AGENT-02).
  */
-export const reportTarget = (task: Pick<Task, "parentId">, tasks: ReadonlyArray<Task>, coordinatorId: string | undefined): ReportTarget =>
+export interface WorkSessionRef
+{
+    readonly sessionId: string;
+    readonly taskId?: string;
+    readonly instanceId?: string;
+}
+
+export const reportTarget = (task: Pick<Task, "parentId">, tasks: ReadonlyArray<Task>, coordinatorId: string | undefined, sessions: ReadonlyArray<WorkSessionRef>): ReportTarget =>
 {
     const parent = byId(tasks, task.parentId);
     const lead = parent?.assignee;
@@ -38,7 +45,9 @@ export const reportTarget = (task: Pick<Task, "parentId">, tasks: ReadonlyArray<
         return { kind: "person", userId: lead.userId };
     }
 
-    return lead.instanceId === coordinatorId || parent.threadId === undefined ? { kind: "coordinator" } : { kind: "lead", instanceId: lead.instanceId, threadId: parent.threadId };
+    const session = sessions.find((each) => each.taskId === parent.id && each.instanceId === lead.instanceId);
+
+    return lead.instanceId === coordinatorId || session === undefined ? { kind: "coordinator" } : { kind: "lead", instanceId: lead.instanceId, sessionId: session.sessionId };
 };
 
 export type DownwardVerdict =

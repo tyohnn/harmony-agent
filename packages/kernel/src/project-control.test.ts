@@ -7,11 +7,11 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { sessionSummary } from "./catalog";
 import { channelStanding } from "./channel-access";
 import { channelInfo } from "./channel-context";
-import { completeThread } from "./channel-wake";
 import { sendToChannel } from "./channel-session";
-import { channelFeed, postToChannel, replyInThread } from "./channels";
+import { channelFeed, postToChannel } from "./channels";
 import { kernelFor, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
+import { completeSession } from "./project-sessions";
 import { getProject, inviteToProject, openProject } from "./projects";
 import { answer, loadSession, subscribe } from "./registry";
 import { tapeReplay, type TapeReplay } from "./testing/tape-replay";
@@ -122,21 +122,19 @@ describe("프로젝트를 다루는 사람", () =>
     {
         const channel = await campaign();
 
-        // 다른 조직원: 본문에 남기기 · 멘션 · 스레드에 답하기 · 세션에 이어 말하기를 모두 거절한다
+        // 다른 조직원: 본문에 남기기 · 멘션 · 스레드에 이어 말하기 · 완료하기를 모두 거절한다
         expect(await postToChannel(channel, { text: "저도 한마디" }, colleague)).toEqual({ kind: "view-only" });
         expect(await postToChannel(channel, { text: MENTION }, colleague)).toEqual({ kind: "view-only" });
 
-        // 만든 사람: 멘션하면 그 메시지 아래 스레드에 받는 이의 세션이 선다
+        // 만든 사람: 멘션하면 받는 이의 스레드(일하는 세션)가 선다
         const posted = await postToChannel(channel, { text: MENTION }, me);
-        const rootId = posted.kind === "posted" ? posted.id : "";
         const sessionId = posted.kind === "posted" ? posted.sessionId ?? "" : "";
 
         expect(posted).toMatchObject({ kind: "posted", route: "mentioned" });
         expect((await finish(sessionId)).find((each) => each.kind === "session.finished")).toMatchObject({ isError: false });
 
-        expect(await replyInThread(rootId, { text: "끼어들기" }, colleague)).toEqual({ kind: "view-only" });
-        expect(await completeThread(rootId, colleague)).toEqual({ kind: "view-only" });
         expect(await sendMessage(sessionId, { text: "끼어들기" }, colleague)).toBe("view-only");
+        expect(await completeSession(sessionId, colleague)).toEqual({ kind: "view-only" });
         expect((await me.store.listChannelMessages(me.tenantId, channel)).map((message) => message.author)).toEqual([{ type: "user", userId: myId() }]);
     }, 60_000);
 
@@ -186,13 +184,13 @@ describe("프로젝트를 다루는 사람", () =>
 
         await finish(sessionId);
 
-        // 프로젝트와 채널 본문 · 스레드를 보고, 보기만 한다는 처지를 받는다
+        // 프로젝트와 채널 본문 · 스레드 줄을 보고, 보기만 한다는 처지를 받는다
         expect(await getProject(channel.kind === "project" ? channel.projectId : "", colleague)).toBeDefined();
         expect(await channelStanding(channel, colleague)).toMatchObject({ member: false });
 
         const feed = await channelFeed(channel, colleague);
 
-        expect(feed?.posts.find((post) => post.id === (posted.kind === "posted" ? posted.id : ""))?.threads.map((thread) => thread.sessionId)).toEqual([sessionId]);
+        expect(feed?.sessions.map((line) => line.sessionId)).toEqual([sessionId]);
 
         // 스레드 세션의 대화와 결과(턴 끝)를 읽는다
         expect(await sessionSummary(sessionId, colleague)).toMatchObject({ id: sessionId, viewOnly: true });

@@ -3,11 +3,12 @@ import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
 import { listSessions } from "../catalog";
-import { coordinatorThreadsOf, memberChannel, memberChannels, rootLine, threadLines, type ChannelInfo } from "../channel-context";
+import { coordinatorThreadsOf, memberChannel, memberChannels, sessionLines, timelineOf, type ChannelInfo } from "../channel-context";
 import { coordinatorReplies } from "../channel-thread";
 import { UNSTAFFED_NAME } from "../channels";
 import type { KernelConfig } from "../config";
 import { listSpace, writeDriveFile } from "../drive";
+import { isWorkSession, workSessionOf } from "../work-sessions";
 import { spaceId } from "./drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 
@@ -44,7 +45,7 @@ export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ o
 export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
 export const NO_CHANNEL = "그 프로젝트를 찾지 못했어요. 없는 프로젝트이거나, 이 에이전트가 구성원이 아니거나, 이 세션을 보는 사람이 볼 수 없는 프로젝트예요. project_read 를 channel 없이 호출해 읽을 수 있는 프로젝트를 보세요.";
-export const NO_THREAD = "그 스레드를 찾지 못했어요. project_read 로 프로젝트의 대화를 읽어 메시지 번호를 확인해 주세요.";
+export const NO_THREAD = "그 스레드를 찾지 못했어요. project_read 로 프로젝트의 스레드 목록(threads)을 읽어 스레드 번호를 확인해 주세요.";
 /**
  * 거절 글이 코디네이터를 멘션하는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
  * 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`). 「팀 코디네이터」는 2026-11-20 에 팀과 함께 걷었다.
@@ -142,10 +143,10 @@ const slice = <T>(items: ReadonlyArray<T>, start: number | undefined, limit: num
 
 export const projectRead = defineTool({
     name: "project.read",
-    description: "프로젝트의 대화를 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 세션을 보는 사람이 볼 수 있는 프로젝트(번호 · 이름 · 코디네이터 · 내 역할)를 돌려준다. 팀 채널도 함께 서고 같은 방법으로 읽는다. channel 에 프로젝트 번호를 주면 프로젝트의 대화, 곧 사람이 코디네이터에게 한 말(번호 · 시각 · 쓴 이 · 글 · 그 말의 스레드에서 답한 에이전트)을 오래된 것부터 한 쪽씩 돌려준다. thread 에 그 메시지 번호를 더 주면 그 스레드, 곧 세션 하나의 전체 대화(처음 말 · 사람의 메시지 · 에이전트의 답)를 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
+    description: "프로젝트의 대화를 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 세션을 보는 사람이 볼 수 있는 프로젝트(번호 · 이름 · 코디네이터 · 내 역할)를 돌려준다. 팀 채널도 함께 서고 같은 방법으로 읽는다. channel 에 프로젝트 번호를 주면 프로젝트의 대화, 곧 사람이 코디네이터에게 한 말(번호 · 시각 · 쓴 이 · 글 · 그 말의 스레드에서 답한 에이전트)을 오래된 것부터 한 쪽씩 돌려준다. 프로젝트의 스레드(일하는 세션: 번호 · 제목 · 에이전트 · 상태 · 마지막 답)도 threads 로 함께 돌려준다. thread 에 그 스레드 번호(thread_open · task_claim 이 돌려준 번호)를 더 주면 그 스레드, 곧 세션 하나의 전체 대화(처음 말 · 사람의 메시지 · 에이전트의 답)를 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
-        thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호" })),
+        thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드 번호(일하는 세션의 번호)" })),
         from: Schema.optionalKey(from),
         limit: Schema.optionalKey(page),
     }),
@@ -179,22 +180,24 @@ export const projectRead = defineTool({
 
         if (input.thread !== undefined)
         {
-            const root = await config.store.getChannelMessage(config.tenantId, input.thread);
+            // ⚠ 스레드는 프로젝트의 일하는 세션이다(2026-12-09 부터 뿌리 메시지 없이). 다른 프로젝트의 세션 · 채널 세션은 「찾지 못했다」다
+            const place = await workSessionOf(input.thread, config);
 
-            if (root === undefined || !sameChannel(root.channel, info.scope))
+            if (place === undefined || place.info.key !== info.key)
             {
                 return fail(NO_THREAD);
             }
 
-            const lines = [rootLine(root, info), ...await threadLines(root, info, config)];
+            const root: ChannelMessage = { id: place.record.id, tenantId: config.tenantId, channel: info.scope, author: { type: "user", userId: place.record.openedBy ?? "" }, text: "", at: place.record.createdAt };
+            const lines = sessionLines(await timelineOf(place.record, config), root, info);
             const { items, ...position } = slice(lines, input.from, limit);
 
-            return ok({ channel: info.key, thread: root.id, total: lines.length, ...position, lines: items.map((line) => ({ at: line.at, who: line.who, role: line.role, text: clipped(line.text) })) });
+            return ok({ channel: info.key, thread: place.record.id, title: place.record.title ?? "", total: lines.length, ...position, lines: items.map((line) => ({ at: line.at, who: line.who, role: line.role, text: clipped(line.text) })) });
         }
 
         const messages = await config.store.listChannelMessages(config.tenantId, info.scope);
         const { items, ...position } = slice(messages, input.from, limit);
-        const [threads, coordinator] = await Promise.all([listSessions(config, { threadIds: items.map((message) => message.id) }), coordinatorThreadsOf(info, config)]);
+        const [threads, coordinator, work] = await Promise.all([listSessions(config, { threadIds: items.map((message) => message.id) }), coordinatorThreadsOf(info, config), workThreadsOf(info, config)]);
 
         return ok({
             channel: info.key,
@@ -214,9 +217,33 @@ export const projectRead = defineTool({
                     ...coordinatorReplies(info, coordinator, message.id).map((reply) => ({ agent: reply.name, status: reply.status, last: clipped(reply.summary, 300) })),
                 ],
             })),
+            threads: work,
         });
     },
 });
+
+/** 그 프로젝트의 스레드(일하는 세션) 줄. 최근에 연 것이 뒤다 */
+const workThreadsOf = async (info: ChannelInfo, config: KernelConfig): Promise<ReadonlyArray<Readonly<Record<string, unknown>>>> =>
+{
+    if (info.scope.kind !== "project")
+    {
+        return [];
+    }
+
+    const records = (await config.store.listSessions(config.tenantId, { projectId: info.scope.projectId })).filter(isWorkSession);
+    const ids = new Set(records.map((record) => record.id));
+    const summaries = (await listSessions(config, { projectId: info.scope.projectId })).filter((summary) => ids.has(summary.id));
+    const openedAt = new Map(records.map((record) => [record.id, record.createdAt]));
+    const sorted = [...summaries].sort((left, right) => (openedAt.get(left.id) ?? "").localeCompare(openedAt.get(right.id) ?? ""));
+
+    return sorted.map((summary) => ({
+        thread: summary.id,
+        title: summary.title ?? "",
+        agent: summary.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(summary.instanceId) ?? "삭제한 에이전트"),
+        status: records.find((record) => record.id === summary.id)?.closure === undefined ? summary.status : "done",
+        last: clipped(summary.summary, 300),
+    }));
+};
 
 const snippet = (text: string, query: string): string =>
 {
@@ -230,7 +257,7 @@ const SEARCH_LIMIT = 30;
 
 export const projectSearch = defineTool({
     name: "project.search",
-    description: "이 에이전트가 구성원인 프로젝트에서 사람이 코디네이터에게 한 말의 글과 스레드 세션의 제목, 그 드라이브 공간의 파일 경로를 찾는다(대소문자를 가리지 않는 부분 일치). channel 에 프로젝트 번호를 주면 그 프로젝트에서만 찾는다. 최근 것부터 돌려주고, 메시지 · 스레드는 메시지 번호 · channel · 시각 · 쓴 이 · 찾은 글 둘레를, 파일(match: file)은 channel · 고친 시각 · 공간 번호(space) · 경로를 싣는다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙고 space 가 주인 공간이다. 파일은 drive_read 의 space · path 에 그대로 주어 읽는다. 스레드(세션 하나)의 전체 대화는 project_read 에 thread 를 주어 읽는다.",
+    description: "이 에이전트가 구성원인 프로젝트에서 사람이 코디네이터에게 한 말의 글과 스레드 세션의 제목, 그 드라이브 공간의 파일 경로를 찾는다(대소문자를 가리지 않는 부분 일치). channel 에 프로젝트 번호를 주면 그 프로젝트에서만 찾는다. 최근 것부터 돌려주고, 메시지는 메시지 번호 · channel · 시각 · 쓴 이 · 찾은 글 둘레를, 스레드(match: thread)는 스레드 번호(thread) · channel · 시각 · 에이전트 · 제목 둘레를, 파일(match: file)은 channel · 고친 시각 · 공간 번호(space) · 경로를 싣는다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙고 space 가 주인 공간이다. 파일은 drive_read 의 space · path 에 그대로 주어 읽는다. 스레드(세션 하나)의 전체 대화는 project_read 에 thread 를 주어 읽는다.",
     input: Schema.Struct({
         query: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "찾을 말" }),
         channel: Schema.optionalKey(channel),
@@ -252,17 +279,17 @@ export const projectSearch = defineTool({
         const found = await Promise.all(channels.map(async (info) =>
         {
             const messages = await config.store.listChannelMessages(config.tenantId, info.scope);
-            const sessions = await config.store.listSessions(config.tenantId, { threadIds: messages.map((message) => message.id) });
+            // ⚠ 스레드는 프로젝트의 일하는 세션이다(2026-12-09). 찾은 스레드는 그 번호(thread)로 project_read 에 준다
+            const sessions = info.scope.kind === "project" ? (await config.store.listSessions(config.tenantId, { projectId: info.scope.projectId })).filter(isWorkSession) : [];
             const byMessage = messages.filter((message) => message.text.toLowerCase().includes(needle))
                 .map((message) => ({ match: "message" as const, channel: info.key, name: info.name, messageId: message.id, at: message.at, author: authorName(message, info), text: snippet(message.text, input.query) }));
             const byThread = sessions.flatMap((session) =>
             {
                 const title = session.title ?? session.header.prompt;
-                const root = messages.find((message) => message.id === session.threadId);
 
-                return root === undefined || !title.toLowerCase().includes(needle)
+                return !title.toLowerCase().includes(needle)
                     ? []
-                    : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 에이전트"), text: snippet(title, input.query) }];
+                    : [{ match: "thread" as const, channel: info.key, name: info.name, thread: session.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "삭제한 에이전트"), text: snippet(title, input.query) }];
             });
 
             const files = await listSpace(info.scope, { type: "session_actor", sessionId: caller.sessionId }, config) ?? [];

@@ -1,11 +1,10 @@
-import { CHANNEL_MESSAGE_LIMIT, downwardWrite, sameChannel, type Callable } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, downwardWrite } from "@os-playground/agents";
 import { Schema } from "effect";
 
-import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
-import { callIntoThread } from "../channels";
 import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, reach, roleOf, roleWith, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { actOnTask, projectTasks, taskActorOf } from "../tasks";
+import { callIntoSession, isWorkSession, workSessionOf } from "../work-sessions";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, turnOptions } from "./relay-chain";
 
@@ -13,8 +12,8 @@ import { relayMark, turnOptions } from "./relay-chain";
  * 말을 전하는 시스템 도구 둘(10c-4). 코디네이터는 세션 사이에서 말을 전한다. 클로드 데스크탑의 프로젝트에서 코디네이터가 하는 일과 같다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것」).
  *
- * - `thread.send`(코디네이터만): 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 보낸다. 그 (스레드, 에이전트) 세션이 그
- *   말로 이어지고, 실행되는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. 새 일이면 `thread.open` 을 쓴다.
+ * - `thread.send`(코디네이터만): 자기 프로젝트의 이미 있는 스레드(일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)에 말을 보낸다. 그 세션이 그
+ *   말로 이어지고, 실행되는 중이면 대기열에 선다. 세션에는 코디네이터가 전한 말로 선다. 새 일이면 `thread.open` 을 쓴다.
  * - `coordinator.send`(스레드 세션의 에이전트): 그 채널의 코디네이터에게 말을 보낸다. 코디네이터의 채널 세션(채널마다 하나, 10c-5)에 닿고,
  *   없으면 열고, 실행되는 중이면 대기열에 선다. 코디네이터의 답은 보낸 스레드에 코디네이터의 말로 선다. 보낸 스레드에는 「코디네이터에게 전했어요」 한 줄도
  *   선다(화면이 도구의 답으로 세운다).
@@ -40,17 +39,12 @@ const DOWNWARD_REFUSALS = {
     approval: "사람의 승인을 기다리는 작업이에요. 사람이 승인해야 풀려요.",
 } as const;
 
-/** 이름이나 고용한 에이전트 번호로 구성원을 찾는다 */
-const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
-    roster.find((member) => member.name === name.trim() || member.instanceId === name.trim());
-
 export const threadSend = defineTool({
     name: "thread.send",
-    description: `코디네이터가 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 전한다. 그 (스레드, 에이전트) 세션이 이 말로 이어지고, 실행되는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. member 를 비우면 그 스레드에서 마지막으로 답한 다른 에이전트에게 간다. 새 일은 thread_open 으로 연다. 받는 이의 이름(to)과 세션을 돌려준다.`,
+    description: `코디네이터가 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 전한다. 그 스레드가 이 말로 이어지고, 실행되는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. 새 일은 thread_open 으로 연다. 받는 이의 이름(to)을 돌려준다.`,
     input: Schema.Struct({
         channel,
-        thread: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호. 받은 말의 브리핑과 일지의 링크(thread=…)에 있다" }),
-        member: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "말을 받을 에이전트 구성원의 이름. 비우면 그 스레드에서 마지막으로 답한 다른 에이전트다" })),
+        thread: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 번호. thread_open 이 돌려준 thread 이고 알림의 링크(session=…)에도 있다" }),
         text,
     }),
     access: "coordinator",
@@ -74,17 +68,19 @@ export const threadSend = defineTool({
             return fail(WIDER_CHANNEL);
         }
 
-        const root = await config.store.getChannelMessage(config.tenantId, input.thread);
+        const record = await config.store.getSession(config.tenantId, input.thread);
 
-        if (root === undefined || !sameChannel(root.channel, info.scope))
+        if (record === undefined || record.projectId !== info.scope.projectId || !isWorkSession(record) || record.instanceId === undefined)
         {
             return fail(NO_THREAD);
         }
 
-        const tasks = await projectTasks(info.scope.projectId, config);
-        const task = tasks.find((each) => each.threadId === root.id);
+        const target = record.instanceId;
+        const tasks = record.taskId === undefined ? [] : await projectTasks(info.scope.projectId, config);
+        const task = tasks.find((each) => each.id === record.taskId);
         const project = task === undefined ? undefined : await config.store.getProject(config.tenantId, task.projectId);
 
+        // ⚠ 작업의 세션에 쓰는 말은 아래로 가는 말이다. 받는 이는 그 세션의 담당자다
         if (task !== undefined && project !== undefined)
         {
             const verdict = downwardWrite(task, taskActorOf(project, { type: "instance", instanceId: caller.instanceId }), tasks);
@@ -98,45 +94,25 @@ export const threadSend = defineTool({
             {
                 const unblocked = await actOnTask(task.id, { kind: "unblock" }, { type: "instance", instanceId: caller.instanceId }, config, { answer: input.text, sessionId: caller.sessionId });
 
-                return unblocked.kind === "ok" ? ok({ channel: info.key, thread: root.id, unblocked: task.title }) : fail("막힘을 풀지 못했어요. task_list 로 상태를 다시 읽어 주세요.");
+                return unblocked.kind === "ok" ? ok({ channel: info.key, thread: record.id, unblocked: task.title }) : fail("막힘을 풀지 못했어요. task_list 로 상태를 다시 읽어 주세요.");
             }
         }
 
-        // ⚠ 받는 이를 선택하지 않으면 그 스레드에서 마지막으로 연 다른 에이전트의 세션이다. 코디네이터 자신의 세션은 건너뛴다
-        const answering = (await threadSessions(root.id, config)).flatMap((session) => (session.instanceId === undefined || session.instanceId === caller.instanceId ? [] : [session.instanceId]));
-        // ⚠ 작업 스레드면 받는 이는 늘 담당자다. 다른 에이전트를 멘션해도 그 에이전트는 실행되지 않는다
-        const assignee = task?.assignee?.type === "instance" ? task.assignee.instanceId : undefined;
-        const member = assignee !== undefined ? info.roster.find((each) => each.instanceId === assignee) : input.member === undefined ? info.roster.find((each) => each.instanceId === answering.at(-1)) : named(info.roster, input.member);
-
-        if (member === undefined)
+        if (target === caller.instanceId)
         {
-            return fail(input.member === undefined
-                ? "그 스레드에 답하는 다른 에이전트가 없어요. 받을 구성원의 이름을 알려 주세요."
-                : `그 구성원을 찾지 못했어요. 이 채널의 에이전트 구성원은 ${info.roster.map((each) => each.name).join(" · ") || "아직 없어요"}예요.`);
-        }
-
-        if (member.instanceId === caller.instanceId)
-        {
-            return fail("다른 구성원을 선택해 주세요. 자기에게는 말을 전할 수 없어요.");
+            return fail("다른 구성원의 스레드를 선택해 주세요. 자기에게는 말을 전할 수 없어요.");
         }
 
         const options = await turnOptions(caller.sessionId, config);
-        const sent = await callIntoThread(root.id, member.instanceId, {
+        const sent = await callIntoSession(record.id, {
             text: input.text,
             relay: relayMark("thread.send", info.coordinator, caller),
             ...(options === undefined ? {} : { options }),
         }, config);
 
-        switch (sent.kind)
-        {
-            case "continued":
-            case "started":
-                return ok({ channel: info.key, thread: root.id, to: member.name, sessionId: sent.sessionId });
-            case "invalid":
-                return fail("전할 말이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
-            default:
-                return fail("말을 전하지 못했어요. 그 구성원인 고용한 에이전트가 남아 있는지 확인해 주세요.");
-        }
+        return sent === undefined
+            ? fail("말을 전하지 못했어요. 그 구성원인 고용한 에이전트가 남아 있는지 확인해 주세요.")
+            : ok({ channel: info.key, thread: record.id, to: info.names.get(target) ?? "에이전트" });
     },
 });
 
@@ -149,7 +125,7 @@ export const coordinatorSend = defineTool({
     replays: true,
     run: async (input, caller, config) =>
     {
-        const thread = await threadOfSession(caller.sessionId, config);
+        const thread = await workSessionOf(caller.sessionId, config);
 
         if (thread === undefined)
         {
@@ -157,7 +133,7 @@ export const coordinatorSend = defineTool({
             return fail("채널 스레드의 에이전트만 코디네이터에게 말을 전할 수 있어요.");
         }
 
-        const { info, root } = thread;
+        const { info } = thread;
         const coordinator = info.coordinator;
         const role = roleOf(info.scope);
 
@@ -175,7 +151,7 @@ export const coordinatorSend = defineTool({
         const options = await turnOptions(caller.sessionId, config);
         const sent = await sendToChannel(info, {
             text: input.text,
-            relay: relayMark("coordinator.send", from, caller, root.id),
+            relay: relayMark("coordinator.send", from, caller),
             ...(options === undefined ? {} : { options }),
         }, config);
 

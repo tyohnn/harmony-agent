@@ -37,10 +37,9 @@ const search = async (input: Readonly<Record<string, unknown>>, caller: ToolCall
     return Array.isArray(hits) ? hits : [];
 };
 
-/** 그 프로젝트 채널의 본문에 메시지 하나를 남기고, 그 아래 기획봇의 스레드 세션을 연다 */
+/** 그 프로젝트에 기획봇의 스레드(일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)를 연다 */
 const threadIn = async (projectId: string): Promise<ToolCaller> =>
 {
-    const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "project", projectId }, author: { type: "user", userId: people.minji }, text: "@기획봇 시안을 봐 줘", at: "2026-11-06T01:00:00.000Z" });
     const id = randomUUID();
 
     await config.store.createSession({
@@ -49,7 +48,8 @@ const threadIn = async (projectId: string): Promise<ToolCaller> =>
         header: { kind: "header", version: 1, prompt: "시안을 봐 줘", model: "m", recordedAt: "2026-11-06T01:00:00.000Z", sdkVersion: "0" },
         createdAt: "2026-11-06T01:00:00.000Z",
         instanceId: ids.planner,
-        threadId: root?.id ?? "",
+        projectId,
+        title: "시안을 봐 줘",
         openedBy: people.minji,
     });
 

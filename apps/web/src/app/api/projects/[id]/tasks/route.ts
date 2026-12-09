@@ -112,7 +112,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
             ...(body.needs === undefined ? {} : { needs: body.needs }),
             ...(body.candidate === undefined ? {} : { candidateId: body.candidate }),
             ...(body.dueAt === undefined ? {} : { dueAt: body.dueAt }),
-            ...(body.thread === undefined ? {} : { threadId: body.thread }),
+            ...(body.thread === undefined ? {} : { raise: body.thread }),
         },
     }, kernel));
 });

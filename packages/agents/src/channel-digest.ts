@@ -37,6 +37,10 @@ export interface DigestLine
 export const threadHref = (channel: ChannelScope, messageId: string): string =>
     `/projects/${encodeURIComponent(channel.projectId)}?thread=${encodeURIComponent(messageId)}`;
 
+/** 프로젝트의 일하는 세션으로 가는 링크(2026-12-09, 뿌리 메시지 없이). 화면의 「세션」 탭이 그 세션을 연다 */
+export const sessionHref = (channel: ChannelScope, sessionId: string): string =>
+    `/projects/${encodeURIComponent(channel.projectId)}?session=${encodeURIComponent(sessionId)}`;
+
 const linkText = (title: string): string => title.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
 
 const fileText = (file: WrittenFile, channel: string): string => (file.space === channel ? `${file.path}(버전 ${file.version})` : `${file.path}(${file.space}, 버전 ${file.version})`);

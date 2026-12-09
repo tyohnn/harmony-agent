@@ -101,7 +101,3 @@ export type ChannelFeed = typeof ChannelFeed.Type;
 
 export const Posted = Schema.Struct({ id: Schema.String, sessionId: Schema.optionalKey(Schema.String) });
 
-export const Replied = Schema.Struct({ sessionId: Schema.String });
-
-export const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
-

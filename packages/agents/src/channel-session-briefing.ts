@@ -96,7 +96,7 @@ const fromSection = (input: ChannelBriefingInput): string =>
     return [
         "## 받은 말",
         `- 보낸 이: ${relay.from}(${thread === undefined ? "" : `스레드 「${thread.title}」, thread=${thread.messageId}, `}mcp__os__coordinator_send)`,
-        ...(thread === undefined ? [] : [`- 이어 맡기기: mcp__os__thread_send 에 channel=${input.channel.key}, thread=${thread.messageId}, member=${relay.from} 를 준다. 막힘을 풀거나 일을 더 시킬 때만 보낸다(답만 하면 이 스레드에 서고 보낸 이는 실행되지 않는다)`]),
+        ...(thread === undefined ? [] : [`- 이어 맡기기: mcp__os__thread_send 에 channel=${input.channel.key}, thread=${thread.messageId} 를 준다. 막힘을 풀거나 일을 더 시킬 때만 보낸다(답만 하면 이 스레드에 서고 보낸 이는 실행되지 않는다)`]),
         answerLine(input.replyThread),
     ].join("\n");
 };

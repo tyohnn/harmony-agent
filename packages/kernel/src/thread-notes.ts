@@ -51,12 +51,12 @@ const inLine = async <T>(tenantId: string, work: () => Promise<T>): Promise<T> =
     return current;
 };
 
-/** `thread.closed` 하나를 넘긴다. 끝난 스레드는 뿌리 메시지의 토픽(`thread:`)으로 찾는다 */
+/** `thread.closed` 하나를 넘긴다. 끝난 스레드는 그 세션의 토픽(`session:`)으로 찾는다(2026-12-09 부터 뿌리 메시지 없이) */
 const deliver = async (event: TenantEvent, config: KernelConfig): Promise<ClosedNote | undefined> =>
 {
-    const rootId = event.topics.map((topic) => topicId(topic, "thread")).find((id) => id !== undefined);
+    const sessionId = event.topics.map((topic) => topicId(topic, "session")).find((id) => id !== undefined);
 
-    const record = rootId === undefined ? undefined : await noteClosedThread(rootId, { id: noteIdOf(event.seq), at: event.at }, config);
+    const record = sessionId === undefined ? undefined : await noteClosedThread(sessionId, { id: noteIdOf(event.seq), at: event.at }, config);
 
     return record === undefined ? undefined : { seq: event.seq, record };
 };

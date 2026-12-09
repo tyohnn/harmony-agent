@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { digestLine, threadHref, type DigestLine } from "./channel-digest";
+import { digestLine, sessionHref, threadHref, type DigestLine } from "./channel-digest";
 
 /**
  * 그날 일지의 한 줄(10c-4). 스레드의 턴이 끝나면 커널이 모델을 호출하지 않고 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 쓴 파일 한 줄만
@@ -45,5 +45,10 @@ describe("그날 일지의 한 줄(10c-4)", () =>
     it("스레드로 가는 링크는 프로젝트 채널의 주소에 그 스레드의 뿌리 메시지를 붙인다", () =>
     {
         expect(threadHref({ kind: "project", projectId: "p 1" }, "m/2")).toBe("/projects/p%201?thread=m%2F2");
+    });
+
+    it("세션으로 가는 링크는 프로젝트의 주소에 그 세션을 붙인다 — 뿌리 메시지 없이 연 세션도 「세션」 탭이 연다", () =>
+    {
+        expect(sessionHref({ kind: "project", projectId: "p 1" }, "s/2")).toBe("/projects/p%201?session=s%2F2");
     });
 });

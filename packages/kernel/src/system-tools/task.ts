@@ -72,12 +72,11 @@ const line = (task: Task, info: ChannelInfo, tasks: ReadonlyArray<Task>): Readon
         ...(ready.waitingOn === undefined ? {} : { waitingOn: ready.waitingOn }),
         ...(task.block === undefined ? {} : { block: task.block }),
         ...(task.result === undefined ? {} : { result: task.result }),
-        ...(task.threadId === undefined ? {} : { thread: task.threadId }),
         ...(task.dueAt === undefined ? {} : { dueAt: task.dueAt }),
     };
 };
 
-/** 호출한 세션이 선 프로젝트. 채널 세션이면 그 채널, 스레드 세션이면 그 스레드의 채널이다 */
+/** 호출한 세션이 선 프로젝트. 채널 세션이면 그 채널, 일하는 세션이면 그 프로젝트다 */
 const ownProject = async (caller: ToolCaller, config: KernelConfig): Promise<ChannelScope | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, caller.sessionId);
@@ -87,9 +86,7 @@ const ownProject = async (caller: ToolCaller, config: KernelConfig): Promise<Cha
         return channelOfKey(record.header.channel.key);
     }
 
-    const root = record?.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
-
-    return root?.channel;
+    return record?.projectId === undefined ? undefined : { kind: "project", projectId: record.projectId };
 };
 
 /** 모델이 넘긴 프로젝트(비우면 이 세션의 프로젝트)를 구성원이고 청중이 볼 수 있는 프로젝트로 찾는다 */
@@ -110,7 +107,7 @@ const answer = async (outcome: TaskOutcome, info: ChannelInfo, config: KernelCon
             // ⚠ 작업 감시자가 그사이 그 할 일을 맡겼을 수 있다. 지금의 작업으로 답한다(3단계)
             const now = tasks.find((task) => task.id === outcome.task.id) ?? outcome.task;
 
-            return ok({ task: line(now, info, tasks), ...(outcome.thread === undefined ? {} : { thread: outcome.thread.messageId }) });
+            return ok({ task: line(now, info, tasks), ...(outcome.thread?.sessionId === undefined ? {} : { thread: outcome.thread.sessionId }) });
         }
         case "refused":
             return fail(taskRefusalText(outcome.reason));
@@ -164,7 +161,7 @@ export const taskCreate = defineTool({
         parent: Schema.optionalKey(taskId.annotate({ description: "부모 작업 번호. 비우면 뿌리 작업이다" })),
         needs: Schema.optionalKey(Schema.Array(taskId).annotate({ description: "이 작업이 기다리는 앞선 작업의 번호들" })),
         candidate: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "담당 후보. 이 프로젝트의 에이전트 구성원의 이름" })),
-        thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "작업으로 올릴 이미 있는 스레드의 뿌리 메시지 번호" })),
+        thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "작업으로 올릴 이미 있는 스레드의 번호(thread_open 이 돌려준 thread)" })),
     }),
     access: "deployment",
     readOnly: false,
@@ -195,7 +192,7 @@ export const taskCreate = defineTool({
             ...(input.parent === undefined ? {} : { parentId: input.parent }),
             ...(input.needs === undefined ? {} : { needs: input.needs }),
             ...(candidate === undefined ? {} : { candidateId: candidate.instanceId }),
-            ...(input.thread === undefined ? {} : { threadId: input.thread }),
+            ...(input.thread === undefined ? {} : { raise: input.thread }),
             sessionId: caller.sessionId,
         }, { type: "instance", instanceId: caller.instanceId }, config);
 

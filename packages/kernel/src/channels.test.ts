@@ -6,19 +6,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig } from "@os-playground/agents";
 
-import { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
+import { channelFeed, channelMessages, coordinatedBy, postToChannel, UNSTAFFED_NAME } from "./channels";
 import { localConfig, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { inviteToProject, openProject, tellCoordinator } from "./projects";
 import { harmonyOf } from "./harmony";
-import { flushSession, forgetSessions } from "./registry";
+import { forgetSessions } from "./registry";
 import { ledProjectInLedger } from "./testing/fixtures";
-import { startSession } from "./turns";
+import { sendMessage, startSession } from "./turns";
 
 /**
- * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 잰다.
+ * 채널. 본문에 남긴 말을 누가 받는지와, 멘션받은 구성원의 스레드(일하는 세션, 2026-12-09 부터 뿌리 메시지 없이)가 어떻게 서는지를 잰다.
  *
- * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 고용한 에이전트의 세션이 어느 스레드에 섰는지만 본다.
+ * ⚠ 녹화가 없는 임시 저장소라 열린 세션은 곧 「녹화가 없어요」로 멈춘다. 여기서는 어느 고용한 에이전트의 세션이 어떤 스레드로 섰는지만 본다.
  */
 let root = "";
 let config: KernelConfig;
@@ -116,17 +116,19 @@ describe("채널 본문", () =>
         expect(session?.header).toMatchObject({ prompt: "이번 주 글감을 정리해 줘", channel: { key: `project:${projectId}` } });
     });
 
-    it("본문에서 @멘션한 에이전트가 코디네이터보다 앞서 스레드로 받고, 그 에이전트의 첫 메시지에는 멘션이 빠진다", async () =>
+    it("본문에서 @멘션한 에이전트가 코디네이터보다 앞서 받아 그 에이전트의 스레드가 뿌리 메시지 없이 선다. 첫 메시지와 제목에서는 멘션이 빠진다", async () =>
     {
         const { projectId, researcher } = await ledProject("리서치");
         const posted = await postToChannel({ kind: "project", projectId }, { text: "@리서치 리서처 경쟁사를 조사해 줘" }, config);
-        const thread = (await channelFeed({ kind: "project", projectId }, config))?.posts[0]?.threads[0];
-        const session = await config.store.getSession(config.tenantId, posted.kind === "posted" ? (posted.sessionId ?? "") : "");
+        const feed = await channelFeed({ kind: "project", projectId }, config);
+        const sessionId = posted.kind === "posted" ? (posted.sessionId ?? "") : "";
+        const session = await config.store.getSession(config.tenantId, sessionId);
 
         expect(posted).toMatchObject({ kind: "posted", route: "mentioned" });
-        expect(thread).toMatchObject({ instanceId: researcher, name: "리서치 리서처" });
-        expect(session?.header.prompt).toBe("경쟁사를 조사해 줘");
-        expect(session?.threadId).toBe(posted.kind === "posted" ? posted.id : "");
+        expect(session).toMatchObject({ instanceId: researcher, projectId, title: "경쟁사를 조사해 줘", header: { prompt: "경쟁사를 조사해 줘" } });
+        expect(session?.threadId).toBeUndefined();
+        expect(session?.header.channel).toBeUndefined();
+        expect(feed?.sessions.map((line) => [line.sessionId, line.instanceId, line.title])).toEqual([[sessionId, researcher, "경쟁사를 조사해 줘"]]);
     });
 
     it("프로젝트 채널은 코디네이터(하모니)의 채널 세션이 받고, 멘션한 구성원의 스레드 세션은 프로젝트의 세션이기도 하다", async () =>
@@ -187,67 +189,16 @@ describe("채널 본문", () =>
 
 describe("스레드의 답", () =>
 {
-    it("다른 에이전트를 멘션하면 그 에이전트의 세션이 같은 스레드에 새로 서고, 다시 호출하면 그 세션을 잇는다", async () =>
-    {
-        const { projectId, writer, researcher } = await ledProject("영상");
-        const posted = await postToChannel({ kind: "project", projectId }, { text: "다음 영상 대본을 써 줘" }, config);
-        const messageId = posted.kind === "posted" ? posted.id : "";
-        const started = await replyInThread(messageId, { text: "@영상 리서처 자료도 찾아 줘" }, config);
-        const again = await replyInThread(messageId, { text: "@영상 리서처 하나 더" }, config);
-        const threads = (await channelFeed({ kind: "project", projectId }, config))?.posts[0]?.threads ?? [];
-
-        expect(started.kind).toBe("started");
-        expect(again).toEqual({ kind: "continued", sessionId: started.kind === "started" ? started.sessionId : "" });
-        expect(threads.map((thread) => thread.instanceId)).toEqual([writer, researcher]);
-    });
-
-    it("아무도 호출하지 않은 답은 마지막으로 호출한 세션이 받고, 없는 메시지에는 답하지 못한다", async () =>
+    it("사람이 끝난 스레드에 이어 말하면 그 스레드가 다시 열리고 같은 세션이 그 말을 받는다 — 끝난 일에 다시 말하면 이어서 하는 것이다(10c-5)", async () =>
     {
         const { projectId } = await ledProject("홍보");
+        const asked = await postToChannel({ kind: "project", projectId }, { text: "@홍보 리서처 보도 자료를 써 줘" }, config);
+        const sessionId = asked.kind === "posted" ? (asked.sessionId ?? "") : "";
 
-        expect(await replyInThread("00000000-0000-4000-8000-000000000000", { text: "안녕" }, config)).toEqual({ kind: "missing" });
+        await config.store.closeSession(config.tenantId, sessionId, { at: new Date().toISOString(), by: { type: "user", userId: "u" }, result: "" });
 
-        const asked = await postToChannel({ kind: "project", projectId }, { text: "@홍보 작가 보도 자료를 써 줘" }, config);
-        const continued = await replyInThread(asked.kind === "posted" ? asked.id : "", { text: "더 짧게 해 줘" }, config);
-
-        expect(continued).toEqual({ kind: "continued", sessionId: asked.kind === "posted" ? asked.sessionId : "" });
-    });
-
-    it("멘션 없이 고용한 에이전트를 스레드에 호출하면 그 고용한 에이전트의 세션을 열거나 잇고, 채널의 구성원이 아니면 호출하지 못한다", async () =>
-    {
-        const { projectId, researcher } = await ledProject("기획");
-        const outsider = await deploy("바깥 배포");
-        const posted = await postToChannel({ kind: "project", projectId }, { text: "기획안을 써 줘" }, config);
-        const messageId = posted.kind === "posted" ? posted.id : "";
-        const started = await callIntoThread(messageId, researcher, { text: "자료를 모아 줘" }, config);
-        const again = await callIntoThread(messageId, researcher, { text: "초안도 다듬어 줘" }, config);
-
-        expect(started.kind).toBe("started");
-        expect(again).toEqual({ kind: "continued", sessionId: started.kind === "started" ? started.sessionId : "" });
-        expect(await callIntoThread(messageId, outsider, { text: "안녕" }, config)).toEqual({ kind: "missing" });
-    });
-
-    it("코디네이터가 마지막으로 받은 스레드에 멘션 없이 답하거나 스레드에서 코디네이터를 호출하면 코디네이터의 채널 세션이 그 스레드와 남긴 사람을 싣고 받는다", async () =>
-    {
-        const { projectId, researcher } = await ledProject("홍보 둘");
-        const posted = await postToChannel({ kind: "project", projectId }, { text: "보도 자료를 써 줘" }, config);
-        const messageId = posted.kind === "posted" ? posted.id : "";
-        const channelSessionId = posted.kind === "posted" ? posted.sessionId ?? "" : "";
-        const plain = await replyInThread(messageId, { text: "더 짧게 해 줘" }, config);
-        const asked = await replyInThread(messageId, { text: "@홍보 둘 리서처 근거도 찾아 줘" }, config);
-        const toResearcher = await replyInThread(messageId, { text: "고마워요" }, config);
-        const called = await replyInThread(messageId, { text: "@홍보 둘 작가 정리해 줘" }, config);
-
-        await flushSession(channelSessionId);
-
-        const events = await config.store.readEvents(channelSessionId);
-
-        expect(plain).toEqual({ kind: "continued", sessionId: channelSessionId });
-        expect(asked.kind).toBe("started");
-        expect(toResearcher).toEqual({ kind: "continued", sessionId: asked.kind === "started" ? asked.sessionId : "" });
-        expect(called).toEqual({ kind: "continued", sessionId: channelSessionId });
-        expect((await config.store.getSession(config.tenantId, asked.kind === "started" ? asked.sessionId : ""))?.instanceId).toBe(researcher);
-        expect(events.flatMap(({ event }) => (event.kind === "user.said" || event.kind === "user.queued" ? [[event.text, event.inbound?.threadId]] : []))).toEqual(expect.arrayContaining([["더 짧게 해 줘", messageId], ["정리해 줘", messageId]]));
+        expect(await sendMessage(sessionId, { text: "더 짧게 해 줘" }, config)).not.toBe("missing");
+        expect((await config.store.getSession(config.tenantId, sessionId))?.closure).toBeUndefined();
     });
 });
 

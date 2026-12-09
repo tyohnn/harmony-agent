@@ -4,7 +4,7 @@ import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaType
 import { taskStopNotice, type Relay, type SessionEvent, type TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
-import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
+import { UNSTAFFED_NAME } from "./channels";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile } from "./drive-bytes";
 import { live } from "./registry";
@@ -304,52 +304,3 @@ export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): 
  */
 export const ownThread = (root: Pick<ChannelMessage, "author">, session: { readonly instanceId?: string }): boolean =>
     root.author.type === "instance" && session.instanceId !== undefined && root.author.instanceId === session.instanceId;
-
-/**
- * 그 채널에서 그 고용한 에이전트가 연 자기 스레드(`ownThread`) 가운데 끝나지 않은 것의 수(2026-11-11). `thread.open` 이 도메인의 상한(`OWN_THREAD_LIMIT`)과 견준다.
- * 맡긴 스레드는 세션의 고용한 에이전트가 맡은 구성원이라, 사람이 멘션해 연 스레드는 뿌리를 사람이 써서 세지 않는다. 끝남은 DB 의 끝남 기록으로 읽으므로
- * 끝났다가 사람이 답해 다시 열린 스레드(`reopenThread`)는 다시 센다.
- */
-export const openOwnThreads = async (scope: ChannelScope, instanceId: string, config: KernelConfig): Promise<number> =>
-{
-    const roots = (await config.store.listChannelMessages(config.tenantId, scope)).filter((message) => message.author.type === "instance" && message.author.instanceId === instanceId);
-
-    if (roots.length === 0)
-    {
-        return 0;
-    }
-
-    const ids = roots.map((root) => root.id);
-    const [sessions, closures] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: ids }), config.store.listThreadClosures(config.tenantId, ids)]);
-    const closed = new Set(closures.map((closure) => closure.messageId));
-
-    return roots.filter((root) => !closed.has(root.id) && sessions.some((session) => session.threadId === root.id && ownThread(root, session))).length;
-};
-
-/**
- * 코디네이터가 구성원 에이전트에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@구성원 제목`)를 남기고, 그 아래 스레드에 그 에이전트를
- * 위임장과 함께 호출한다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 선택한 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
- * 맡을 이가 코디네이터 자신이면(2026-11-11) 본문에 제목만 남기고 그 아래 코디네이터의 스레드 세션을 연다.
- */
-export const openThreadFor = async (
-    info: ChannelInfo,
-    from: Callable,
-    member: Callable,
-    request: { readonly title: string; readonly brief: string; readonly relay?: Relay; readonly options?: TurnOptions },
-    config: KernelConfig,
-    now: Date = new Date(),
-): Promise<{ readonly messageId: string; readonly replied: Replied } | undefined> =>
-{
-    const root = await config.store.addChannelMessage(config.tenantId, {
-        id: randomUUID(),
-        channel: info.scope,
-        author: { type: "instance", instanceId: from.instanceId },
-        // ⚠ 코디네이터 자신의 스레드(2026-11-11)는 멘션 없이 제목만 남긴다. 뿌리를 쓴 고용한 에이전트와 스레드 세션의 고용한 에이전트가 같아 자기 스레드로 읽힌다
-        text: member.instanceId === from.instanceId ? request.title.trim() : `@${member.name} ${request.title.trim()}`,
-        at: now.toISOString(),
-    });
-
-    const message = { text: request.brief, ...(request.relay === undefined ? {} : { relay: request.relay }), ...(request.options === undefined ? {} : { options: request.options }) };
-
-    return root === undefined ? undefined : { messageId: root.id, replied: await callIntoThread(root.id, member.instanceId, message, config) };
-};

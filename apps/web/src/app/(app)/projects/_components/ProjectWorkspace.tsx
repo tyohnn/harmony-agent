@@ -183,8 +183,8 @@ export function ProjectWorkspace({ id, view, header, staffing, choices, tabs, se
                 tools: <ProjectSessionOpen sessionId={shown.sessionId} completable={sessionTask === undefined && shown.state !== "done"} viewOnly={viewOnly} />,
             },
             body: sessionTask === undefined
-                ? <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} />
-                : <TaskSessionBody key={sessionTask.id} projectId={id} task={sessionTask} board={board}><ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} threadId={shown.threadId} agent={shown.agent} viewOnly={viewOnly} /></TaskSessionBody>,
+                ? <ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} agent={shown.agent} viewOnly={viewOnly} />
+                : <TaskSessionBody key={sessionTask.id} projectId={id} task={sessionTask} board={board}><ProjectSessionView key={shown.sessionId} sessionId={shown.sessionId} agent={shown.agent} viewOnly={viewOnly} /></TaskSessionBody>,
         };
     const candidates = feed.roster.filter((member) => member.instanceId !== feed.coordinator?.instanceId);
     const boardShown: Shown = shownTask === undefined
