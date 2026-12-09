@@ -51,7 +51,12 @@ export const pressInWidget = async (target: Locator): Promise<void> =>
     await target.evaluate((element) => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
     await target.page().evaluate(({ selector, frames, timeout }) => new Promise<void>((resolve, reject) =>
     {
-        const giveUp = window.setTimeout(() => reject(new Error(`대화 안의 화면이 ${timeout}ms 동안 멈추지 않았습니다`)), timeout);
+        let pending = 0;
+        const giveUp = window.setTimeout(() =>
+        {
+            window.cancelAnimationFrame(pending);
+            reject(new Error(`대화 안의 화면이 ${timeout}ms 동안 멈추지 않았습니다`));
+        }, timeout);
         let last = "";
         let still = 0;
 
@@ -81,10 +86,10 @@ export const pressInWidget = async (target: Locator): Promise<void> =>
                 return;
             }
 
-            requestAnimationFrame(tick);
+            pending = window.requestAnimationFrame(tick);
         };
 
-        requestAnimationFrame(tick);
+        pending = window.requestAnimationFrame(tick);
     }), { selector: APP_WIDGET, frames: STILL_FRAMES, timeout: STILL_TIMEOUT_MS });
     await target.click();
 };
