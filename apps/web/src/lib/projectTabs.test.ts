@@ -11,11 +11,12 @@ const params = (query: string) =>
 
 describe("프로젝트 화면의 탭", () =>
 {
-    it("처음 연 탭은 주소의 서버 탭(앱 · 설정)이고, 없으면 연 파일이 있을 때 드라이브, 그 밖에는 세션이다", () =>
+    it("처음 연 탭은 주소의 서버 탭(컨텍스트 · 예정됨 · 앱)이고, 없으면 연 파일이 있을 때 컨텍스트, 그 밖에는 세션이다", () =>
     {
         expect(initialTab(params("tab=apps"))).toBe("apps");
-        expect(initialTab(params("tab=settings&file=a.md"))).toBe("settings");
-        expect(initialTab(params("file=a.md"))).toBe("drive");
+        expect(initialTab(params("tab=scheduled"))).toBe("scheduled");
+        expect(initialTab(params("tab=context&file=a.md"))).toBe("context");
+        expect(initialTab(params("file=a.md"))).toBe("context");
         expect(initialTab(params("session=s1"))).toBe("sessions");
         expect(initialTab(params(""))).toBe("sessions");
     });
@@ -29,16 +30,24 @@ describe("프로젝트 화면의 탭", () =>
 
     it("주소의 탭은 서버가 읽는 탭만 받고, 모르는 값 · 화면의 상태인 탭은 없는 것으로 읽는다", () =>
     {
-        expect(serverTabFrom(params("tab=settings"))).toBe("settings");
-        expect(serverTabFrom(params("tab=drive"))).toBeUndefined();
+        expect(serverTabFrom(params("tab=context"))).toBe("context");
+        expect(serverTabFrom(params("tab=agents"))).toBeUndefined();
         expect(serverTabFrom(params("tab=nope"))).toBeUndefined();
+    });
+
+    it("옛 주소의 「설정」(`?tab=settings`)은 목적 · 규칙이 옮겨 간 컨텍스트로 열고, 옛 「드라이브」는 따로 서버 탭이 아니어서 주소의 파일로만 컨텍스트를 연다", () =>
+    {
+        expect(serverTabFrom(params("tab=settings"))).toBe("context");
+        expect(initialTab(params("tab=settings"))).toBe("context");
+        expect(serverTabFrom(params("tab=drive"))).toBeUndefined();
     });
 
     it("서버 탭으로 옮기면 주소에 적고 서버가 읽으며, 다른 탭으로 옮기거나 닫으면 서버에 묻지 않고 주소에서 걷는다", () =>
     {
         expect(tabChange("apps")).toEqual({ changes: { tab: "apps", task: undefined }, load: true });
-        expect(tabChange("settings")).toEqual({ changes: { tab: "settings", task: undefined }, load: true });
-        expect(tabChange("drive")).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
+        expect(tabChange("context")).toEqual({ changes: { tab: "context", task: undefined }, load: true });
+        expect(tabChange("scheduled")).toEqual({ changes: { tab: "scheduled", task: undefined }, load: true });
+        expect(tabChange("agents")).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
         expect(tabChange(undefined)).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
     });
 
@@ -48,7 +57,7 @@ describe("프로젝트 화면의 탭", () =>
         expect(tabChange("sessions")).toEqual({ changes: { tab: undefined, task: undefined }, load: false });
     });
 
-    it("드라이브 탭은 주소가 이 공간의 메모리 파일을 가리킬 때만 「메모리」로 열고, 다른 파일 · 공유받은 파일 · 없음이면 「파일」이다", () =>
+    it("컨텍스트 탭의 드라이브는 주소가 이 공간의 메모리 파일을 가리킬 때만 「메모리」로 열고, 다른 파일 · 공유받은 파일 · 없음이면 「파일」이다", () =>
     {
         expect(driveViewFor({ path: "memory/MEMORY.md" })).toBe("memory");
         expect(driveViewFor({ path: "브리프.md" })).toBe("files");

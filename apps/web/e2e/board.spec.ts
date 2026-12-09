@@ -27,12 +27,12 @@ test.describe("프로젝트 보드", () =>
         await page.goto(`/projects/${project.id}`);
 
         // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
-        const boardTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^보드/ });
+        const boardTab = page.getByRole("tablist", { name: "사이드 패널" }).getByRole("tab", { name: /^보드/ });
 
         await expect(async () =>
         {
             await boardTab.click();
-            await expect(boardTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+            await expect(boardTab).toHaveAttribute("aria-selected", "true", { timeout: 1000 });
         }).toPass();
         await expect(page).toHaveURL(/[?&]tab=board/);
 

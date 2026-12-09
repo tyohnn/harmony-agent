@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
-import { ChevronDown, CircleCheck, CircleDashed, Loader, MessageSquare, TriangleAlert } from "@os-playground/ui/icons";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@os-playground/ui/components/input-group";
+import { ChevronDown, CircleCheck, CircleDashed, Loader, MessageSquare, Search, TriangleAlert, X } from "@os-playground/ui/icons";
 
-import type { ProjectSessionGroups, ProjectSessionRow, SessionState } from "@/lib/projectSessions";
+import { searchSessionGroups, type ProjectSessionGroups, type ProjectSessionRow, type SessionState } from "@/lib/projectSessions";
 
 /**
  * 프로젝트 화면 오른쪽 「세션」 탭(2026-11-17). 프로젝트의 스레드 세션을 「내 답변 대기 중」 · 「진행 중」 · 「유휴」 · 「해결됨」으로 묶어 세운다(`projectSessionGroups`).
@@ -13,6 +14,7 @@ import type { ProjectSessionGroups, ProjectSessionRow, SessionState } from "@/li
  *
  * ⚠ 줄은 상태 아이콘 · 제목(뿌리 메시지의 첫 줄) · 마지막 말 · 맡은 에이전트와 메시지 수다. 「해결됨」은 처음에 접어 둔다.
  * ⚠ 줄과 줄을 잇는 선은 상태 아이콘에서 아래로 내린다. 디자인 캔버스(「우리 조합」 A 프레임)의 모양이다.
+ * ⚠ 맨 위에 「세션 검색」 칸이 선다(2026-12-09, 클로드 데스크톱 앱 Code 탭의 「스레드 검색」). 이미 읽은 줄을 화면에서 거르고 창구를 부르지 않는다(`searchSessionGroups`).
  */
 const ICONS: Record<SessionState, ReactNode> = {
     waiting: <TriangleAlert aria-hidden className="size-4 text-[var(--chart-3)]" />,
@@ -71,18 +73,40 @@ function Group({ label, rows, folded, onOpen }: { readonly label: string; readon
     );
 }
 
+const count = (groups: ProjectSessionGroups): number => groups.waiting.length + groups.running.length + groups.idle.length + groups.done.length;
+
 export function ProjectSessionsPanel({ groups, onOpen }: { readonly groups: ProjectSessionGroups; readonly onOpen: (sessionId: string) => void })
 {
-    const empty = groups.waiting.length + groups.running.length + groups.idle.length + groups.done.length === 0;
+    const [query, setQuery] = useState("");
 
-    return empty
-        ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 세션이 없어요. 코디네이터에게 일을 맡기면 에이전트의 세션이 여기에 서요.</p>
-        : (
-            <div className="flex flex-col gap-5 px-3 py-3">
-                <Group label="내 답변 대기 중" rows={groups.waiting} onOpen={onOpen} />
-                <Group label="진행 중" rows={groups.running} onOpen={onOpen} />
-                <Group label="유휴" rows={groups.idle} onOpen={onOpen} />
-                <Group label="해결됨" rows={groups.done} folded onOpen={onOpen} />
+    if (count(groups) === 0)
+    {
+        return <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 세션이 없어요. 코디네이터에게 일을 맡겨 보세요.</p>;
+    }
+
+    const shown = searchSessionGroups(groups, query);
+
+    return (
+        <div className="flex flex-col gap-4 px-3 py-3">
+            <div role="search">
+                <InputGroup className="h-8">
+                    <InputGroupAddon align="inline-start"><Search aria-hidden /></InputGroupAddon>
+                    <InputGroupInput placeholder="세션 검색" aria-label="세션 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
+                    {query === ""
+                        ? null
+                        : <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="검색어 삭제" onClick={() => setQuery("")}><X aria-hidden /></InputGroupButton></InputGroupAddon>}
+                </InputGroup>
             </div>
-        );
+            {count(shown) === 0
+                ? <p className="px-1 text-[length:var(--ui-text-sm)] text-muted-foreground">맞는 세션이 없어요.</p>
+                : (
+                    <>
+                        <Group label="내 답변 대기 중" rows={shown.waiting} onOpen={onOpen} />
+                        <Group label="진행 중" rows={shown.running} onOpen={onOpen} />
+                        <Group label="유휴" rows={shown.idle} onOpen={onOpen} />
+                        <Group label="해결됨" rows={shown.done} folded onOpen={onOpen} />
+                    </>
+                )}
+        </div>
+    );
 }

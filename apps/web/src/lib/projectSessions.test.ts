@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { projectSessionGroups, sessionOfThread, sessionStateOf } from "./projectSessions";
+import { projectSessionGroups, searchSessionGroups, sessionOfThread, sessionStateOf } from "./projectSessions";
 
 const thread = (sessionId: string, status: "starting" | "running" | "waiting" | "finished" | "failed", updatedAt: string, extra: Record<string, unknown> = {}) => ({
     sessionId,
@@ -72,6 +72,17 @@ describe("프로젝트의 세션 묶음", () =>
         expect(sessionOfThread(groups, "m-4")).toBeUndefined();
         expect(sessionOfThread(groups, "m-404")).toBeUndefined();
         expect(sessionOfThread(groups, undefined)).toBeUndefined();
+    });
+
+    it("세션 검색은 제목 · 마지막 말 · 맡은 에이전트에서 대소문자를 가리지 않고 찾고, 빈 검색어는 묶음을 그대로 둔다", () =>
+    {
+        const ids = (shown: ReturnType<typeof searchSessionGroups>): ReadonlyArray<string> => [...shown.waiting, ...shown.running, ...shown.idle, ...shown.done].map((row) => row.sessionId);
+
+        expect(ids(searchSessionGroups(groups, "캠핑"))).toEqual(["s-run"]);
+        expect(ids(searchSessionGroups(groups, "S-FAIL 의 마지막"))).toEqual(["s-fail"]);
+        expect(ids(searchSessionGroups(groups, "에이전트 s-wait"))).toEqual(["s-wait"]);
+        expect(searchSessionGroups(groups, "  ")).toBe(groups);
+        expect(ids(searchSessionGroups(groups, "없는 말"))).toEqual([]);
     });
 
     it("세션의 상태는 기다림 · 실행 · 유휴 · 해결됨 넷으로 접힌다", () =>

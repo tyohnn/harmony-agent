@@ -78,8 +78,8 @@ export const paths = {
     publicWidget: (token: string): string => `/p/${enc(token)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
-    /** 프로젝트 화면의 서버 탭(`?tab=apps` · `?tab=settings`, `lib/projectTabs.ts`) */
-    projectTab: (id: string, tab: "apps" | "settings"): string => `/projects/${enc(id)}?tab=${tab}`,
+    /** 프로젝트 화면의 서버 탭(`?tab=apps` · `?tab=context` · `?tab=scheduled`, `lib/projectTabs.ts`) */
+    projectTab: (id: string, tab: "apps" | "context" | "scheduled"): string => `/projects/${enc(id)}?tab=${tab}`,
     agents: (): string => "/agents",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
