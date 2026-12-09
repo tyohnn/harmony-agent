@@ -22,12 +22,12 @@ test.describe("채널의 목적", () =>
         await creating.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
-        const settingsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: "설정" });
+        const settingsTab = page.getByRole("tablist", { name: "사이드 패널" }).getByRole("tab", { name: "설정" });
 
         await expect(async () =>
         {
             await settingsTab.click();
-            await expect(settingsTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+            await expect(settingsTab).toHaveAttribute("aria-selected", "true", { timeout: 1000 });
         }).toPass();
         await expect(page).toHaveURL(/\?tab=settings$/);
 
@@ -42,7 +42,7 @@ test.describe("채널의 목적", () =>
         await savedProject;
         await expect(dialog.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         // 다른 탭으로 옮기면 주소에서 걷히고, 새로고침해도 「설정」 탭은 주소로 열려 서버가 저장한 목적을 읽는다
-        await page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^세션/ }).click();
+        await page.getByRole("tablist", { name: "사이드 패널" }).getByRole("tab", { name: /^세션/ }).click();
         await expect(page).not.toHaveURL(/tab=settings/);
         await page.goto(`${new URL(page.url()).pathname}?tab=settings`);
         await expect(page.getByRole("region", { name: "설정" }).getByRole("textbox", { name: "목적" })).toHaveValue("");

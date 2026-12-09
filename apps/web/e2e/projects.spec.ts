@@ -35,16 +35,26 @@ test.describe("프로젝트", () =>
 
         // 「에이전트」 탭: 하모니가 맨 위이고 더한 리서처가 이 프로젝트의 에이전트다
         // ⚠ 화면이 깨어나기 전에 누르면 놓친다. 눌림이 설 때까지 다시 누른다
-        const agentsTab = page.getByRole("toolbar", { name: "사이드 패널" }).getByRole("button", { name: /^에이전트/ });
+        const agentsTab = page.getByRole("tablist", { name: "사이드 패널" }).getByRole("tab", { name: /^에이전트/ });
 
         await expect(async () =>
         {
             await agentsTab.click();
-            await expect(agentsTab).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+            await expect(agentsTab).toHaveAttribute("aria-selected", "true", { timeout: 1000 });
         }).toPass();
         await expect(page.getByRole("list", { name: "이 프로젝트의 에이전트" })).toContainText("하모니");
         await expect(page.getByRole("list", { name: "이 프로젝트의 에이전트" })).toContainText("리서처");
-        await page.getByRole("button", { name: /^세션/ }).click();
+
+        // 패널 머리: 닫으면 가운데 머리에 「사이드 패널 열기」가 서고 누르면 마지막에 연 탭으로 다시 연다. 「크게 보기」는 가운데 대화를 내리고 패널이 창을 다 쓴다
+        await page.getByRole("button", { name: "사이드 패널 닫기" }).click();
+        await expect(page.getByRole("tablist", { name: "사이드 패널" })).toHaveCount(0);
+        await page.getByRole("button", { name: "사이드 패널 열기" }).click();
+        await expect(agentsTab).toHaveAttribute("aria-selected", "true");
+        await page.getByRole("button", { name: "크게 보기" }).click();
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toHaveCount(0);
+        await page.getByRole("button", { name: "원래 크기로" }).click();
+        await expect(page.getByRole("region", { name: "코디네이터 소개" })).toBeVisible();
+        await page.getByRole("tablist", { name: "사이드 패널" }).getByRole("tab", { name: /^세션/ }).click();
 
         await composer(page).fill(ASK);
         await composer(page).press("Enter");
