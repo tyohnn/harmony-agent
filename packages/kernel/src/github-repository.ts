@@ -33,7 +33,7 @@ export const repositoryAccess = async (repository: RepositorySource, config: Ker
 
     if (installation === undefined)
     {
-        return { kind: "unavailable", reason: "조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 사용자 지정 › 깃허브에서 설치해 주세요." };
+        return { kind: "unavailable", reason: "조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 앱 › 깃허브에서 설치해 주세요." };
     }
 
     const token = await installationToken(github.app, installation.installationId, deps);
@@ -42,7 +42,7 @@ export const repositoryAccess = async (repository: RepositorySource, config: Ker
     {
         await config.store.clearGithubInstallation(config.tenantId);
 
-        return { kind: "unavailable", reason: "깃허브에서 앱이 삭제돼 저장소를 받지 못했어요. 사용자 지정 › 깃허브에서 다시 설치해 주세요." };
+        return { kind: "unavailable", reason: "깃허브에서 앱이 삭제돼 저장소를 받지 못했어요. 앱 › 깃허브에서 다시 설치해 주세요." };
     }
 
     if (token.kind === "failed")
@@ -51,7 +51,7 @@ export const repositoryAccess = async (repository: RepositorySource, config: Ker
     }
 
     const path = `${github.app.api}/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`;
-    const unreachable = { kind: "unavailable", reason: `깃허브 앱이 ${repository.owner}/${repository.name}에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요.` } as const;
+    const unreachable = { kind: "unavailable", reason: `깃허브 앱이 ${repository.owner}/${repository.name}에 접근할 수 없어요. 앱 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요.` } as const;
     let branch = repository.branch;
 
     if (branch === undefined)

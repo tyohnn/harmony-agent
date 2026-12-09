@@ -99,7 +99,7 @@ describe("저장소를 원본으로 받기", () =>
         const reason = async (repository: RepositorySource): Promise<string> =>
             repositorySeed(repository, config, fake.github, fake.deps).then(() => "받았다", (error: unknown) => (error instanceof SeedUnavailable ? error.reason : "다른 실패"));
 
-        expect(await reason({ ...web, name: "secret" })).toBe("깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 사용자 지정 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요.");
+        expect(await reason({ ...web, name: "secret" })).toBe("깃허브 앱이 pax-humana/secret에 접근할 수 없어요. 앱 › 깃허브의 「저장소 선택하기」에서 이 저장소를 선택해 주세요.");
         expect(await reason({ ...web, branch: "gone" })).toBe("pax-humana/web에 gone 브랜치가 없어요. 환경에서 브랜치를 고쳐 주세요.");
 
         const dir = join(temp.root, "work-failed");
@@ -110,9 +110,9 @@ describe("저장소를 원본으로 받기", () =>
         fake.installations.delete(8001);
         forgetGithubTokens();
 
-        expect(await reason(web)).toBe("깃허브에서 앱이 삭제돼 저장소를 받지 못했어요. 사용자 지정 › 깃허브에서 다시 설치해 주세요.");
+        expect(await reason(web)).toBe("깃허브에서 앱이 삭제돼 저장소를 받지 못했어요. 앱 › 깃허브에서 다시 설치해 주세요.");
         expect(await store.getGithubInstallation(A)).toBeUndefined();
-        expect(await reason(web)).toBe("조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 사용자 지정 › 깃허브에서 설치해 주세요.");
+        expect(await reason(web)).toBe("조직에 깃허브 앱이 없어 저장소를 받지 못했어요. 앱 › 깃허브에서 설치해 주세요.");
         expect(await repositorySeed(web, config, { kind: "off" }, fake.deps).catch((error: unknown) => (error instanceof SeedUnavailable ? error.reason : ""))).toBe("지금은 깃허브를 쓸 수 없어 저장소를 받지 못했어요. 운영자에게 알려 주세요.");
     });
 
