@@ -30,9 +30,10 @@ describe("프록시가 지나는 주소", () =>
     it.each([
         ["/login", ["/login-history", "/logins"]],
         ["/no-access", ["/no-access-log", "/no-accessx"]],
-    ] as const)("%s 화면 하나는 지나지 않고, 그 이름으로 시작하는 다른 주소는 지난다", (path, lookalikes) =>
+    ] as const)("%s 화면과 그 아래 주소는 지나지 않고, 그 이름으로 시작하는 다른 주소는 지난다", (path, lookalikes) =>
     {
         expect(guarded(path)).toBe(false);
+        expect(guarded(`${path}/x`)).toBe(false);
 
         for (const lookalike of lookalikes)
         {
