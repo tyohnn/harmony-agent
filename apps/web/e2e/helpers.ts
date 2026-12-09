@@ -308,3 +308,11 @@ export const openProject = async (
 
     return made;
 };
+
+/**
+ * 서버 액션의 답을 기다린다. 누르기 전에 불러 두고, 누른 뒤에 기다린다.
+ *
+ * ⚠ 먼저 바뀌어 보이는 화면(`useOptimistic`)은 저장의 답보다 앞선다. 답을 받기 전에 화면을 다시 열면 저장이 끊긴다.
+ */
+export const serverActionDone = (page: Page): Promise<unknown> =>
+    page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);

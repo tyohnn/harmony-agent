@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { serverActionDone } from "./helpers";
+
 /**
  * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 프로젝트를 만들 때 적고 프로젝트 화면 오른쪽 「컨텍스트」 탭에서 고친다(2026-11-18, 「설정」에서 옮긴 것은 2026-12-09).
  * 팀의 목적(팀 정보 창)은 팀과 함께 걷었다(2026-11-20).
@@ -36,7 +38,7 @@ test.describe("채널의 목적", () =>
         await expect(dialog.getByRole("textbox", { name: "목적" })).toHaveValue("행사 일정을 모아요");
         await dialog.getByRole("textbox", { name: "목적" }).fill("");
 
-        const savedProject = page.waitForResponse((response) => response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined);
+        const savedProject = serverActionDone(page);
 
         await dialog.getByRole("button", { name: "목적 저장" }).click();
         await savedProject;
