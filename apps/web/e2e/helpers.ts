@@ -263,8 +263,17 @@ export const approveIn = async (scope: Locator): Promise<void> =>
     await expect(answer.last()).toBeVisible();
 };
 
+/**
+ * 세션이 쉴 때까지 기다린다.
+ *
+ * ⚠ 세션이 서기 전의 얼굴(`SessionScreenPending`)도 쉴 때 문구를 단 입력칸을 세우고 status 가 없다. 그 얼굴에서 통과하면 턴이 도는 중에
+ *    화면을 누르고, 턴이 끝나며 대화가 밀려 누름을 놓친다(전체 e2e 에서 화면의 단추가 흔들리던 실패, 2026-12-09). 뼈대가 걷히고 입력칸이
+ *    열린 뒤에 쉴 때를 본다.
+ */
 export const idle = async (page: Page): Promise<void> =>
 {
+    await expect(page.locator('[data-slot="conversation-skeleton"]')).toHaveCount(0);
+    await expect(composer(page)).toBeEnabled();
     await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
     await expect(page.getByRole("status")).toHaveCount(0);
 };
