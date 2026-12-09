@@ -25,6 +25,51 @@ export const transcript = (page: Page) => page.getByRole("region", { name: "대�
  */
 export const appWidgets = (page: Page) => page.locator('[data-slot="widget-overlay"] [data-slot="app-widget"]');
 
+/** 대화 안의 화면들이 이만큼의 프레임 동안 같은 자리 · 크기여야 멈춘 것으로 본다 */
+const STILL_FRAMES = 8;
+
+/**
+ * 대화 안의 화면 속 단추를 누른다. 대화 안의 화면들이 창에서 멈춘 뒤에 누른다.
+ *
+ * ⚠ 대화 안의 화면은 대화의 빈 자리를 프레임마다 따라가는 층에 선다(`useInlineSlot`). 앞 걸음의 답으로 화면의 높이가 바뀌거나 대화가 밀리면
+ *    화면이 몇 프레임 움직인다. Playwright 는 단추가 제 프레임 안에서 멈췄는지만 보고 그 프레임이 창에서 움직이는 것은 보지 못해, 움직이는 중에
+ *    누르고 누름을 놓친다(전체 e2e 에서 화면의 단추가 흔들리던 실패, 2026-12-09). 층에 뜬 화면(모달 · 크게 보기 · 사이드 패널)은 대화를 따라가지
+ *    않으므로 그냥 누른다.
+ */
+export const pressInWidget = async (target: Locator): Promise<void> =>
+{
+    await target.waitFor();
+    await target.page().evaluate((frames) => new Promise<void>((resolve, reject) =>
+    {
+        const giveUp = window.setTimeout(() => reject(new Error("대화 안의 화면이 5초 동안 멈추지 않았습니다")), 5000);
+        let last = "";
+        let still = 0;
+
+        const tick = (): void =>
+        {
+            const now = [...document.querySelectorAll('[data-slot="widget-overlay"] [data-slot="app-widget"]')]
+                .map((widget) => JSON.stringify(widget.getBoundingClientRect()))
+                .join(" ");
+
+            still = now === last ? still + 1 : 0;
+            last = now;
+
+            if (still >= frames)
+            {
+                window.clearTimeout(giveUp);
+                resolve();
+
+                return;
+            }
+
+            requestAnimationFrame(tick);
+        };
+
+        requestAnimationFrame(tick);
+    }), STILL_FRAMES);
+    await target.click();
+};
+
 /** 사이드바 머리의 조직 이름. 「조직 선택, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
 export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 선택, 지금 / });
 
