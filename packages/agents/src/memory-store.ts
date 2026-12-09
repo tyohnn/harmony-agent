@@ -10,6 +10,7 @@ import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppInstallations } from "./memory-app-installations";
 import { memoryAgenda } from "./memory-agenda";
+import { memorySessionWork, newSessionTaskIssue } from "./memory-session-work";
 import { memoryOrgSkills } from "./memory-org-skills";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
@@ -117,6 +118,13 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
         createSession: async (session) =>
         {
+            const refused = newSessionTaskIssue(state, session);
+
+            if (refused !== undefined)
+            {
+                return Promise.reject(refused);
+            }
+
             const record: SessionRecord = { ...session, archived: false, pinned: session.pinned ?? false, updatedAt: session.createdAt };
 
             state.sessions[record.id] = record;
@@ -136,6 +144,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 .filter((row) => filter.projectId === undefined || row.projectId === filter.projectId)
                 .filter((row) => filter.instanceId === undefined || row.instanceId === filter.instanceId)
                 .filter((row) => filter.threadIds === undefined || (row.threadId !== undefined && filter.threadIds.includes(row.threadId)))
+                .filter((row) => filter.taskIds === undefined || (row.taskId !== undefined && filter.taskIds.includes(row.taskId)))
                 .sort(newestFirst)
                 .map((row) => ({ ...row })),
         updateSession: async (tenantId, id, patch, now) =>
@@ -192,6 +201,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
+        ...memorySessionWork(state, save),
         ...memoryProjectTriggers(state, save),
         ...memoryWorkflows(state, save),
         ...memoryWorkflowWaits(state, save),

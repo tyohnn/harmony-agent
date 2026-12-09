@@ -30,6 +30,7 @@ import { appStoreContract } from "./contract-app-store";
 import { connectorConnectionContract } from "./contract-connector-connections";
 import { marketplaceContract } from "./contract-marketplace";
 import { channelContract } from "./contract-channels";
+import { sessionWorkContract } from "./contract-session-work";
 import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
 import { memorySpaceContract } from "./contract-memory-spaces";
@@ -321,6 +322,7 @@ export const storeContract = (name: string, make: () => Promise<Store & UpkeepSt
         agentListingContract(ready, A, B);
         agentMarketContract(ready, A, B);
         channelContract(ready, A, B);
+        sessionWorkContract(ready, A, B);
         appAccessContract(ready, A, B);
         appCredentialContract(ready, A, B);
         appInstallationContract(ready, A, B);

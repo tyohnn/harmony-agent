@@ -1,4 +1,5 @@
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
+import { forgetDeletedTasks } from "./memory-session-work";
 import type { TaskStore } from "./store-tasks";
 import { applyTask, soundTask, TASK_LIMITS, threadFits, type Task } from "./task";
 import { needsFit, tidyNeeds } from "./task-plan";
@@ -163,6 +164,7 @@ export const memoryTasks = (state: LedgerState, save: () => void): TaskStore =>
             state.tasks = Object.fromEntries(Object.entries(state.tasks)
                 .filter(([key]) => !removed.has(key))
                 .map(([key, each]) => [key, each.needs.some((need) => removed.has(need)) ? { ...each, needs: each.needs.filter((need) => !removed.has(need)) } : each]));
+            forgetDeletedTasks(state, removed);
             save();
 
             return true;
