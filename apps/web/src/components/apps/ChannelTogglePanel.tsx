@@ -9,6 +9,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { paths } from "@/lib/paths";
 import { appGroups, withToggle, type AppGroup, type ChannelToggles, type MenuRow, type ToggleKind } from "@/lib/toggles";
+import { useHydrated } from "@/lib/useHydrated";
 import { saveChannelToggleAction } from "@/app/(app)/_lib/toggleActions";
 
 /**
@@ -19,6 +20,7 @@ import { saveChannelToggleAction } from "@/app/(app)/_lib/toggleActions";
  * ⚠ 켜짐은 창 · 탭을 연 주소를 보고 서버가 읽어 넘긴다(`(app)/_lib/loadChannelDialogs.ts` · `projects/_lib/loadProjectTab.ts`). 스위치는 Server Action 이고(`toggleActions.ts`) 답을 기다리지 않고
  *    먼저 바꾼다(`useOptimistic`). 액션은 다시 그리지 않으므로 받은 답으로 이 상태를 맞추고, 받지 않았으면 스위치가 돌아가며 이유가 한 줄 선다.
  * ⚠ 그래서 꺼 둔 앱을 켜도 그 앱의 스킬은 창을 다시 열 때 선다. 끈 앱의 스킬은 바로 사라진다.
+ * ⚠ 스위치는 하이드레이션 전에도 보이고 그때 누른 것은 사라진다. 동작이 붙으면 `data-hydrated` 가 서고 e2e 는 그 표시를 기다린다(`useHydrated`).
  */
 function Row({ row, nested, onFlip }: { readonly row: MenuRow; readonly nested: boolean; readonly onFlip: (row: MenuRow) => void })
 {
@@ -55,6 +57,7 @@ export function ChannelTogglePanel({ kind, id, view }: {
     const [shown, flipShown] = useOptimistic(settled, (current: ChannelToggles | undefined, change: { readonly item: { readonly kind: ToggleKind; readonly id: string }; readonly on: boolean }) =>
         (current === undefined ? current : withToggle(current, change.item, change.on)));
     const [error, setError] = useState<string | null>(null);
+    const hydrated = useHydrated();
 
     const flip = (row: MenuRow): void =>
     {
@@ -80,7 +83,7 @@ export function ChannelTogglePanel({ kind, id, view }: {
     };
 
     return (
-        <section aria-labelledby="channel-toggles-title" data-slot="channel-toggles" className="flex flex-col gap-2">
+        <section aria-labelledby="channel-toggles-title" data-slot="channel-toggles" data-hydrated={hydrated ? "" : undefined} className="flex flex-col gap-2">
             <h3 id="channel-toggles-title" className="text-[length:var(--ui-text-sm)] font-medium">앱</h3>
             {shown === undefined
                 ? <ErrorText size="sm">목록을 불러오지 못했어요. 새로고침해 주세요.</ErrorText>
