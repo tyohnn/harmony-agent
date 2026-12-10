@@ -292,7 +292,7 @@ test.describe("앱 화면 7b", () =>
 
         // 「전체 댓글」에 줄이 서고, 핀을 누르면 그 스레드가 다시 열린다
         await expect(list.getByRole("listitem").filter({ hasText: body })).toContainText("답글 1개");
-        await pin.click();
+        await pressInView(pin);
         await expect(thread).toBeVisible();
 
         // 해결하면 핀과 줄이 빠지고, 「해결됨 표시」를 켜면 줄이 다시 선다
