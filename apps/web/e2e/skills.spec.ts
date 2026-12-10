@@ -90,6 +90,9 @@ test.describe("스킬", () =>
         await expect(toggleOf()).toBeChecked();
         await page.screenshot({ path: test.info().outputPath("channel-toggles.png") });
 
+        // ⚠ 스위치는 하이드레이션 전에도 보이고, 그때 누른 것은 사라진다. 동작이 붙은 뒤에 누른다
+        await expect(page.locator('[data-slot="channel-toggles"][data-hydrated]')).toBeVisible();
+
         // ⚠ 스위치는 저장을 기다리지 않고 먼저 꺼진다(`useOptimistic`). 저장의 답을 받기 전에 다시 열면 저장이 끊기므로 답을 기다린다
         const saved = serverActionDone(page);
 

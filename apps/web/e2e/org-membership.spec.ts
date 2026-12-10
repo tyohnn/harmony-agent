@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { ME, SEED_PASSWORD } from "./auth";
-import { expectCurrentOrg, openAccountMenu, openOrgMenu } from "./helpers";
+import { expectCurrentOrg, openAccountMenu, openOrgMenu, serverActionDone } from "./helpers";
 
 /**
  * 조직 만들기 · 초대 · 구성원 제거(12c). 완료 조건: 나가 조직을 만들고, 동료를 초대하고, 동료가 링크로 들어와 그 조직에서 시작하고,
@@ -71,7 +71,12 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
     await expect(me.getByRole("list", { name: "멤버" })).toContainText("새 동료");
     await expect(me.getByRole("list", { name: "기다리는 초대" })).toHaveCount(0);
     await me.getByRole("button", { name: "새 동료 제거" }).click();
+
+    // ⚠ 줄은 답을 기다리지 않고 먼저 사라진다. 서버가 뺀 뒤에 동료의 요청을 보낸다
+    const removed = serverActionDone(me);
+
     await me.getByRole("alertdialog").getByRole("button", { name: "제거" }).click();
+    await removed;
     await expect(me.getByRole("list", { name: "멤버" })).not.toContainText("새 동료");
 
     // 동료: 다음 요청부터 그 조직에 들지 못하고 온보딩(/welcome)으로 간다
