@@ -26,18 +26,18 @@ description: 새 ChatGPT 플러그인 제품을 scaffold 복제부터 ChatGPT �
   OpenAI 대시보드의 앱 만들기, PostHog 토큰은 사용자가 한다. 기다리는 동안 코드 일을 하도록 맨 앞에 요청한다.
 - **화면은 기획 단계에서 정하고 만든다.** 홈 · 온보딩 · MCP 화면은 사용 흐름에서 바로 나오므로 1단계에 둔다.
   2단계는 그 화면을 세상에 내놓기 위한 일(도메인 · 법률 · 로그인 · 분석 · 검색 · 영어)이다.
-- **스레드 하나가 Linear 하위 이슈 하나, PR 하나다.** 서로 닿지 않는 단계(로고 · 법률 문서 · SEO · 온보딩)는 스레드를
+- **스레드 하나가 PR 하나다.** 서로 닿지 않는 단계(로고 · 법률 문서 · SEO · 온보딩)는 스레드를
   나눠 함께 돌린다. 같은 파일(예: `middleware`, `layout.tsx`)을 고치는 단계는 차례로 둔다.
 
 ## 0. 일하는 방식(모든 단계 공통)
 
-1. **Linear 이슈부터.** 팀 `Pax Humana`(키 `SSO`)에 제품 프로젝트를 하나 만든다(예: 「OPIc 런칭」 · 「HWP Pilot Launching」).
-   하위 이슈 하나가 PR 하나다. 시작하면 In Progress, PR 을 열면 In Review, 머지되면 Done 으로 옮긴다. GitHub 이슈는 쓰지 않는다.
+1. **PR 단위로 나누기부터.** 이슈 트래커는 쓰지 않는다. 단계를 따로 머지해도 말이 되는 PR 로 나누고,
+   코드가 아닌 결정(도메인 · 외부 서비스 설정)은 `docs/decisions/` 에 남긴다.
 2. **dev-playbook 을 깐다.** 새 저장소에 `install.sh` 로 넣으면(opic#9 · hwp-pilot#1) CLAUDE.md 「개발 과정」 일곱 단계와
    `npm run pr:check`(`scripts/pr-check.mjs`), 서브에이전트 `convention-reviewer` · `ux-writing-reviewer` 가 들어온다.
-3. **차례:** 이슈 → 테스트 이름(`spec-by-test`) → 빨강에서 초록(`tdd`) → `npx supabase start` 와 `npm run pr:check` →
-   규약 점검(보안 · 구조 · 화면 글을 서브에이전트 셋이 함께) → `main` 을 받고 한 번만 push, 초안 PR → 머지 → Done.
-4. **진행 카드.** 스레드 보고는 `progress-board` 스킬로 그린 카드(이슈부터 머지까지의 칸, 테스트 표, 「필요한 것」 막대)를 붙인다.
+3. **차례:** 나누기 → 테스트 이름(`spec-by-test`) → 빨강에서 초록(`tdd`) → `npx supabase start` 와 `npm run pr:check` →
+   규약 점검(보안 · 구조 · 화면 글을 서브에이전트 셋이 함께) → `main` 을 받고 한 번만 push, 초안 PR → 머지.
+4. **진행 카드.** 스레드 보고는 `progress-board` 스킬로 그린 카드(나누기부터 머지까지의 칸, 테스트 표, 「필요한 것」 막대)를 붙인다.
    저장소 밖의 일은 `/mnt/project-files/templates/test-status-card/` 의 `render.mjs` 를 쓴다. 손으로 그리지 않는다.
 5. **글.** 화면 글은 `ux-writing` 을 읽고 `scan-copy.mjs` 를 돌린다. 문서 · PR · 주석은 `fluent-korean` 을 읽는다.
 
@@ -203,7 +203,7 @@ description: 새 ChatGPT 플러그인 제품을 scaffold 복제부터 ChatGPT �
 3. **데모 영상**: 실물 ChatGPT 에서 설치부터 핵심 흐름까지.
 4. **이름 · 아이콘 · 고지**: 앱 이름 네 곳 일치, 10KB 미만 로고, 상표 고지, 처리방침 · 약관 주소.
 5. **제출 양식의 Review details** 에 리뷰 계정과 순서를 적는다(꾸러미 안이 아니다).
-6. **제출 뒤**: 딥링크와 홈의 「ChatGPT에서 열기」 주소를 확정하고, Linear 이슈를 정리한다.
+6. **제출 뒤**: 딥링크와 홈의 「ChatGPT에서 열기」 주소를 확정하고, 남은 일을 결정 문서에 적는다.
 
 ## 끝내는 기준
 
@@ -211,4 +211,4 @@ description: 새 ChatGPT 플러그인 제품을 scaffold 복제부터 ChatGPT �
 - 공개 페이지가 로그아웃 상태로 200 이고(curl -I), sitemap 이 Search Console 에서 오류 0 이다.
 - PostHog 동의 · 거절 두 길이 처리방침 글과 같다.
 - 리뷰 계정으로 로그인해 기능 전부를 쓸 수 있다.
-- Linear 프로젝트의 하위 이슈가 모두 Done 이다.
+- 나눈 PR 이 모두 머지됐다.
