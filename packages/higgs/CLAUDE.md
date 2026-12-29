@@ -12,7 +12,7 @@
 | `src/tree.ts` | 파일 목록의 계산: 변경 넣기 · 파일 단위 세 갈래 합치기 · 폴더 자리 겹침 · commit 의 이름 |
 | `src/spaces.ts` | 커널이 부르는 세션(`higgsSpaces`: open · tree · read · put · commit). 포트의 모양은 `@os-playground/agents` 의 `store-higgs.ts` 이고 `src/types.ts` 가 다시 내보낸다 |
 
-- ⚠ **엔진의 Rust 를 고치면 `npm run build:engine -w @os-playground/higgs` 로 `wasm/` 을 다시 짓고 함께 커밋합니다.** CI 에는 Rust 가 없어
+- ⚠ **엔진의 Rust 를 고치면 `npm run build:engine -w @os-playground/higgs` 로 `wasm/` 을 다시 짓고 함께 커밋합니다.** 배포와 테스트에는 Rust 가 없어
   지은 파일을 그대로 씁니다. 엔진의 Rust 시험은 `cd packages/higgs/engine && cargo test --workspace` 입니다.
 - ⚠ **엔진은 계산만 합니다.** 파일 · 네트워크 · 시계 · 난수에 닿지 않고, 저장과 권한은 TypeScript 쪽이 맡습니다. 누가 어느 공간을 읽고 쓰는지는
   여기서 정하지 않고 `@os-playground/agents` 의 `canRead` · `canWrite` 가 정합니다.
