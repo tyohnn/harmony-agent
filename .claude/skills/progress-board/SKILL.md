@@ -51,8 +51,7 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
     },
     "checks": [
         { "name": "감사 조회 계약", "state": "pass", "passed": 7, "total": 7, "detail": "메모리와 Postgres 가 같은 7건을 지남" },
-        { "name": "적재 대조", "state": "foreign", "passed": 0, "total": 3, "detail": "새 DB 에 적재 뷰가 없어서이고 이번 변경과 무관" },
-        { "name": "CI", "state": "skipped", "detail": "GitHub Actions 결제가 막혀 러너가 뜨지 않음" }
+        { "name": "적재 대조", "state": "foreign", "passed": 0, "total": 3, "detail": "새 DB 에 적재 뷰가 없어서이고 이번 변경과 무관" }
     ],
     "newTests": [
         { "name": "볼 수 없는 자문의 감사를 물으면 빈 목록으로 답한다", "state": "pass" }
@@ -105,8 +104,7 @@ description: 스레드가 어디까지 했는지와 테스트 현황을 한 장�
   것은 모두 한 줄씩 둔다. 줄이 빠지면 보는 사람은 그것을 실행했는지 알 수 없다.
 - **수는 실제 출력에서 옮긴다.** vitest 와 Playwright 가 찍은 통과 수와 전체 수를 `passed` · `total` 에 적는다.
   출력을 보지 않은 수는 적지 않고, 그때는 두 칸을 빼고 상태만 둔다.
-- **CI 는 GitHub Actions 결제가 풀리기 전까지 `skipped` 다.** 이유는 「GitHub Actions 결제가 막혀 러너가 뜨지
-  않음」으로 적는다. 로컬에서 같은 것을 실행했으면 그 줄들이 초록으로 따로 선다.
+- **CI 줄은 두지 않는다.** GitHub Actions 를 쓰지 않으므로 로컬에서 돌린 검사만 적는다.
 - **키나 스택이 없어 못 실행한 것**도 `skipped` 다. 계약 테스트를 로컬 Supabase 없이 건너뛰었거나, 외부 API 키가
   없어 어댑터 검사를 못 실행했으면 그 이유를 그대로 적는다(「MODUSIGN_API_KEY 가 없어 실 API 검사 건너뜀」).
 - 남의 빨강과 내 빨강을 섞지 않는다. 같은 패키지의 검사라도 이번 변경과 무관한 실패는 따로 한 줄로 떼어
@@ -123,13 +121,13 @@ node .claude/skills/progress-board/scripts/render.mjs .pr-check/progress/drive-s
 - `family` 는 `visualize`, `widget` 은 `show_widget` 이다.
 - `input.title` 은 `<이름표>-progress` 로 둔다(예: `drive-share-progress`). 위젯 제목은 영문 · 숫자 · `-` · `_` 만 받는다.
 - `input.widget_code` 에 SVG 를 그대로 넣는다. 색은 위젯이 밝은 화면과 어두운 화면에 맞춰 입히므로 손대지 않는다.
-- `text` 에는 그림을 못 보는 자리에서 읽힐 한 줄을 적는다(「drive-share 진행: PR 열림, 계약 7/7 통과, CI 못 돌림」).
+- `text` 에는 그림을 못 보는 자리에서 읽힐 한 줄을 적는다(「drive-share 진행: PR 열림, 계약 7/7 통과, e2e 못 돌림」).
 
 체크리스트 머리에는 테스트 현황을 한 줄로 넣어 둔다. 그림을 다시 붙이지 않는 사이에도 스레드 카드에서 보인다.
 
 ```
 node .claude/skills/progress-board/scripts/render.mjs --summary .pr-check/progress/drive-share.json
-# typecheck ● · 감사 조회 계약 7/7 ● · 적재 대조 0/3 △ · build ○ · CI ◌
+# typecheck ● · 감사 조회 계약 7/7 ● · 적재 대조 0/3 △ · build ○
 ```
 
 ## 여러 스레드를 한 장에
